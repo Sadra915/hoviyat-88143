@@ -40,13 +40,13 @@ jobs:
         run: npm run build:dist
 
       - name: Add Android platform
-        run: npx cap add android --config capacitor.config.app.json
+        run: npx cap add android
 
       - name: Configure OAuth deep link
         run: node scripts/patch-android-deeplink.mjs
 
       - name: Sync Capacitor
-        run: npx cap sync android --config capacitor.config.app.json
+        run: npx cap sync android
 
       - name: Build debug APK
         working-directory: android
