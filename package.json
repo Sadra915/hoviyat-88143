@@ -2,12 +2,12 @@
   "name": "hoviyat",
   "version": "1.0.0",
   "private": true,
-  "description": "هویت — پیام‌رسان. این package.json فقط برای ابزار بسته‌بندی Capacitor (تبدیل به اپ اندروید) است؛ خود وب‌اپ هیچ build step یا bundler ندارد و همان‌طور که هست کار می‌کند.",
+  "description": "هویت — پیام‌رسان. این package.json برای ابزارهای بسته‌بندی Capacitor و ساخت اپ اندروید استفاده می‌شود.",
   "scripts": {
     "build:dist": "node build-dist.mjs",
-    "app:add-android": "npm run build:dist && npx cap add android --config capacitor.config.app.json && node scripts/patch-android-deeplink.mjs",
-    "app:sync": "npm run build:dist && npx cap sync android --config capacitor.config.app.json && node scripts/patch-android-deeplink.mjs",
-    "app:open": "npx cap open android --config capacitor.config.app.json"
+    "app:add-android": "npm run build:dist && npx cap add android && node scripts/patch-android-deeplink.mjs",
+    "app:sync": "npm run build:dist && npx cap sync android && node scripts/patch-android-deeplink.mjs",
+    "app:open": "npx cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
