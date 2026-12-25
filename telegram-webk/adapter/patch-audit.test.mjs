@@ -38,6 +38,11 @@ const messageAdapter=read('src/hoviyat/messagesManager.ts');
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
 assert.ok(topbar.includes('export type TopbarPlates')&&topbar.includes('export function createTopbarPlates'),'topbar module must remain intact after ad removal');
 const reportAd=read('src/components/popups/reportAd.tsx');
+assert.ok(reportAd.includes('export default function showReportAdPopup('),'generic report popup implementation must remain');
+assert.ok(reportAd.includes('reportMessages(peerId, mids'),'message reporting must remain functional');
+assert.ok(reportAd.includes('appStoriesManager.report('),'story reporting must remain functional');
+assert.ok(reportAd.includes('reportProfilePhoto('),'profile-photo reporting must remain functional');
+assert.ok(!reportAd.includes('reportSponsoredMessage('),'ad-specific reporting transport must be disabled');
 for(const exported of ['showAdReport','showMessageReport','showPeerReport','showSelectedMessagesReport','showStoryReport','createProfilePhotoReport','showProfilePhotoReport']) {
   assert.ok(reportAd.includes('export function '+exported), 'reportAd compatibility export missing: '+exported);
 }
