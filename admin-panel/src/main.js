@@ -626,6 +626,14 @@ async function renderModeration(panel) {
       <div id="group-moderation-results" class="list"><div class="empty">برای نمایش گروه‌ها جستجو کنید.</div></div>
     </section>
     <section class="admin-subsection">
+      <h3>نظارت بر پست‌های کانال</h3>
+      <form id="channel-post-search" class="row">
+        <input name="q" minlength="2" maxlength="120" placeholder="متن پست یا شناسه پست" required />
+        <button class="primary">جستجوی پست</button>
+      </form>
+      <div id="channel-post-results" class="list"><div class="empty">برای نمایش پست‌ها جستجو کنید.</div></div>
+    </section>
+    <section class="admin-subsection">
       <h3>تنظیم محدودیت‌های حساب</h3>
       <form id="restriction-search" class="row">
         <input name="q" minlength="2" maxlength="40" placeholder="نام کاربری یا شناسه کاربر" required />
@@ -724,6 +732,50 @@ async function renderModeration(panel) {
       }));
     } catch (error) {
       groupResults.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`;
+    }
+  });
+
+  const channelPostResults = panel.querySelector('#channel-post-results');
+  panel.querySelector('#channel-post-search').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const q=String(new FormData(event.currentTarget).get('q')||'').trim();
+    if(q.length<2) return;
+    channelPostResults.innerHTML='<div class="empty">در حال جستجو…</div>';
+    try{
+      let query=supabase.from('channel_posts')
+        .select('id,channel_id,sender_id,type,body,media_url,created_at,edited_at,deleted_at')
+        .order('created_at',{ascending:false}).limit(60);
+      if(/^[0-9a-f-]{36}$/i.test(q)) query=query.eq('id',q);
+      else query=query.ilike('body',`%${q}%`);
+      const {data,error}=await query;
+      if(error) throw error;
+      channelPostResults.innerHTML=(data||[]).map(post=>`
+        <article class="item">
+          <div class="item-head"><strong>${post.type==='text'?'پست متنی':esc(post.type)}</strong><span class="pill">${post.deleted_at?'مخفی‌شده':'نمایش‌داده‌شده'}</span></div>
+          <div class="meta"><code dir="ltr">${esc(post.id)}</code><span>${date(post.created_at)}</span></div>
+          <div class="meta"><span>کانال: <code dir="ltr">${esc(post.channel_id)}</code></span><span>فرستنده: <code dir="ltr">${esc(post.sender_id)}</code></span></div>
+          <p>${esc(post.body||post.media_url||'بدون متن')}</p>
+          ${post.deleted_at?`<p class="muted">زمان مخفی‌سازی: ${date(post.deleted_at)}</p>`:''}
+          <div class="row"><button type="button" class="${post.deleted_at?'primary':'danger'}" data-moderate-channel-post="${esc(post.id)}" data-action="${post.deleted_at?'restore':'hide'}">${post.deleted_at?'بازگردانی پست':'مخفی‌کردن پست'}</button></div>
+        </article>`).join('')||'<div class="empty">پستی پیدا نشد.</div>';
+      channelPostResults.querySelectorAll('[data-moderate-channel-post]').forEach(button=>button.addEventListener('click',async()=>{
+        const action=button.dataset.action;
+        const reason=action==='hide'?prompt('دلیل مخفی‌سازی پست:'):'';
+        if(action==='hide'&&!reason?.trim()) return;
+        button.disabled=true;
+        try{
+          const {error}=await supabase.rpc('admin_moderate_channel_post',{
+            p_post_id:button.dataset.moderateChannelPost,
+            p_action:action,
+            p_reason:String(reason||'').trim().slice(0,1000)||null
+          });
+          if(error) throw error;
+          notice(action==='hide'?'پست برای کاربران مخفی شد.':'پست دوباره قابل‌مشاهده شد.');
+          panel.querySelector('#channel-post-search').requestSubmit();
+        }catch(error){notice(messageOf(error),true);button.disabled=false;}
+      }));
+    }catch(error){
+      channelPostResults.innerHTML=`<div class="notice error">${esc(messageOf(error))}</div>`;
     }
   });
 
