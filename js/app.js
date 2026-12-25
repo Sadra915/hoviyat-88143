@@ -1614,7 +1614,7 @@ async function bindSettingsDetail(key){
     const unlocked=new Set((unlockedResult.data||[]).map(x=>x.post_id));
     if(postsHolder) postsHolder.innerHTML=[
       ...ownPosts.map(p=>`<div class="economy-mini-row"><b>محتوای تو</b><span>${settingsEsc(p.preview)}</span><small>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐ · ${p.active?"فعال":"غیرفعال"}</small></div>`),
-      ...accessiblePosts.map(p=>`<div class="economy-mini-row"><b>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐</b><span>${settingsEsc(p.preview)}</span><button type="button" class="btn-outline small" data-unlock-paid-post="${settingsEsc(p.id)}" ${unlocked.has(p.id)?"disabled":""}>${unlocked.has(p.id)?"خریداری شده":"بازکردن محتوا"}</button></div>`)
+      ...accessiblePosts.map(p=>`<div class="economy-mini-row"><b>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐</b><span>${settingsEsc(p.preview)}</span><button type="button" class="btn-outline small" data-unlock-paid-post="${settingsEsc(p.id)}" data-unlocked="${unlocked.has(p.id)?"true":"false"}">${unlocked.has(p.id)?"مشاهده محتوای خریداری‌شده":"بازکردن با استارز"}</button></div>`)
     ].join("")||"<small>هنوز محتوای ویژه‌ای در دسترس نیست.</small>";
 
     $("#member-gift-form")?.addEventListener("submit",async event=>{
@@ -1658,12 +1658,16 @@ async function bindSettingsDetail(key){
       }catch(error){toast(error.message||"انتشار محتوای ویژه ناموفق بود.","error");button.disabled=false;}
     });
     postsHolder?.querySelectorAll("[data-unlock-paid-post]").forEach(button=>button.addEventListener("click",async()=>{
-      if(!confirm("با پرداخت استارز، محتوای ویژه باز شود؟"))return;
+      const alreadyUnlocked=button.dataset.unlocked==="true";
+      if(!alreadyUnlocked&&!confirm("با پرداخت استارز، محتوای ویژه باز شود؟"))return;
       button.disabled=true;
       try{
-        const {data,error}=await supabase.rpc("unlock_hoviyat_paid_post",{p_post_id:button.dataset.unlockPaidPost,p_operation_id:crypto.randomUUID()});
-        if(error)throw error;
-        alert(data?.body||"محتوا باز شد.");
+        const rpc=alreadyUnlocked
+          ? await supabase.rpc("get_hoviyat_paid_post_content",{p_post_id:button.dataset.unlockPaidPost})
+          : await supabase.rpc("unlock_hoviyat_paid_post",{p_post_id:button.dataset.unlockPaidPost,p_operation_id:crypto.randomUUID()});
+        if(rpc.error)throw rpc.error;
+        const body=rpc.data?.body||"محتوا در دسترس نیست.";
+        alert(body);
         await renderSettingsDetail("economy");
       }catch(error){toast(error.message||"بازکردن محتوا ناموفق بود.","error");button.disabled=false;}
     }));
