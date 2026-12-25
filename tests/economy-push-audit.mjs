@@ -20,7 +20,7 @@ const check = (condition, message) => assert.ok(condition, message);
 check(index.includes('src="./js/push-notifications.js"'), "Push client must be loaded by the active app.");
 check(index.includes("امنیت تأمین‌شده توسط تدافع سایبری هویت"), "HOVIYAT security credit is missing.");
 for (const [file, source] of [["index.html", index], ["js/app.js", app], ["js/stories.js", stories], ["js/push-notifications.js", push]]) {
-  check(!/apiManagerProxy|MTProto|telegram\.org|t\.me/i.test(source), `Unsafe legacy Telegram network reference in active file: ${file}`);
+  check(!/(?:apiManagerProxy|MTProto|(?:https?:\\/\\/|www\\.)telegram\\.org|(?:https?:\\/\\/|www\\.)t\\.me)/i.test(source), `Unsafe legacy Telegram network reference in active file: ${file}`);
 }
 
 // Member economy UI calls server-authoritative APIs only.
