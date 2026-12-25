@@ -12,7 +12,6 @@
 - Platform gross / platform share / creator share reporting.
 - Paid-post deactivation refunds every buyer's full Stars purchase in the same DB transaction. Refunds are immutable ledger entries and counted against net platform revenue; the platform absorbs the refund cost rather than debiting creator balances.
 - Per-account admin history includes Stars, Premium, gifts, paid-post purchases/sales and Boosts.
-- Admin can deactivate paid posts; all prior buyers receive a full Stars refund in an atomic transaction, a refund ledger entry and a notification. Refunds reduce net platform revenue; the platform absorbs the refund amount rather than debiting creator wallets.
 - Direct authenticated client INSERT/UPDATE/DELETE on economy tables is not granted. Server RPCs own mutations and enforce admin/ownership/access checks.
 - No external payment processor or Telegram payment action is used; Stars/Premium distribution is an internal HOVIYAT economy.
 
@@ -64,9 +63,9 @@ These migrations have been applied to the linked HOVIYAT Supabase project.
 - Negative Push endpoint test passed: arbitrary `https://evil.example` endpoint was rejected by the server.
 - Confirmed notification type constraint, message/story/economy triggers and Supabase Realtime publication.
 - Browser Push server-path smoke test reached the Edge Function and got the expected 404 for a nonexistent notification ID after webhook authentication.
-- GitHub Actions run `51825096301`: messenger static audit, navigation/story/economy/Push checks, JavaScript syntax checks, web asset build, Capacitor sync and Android debug APK succeeded.
-- GitHub Actions run `51825028264`: admin web build and Android debug APK succeeded.
-- Final APK artifacts: messenger `17863472496`, admin `17863408581`. Both archives passed `unzip -t`; APK files were identified as Android packages. SHA-256 — Messenger: `f35f552b96d84390d856844773c0233f7be0b35c706caadd22b5337403c6ea76`; Admin: `bd95777500d54ccea1d0aad4eeb14dab954710cc9b9845e1e44dca1ce6b072f1`.
+- GitHub Actions run `51825881392`: latest messenger static audits, JS syntax checks, web asset build, Capacitor sync and Android debug APK succeeded after the logout/Push cleanup fix.
+- GitHub Actions run `51825028264`: admin web build and Android debug APK succeeded; no admin source changes occurred after that build.
+- Final APK artifacts: messenger `17863633700`, admin `17863408581`. Both archives passed `unzip -t`; APK files were identified as Android packages. SHA-256 — Messenger: `fa31708bffdba20bfa3e8ecf68e81d237edd4befdda6e053b74b5e313edbb074`; Admin: `bd95777500d54ccea1d0aad4eeb14dab954710cc9b9845e1e44dca1ce6b072f1`.
 - Messenger APK inspection confirmed `js/push-notifications.js`, Service Worker push handlers, `send_hoviyat_gift`, `get_hoviyat_target_boost_status`, `n_economy`, and `paid_post_refund` are in the packaged web assets. Browser bundle contains no VAPID private key or webhook token.
 - No live customer Stars, gift, paid-post purchase or Premium grant was performed during QA. A full purchase → 80/20 split → moderator deactivation → full buyer refund scenario was executed inside one transaction using throwaway auth users, then rolled back; post-rollback checks confirmed zero test users, channels or refunds remained. No real enabled admin + second-user device E2E test has been completed.
 
