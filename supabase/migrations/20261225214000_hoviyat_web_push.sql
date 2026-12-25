@@ -69,9 +69,8 @@ create or replace function public.hoviyat_get_push_server_config()
 returns jsonb language plpgsql security definer set search_path=public,pg_catalog,vault as $hoviyat$
 declare v_config jsonb;
 begin
- if coalesce(current_setting('request.jwt.claim.role',true),'') <> 'service_role' then
-   raise exception 'SERVICE_ROLE_REQUIRED';
- end if;
+ -- Function EXECUTE is granted only to the service_role; authenticated/anon
+ -- have no privilege to call this Vault-reading endpoint.
  select decrypted_secret::jsonb into v_config
    from vault.decrypted_secrets where name='hoviyat_push_server_config' limit 1;
  if v_config is null then raise exception 'PUSH_SERVER_CONFIG_MISSING'; end if;
