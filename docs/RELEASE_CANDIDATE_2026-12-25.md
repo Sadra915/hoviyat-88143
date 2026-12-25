@@ -25,6 +25,8 @@
 - The Service Worker handles background Web Push and notification-click navigation.
 - A server-to-server smoke request with a valid secret and a deliberately nonexistent notification ID returned the expected `NOTIFICATION_NOT_FOUND` 404. This verified the network queue, Edge Function, Vault configuration access and webhook authentication without sending a real user notification.
 - A real browser/PWA subscription and device delivery has not yet been end-to-end tested.
+- VAPID public/private pair was regenerated as a valid P-256 key pair, independently derived and compared; private material and webhook token remain in Vault only.
+- Final Vault-backed Edge Function smoke test through pg_net returned HTTP 404 `NOTIFICATION_NOT_FOUND` for a deliberately nonexistent notification id; this proves configuration retrieval and token authentication, not real device delivery.
 - Economy notifications have a distinct user preference and quiet-hours use the stored IANA time zone.
 - Endpoint allowlist was directly exercised in SQL: FCM and Mozilla push endpoints passed; an arbitrary `evil.example` endpoint failed.
 - The APK explicitly reports that native push requires Firebase Cloud Messaging; browser/PWA Web Push is a separate path. No Firebase `google-services.json` or service-account credentials were present in the supplied project.
@@ -62,9 +64,10 @@ These migrations have been applied to the linked HOVIYAT Supabase project.
 - Negative Push endpoint test passed: arbitrary `https://evil.example` endpoint was rejected by the server.
 - Confirmed notification type constraint, message/story/economy triggers and Supabase Realtime publication.
 - Browser Push server-path smoke test reached the Edge Function and got the expected 404 for a nonexistent notification ID after webhook authentication.
-- GitHub Actions run `51823400279`: messenger static audits, JS syntax checks, web asset build, Capacitor sync and Android debug APK succeeded.
-- GitHub Actions run `51823595352`: admin web build and Android debug APK succeeded.
-- Current Android debug APKs were downloaded and their ZIP/package integrity verified. Application IDs: `ir.hoviyat.app` and `ir.hoviyat.admin`. The messenger APK package contains `js/push-notifications.js` and the Service Worker push handlers; its browser module contains no private VAPID or webhook credentials.
+- GitHub Actions run `51825096301`: messenger static audit, navigation/story/economy/Push checks, JavaScript syntax checks, web asset build, Capacitor sync and Android debug APK succeeded.
+- GitHub Actions run `51825028264`: admin web build and Android debug APK succeeded.
+- Final APK artifacts: messenger `17863472496`, admin `17863408581`. Both archives passed `unzip -t`; APK files were identified as Android packages. SHA-256 — Messenger: `f35f552b96d84390d856844773c0233f7be0b35c706caadd22b5337403c6ea76`; Admin: `bd95777500d54ccea1d0aad4eeb14dab954710cc9b9845e1e44dca1ce6b072f1`.
+- Messenger APK inspection confirmed `js/push-notifications.js`, Service Worker push handlers, `send_hoviyat_gift`, `get_hoviyat_target_boost_status`, `n_economy`, and `paid_post_refund` are in the packaged web assets. Browser bundle contains no VAPID private key or webhook token.
 - No live customer Stars, gift, paid-post purchase or Premium grant was performed during QA. A full purchase → 80/20 split → moderator deactivation → full buyer refund scenario was executed inside one transaction using throwaway auth users, then rolled back; post-rollback checks confirmed zero test users, channels or refunds remained. No real enabled admin + second-user device E2E test has been completed.
 
 ## Major release blockers
