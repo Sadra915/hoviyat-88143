@@ -59,8 +59,8 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
       const id=Number(args[0]);
       if(methodName==='getPeer') return id>0 ? await usersManager.getUser(id) : dialogsManager.getChat(id);
       if(methodName==='isUser') return id>0;
-      if(methodName==='isChat') return id<0 && id>-1_000_000_000_000;
-      if(methodName==='isChannel') return id<=-1_000_000_000_000;
+      if(methodName==='isChat') return (dialogsManager.getChat(id) as any)?._==='chat';
+      if(methodName==='isChannel') return (dialogsManager.getChat(id) as any)?._==='channel';
       if(methodName==='isAnyChat') return id<0;
       if(methodName==='isBroadcast') return Boolean((dialogsManager.getChat(id) as any)?.pFlags?.broadcast);
       if(methodName==='isForum') return Boolean((dialogsManager.getChat(id) as any)?.pFlags?.forum);
@@ -68,7 +68,7 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
         const peer=args[0] as any;
         if(peer?._==='peerUser') return Number(peer.user_id);
         if(peer?._==='peerChat') return -Number(peer.chat_id);
-        if(peer?._==='peerChannel') return -1_000_000_000_000-Number(peer.channel_id);
+        if(peer?._==='peerChannel') return -Number(peer.channel_id);
         return undefined;
       }
     }
