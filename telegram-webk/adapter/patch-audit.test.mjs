@@ -11,7 +11,7 @@ const api=read('src/lib/apiManagerProxy.ts');
 const index=read('src/index.ts');
 const bridge=read('src/hoviyat/managerBridge.ts');
 const users=read('src/hoviyat/usersManager.ts');
-const dialogs=read('src/hoviyat/dialogsManager.ts');
+const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
 
 assert.ok(proxy.includes('dispatchHoviyatManager'),'proxied manager calls must route to HOVIYAT');
 assert.ok(proxy.indexOf('dispatchHoviyatManager')<proxy.indexOf("apiManagerProxy.invoke('manager'"),'HOVIYAT branch must run before Telegram transport');
@@ -42,7 +42,7 @@ assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYA
 assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange logo asset must be installed');
 assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID'),'service avatar must render the HOVIYAT logo');
 assert.ok(authGate.includes('record_hoviyat_login_event'),'login must create the HOVIYAT system event');
-assert.ok(dialogs.includes('get_hoviyat_system_unread_count'),'service conversation unread state must come from Supabase');
+assert.ok(dialogsAdapter.includes('get_hoviyat_system_unread_count'),'service conversation unread state must come from Supabase');
 assert.ok(messageAdapter.includes('get_hoviyat_system_messages')&&messageAdapter.includes('mark_hoviyat_system_messages_read'),'service history and read state must use Supabase');
 
 console.log('HOVIYAT Web K source patch audit PASS');
