@@ -140,3 +140,26 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   .economy-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .economy-stats .stat { min-height: 82px; }
 }
+
+.economy-history {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.economy-history h3 { font-size: 15px; }
+.economy-history h4 { font-size: 13px; color: #ffc08e; }
+.history-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.history-row {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  background: #101a2a;
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+.history-row b { color: #ffb078; }
+.history-row span { color: var(--text); overflow-wrap: anywhere; }
+.history-row small { line-height: 1.7; }
+@media (max-width: 760px) { .history-columns { grid-template-columns: 1fr; } }
