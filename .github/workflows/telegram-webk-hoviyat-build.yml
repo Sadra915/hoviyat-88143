@@ -1,0 +1,71 @@
+name: HOVIYAT Original Web K Supabase Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [hoviyat-economy-notifications]
+    paths:
+      - "telegram-webk/adapter/**"
+      - "scripts/fetch-telegram-web-k.sh"
+      - "scripts/patch-telegram-web-k.mjs"
+      - ".github/workflows/telegram-webk-hoviyat-build.yml"
+      - "supabase/migrations/*hoviyat_webk*"
+
+permissions:
+  contents: read
+
+jobs:
+  webk-hoviyat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout HOVIYAT integration
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11.16.0"
+          run_install: false
+
+      - name: Fetch pinned original Telegram Web K source
+        run: bash scripts/fetch-telegram-web-k.sh "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Apply HOVIYAT Supabase integration patch
+        run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify the fail-closed dispatch boundary
+        run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Install original Web K dependencies
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: pnpm install --no-frozen-lockfile
+
+      - name: TypeScript validation
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_ANON_KEY: "SUPABASE_PUBLIC_ANON_KEY_FROM_EXISTING_HOVIYAT_CLIENT"
+        run: pnpm exec tsc --noEmit
+
+      - name: Build original Web K UI in HOVIYAT mode
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_ANON_KEY: "SUPABASE_PUBLIC_ANON_KEY_FROM_EXISTING_HOVIYAT_CLIENT"
+        run: pnpm exec vite build
+
+      - name: Upload HOVIYAT-mode original UI build
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-original-webk-supabase-build
+          path: ${{ runner.temp }}/telegram-web-k/dist
+          if-no-files-found: error
+          retention-days: 14
