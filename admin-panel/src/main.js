@@ -379,10 +379,14 @@ async function renderEconomy(panel) {
               <div><h4>هدایا</h4>
                 ${[...(history.gifts_sent||[]).map(g=>({...g,direction:'ارسال'})),...(history.gifts_received||[]).map(g=>({...g,direction:'دریافت'}))].map(g=>`<div class="history-row"><b>🎁 ${esc(g.direction)} · ${esc(g.gift_key)}</b><span>${esc(g.note||'—')}</span><small>${date(g.created_at)} · ${Number(g.stars_spent||0).toLocaleString('fa-IR')} ⭐</small></div>`).join('') || '<p class="empty">هدیه‌ای ثبت نشده است.</p>'}
               </div>
-              <div><h4>خرید محتوا و Boost</h4>
-                ${(history.paid_posts||[]).map(p=>`<div class="history-row"><b>🔒 محتوای ویژه</b><span>${Number(p.stars_paid||0).toLocaleString('fa-IR')} ⭐</span><small>${date(p.created_at)}</small></div>`).join('')}
+              <div><h4>خریدها، فروش‌ها و Boost</h4>
+                <h5>خرید محتوای ویژه</h5>
+                ${(history.paid_posts||[]).map(p=>`<div class="history-row"><b>🔒 خرید محتوا</b><span>${Number(p.stars_paid||0).toLocaleString('fa-IR')} ⭐</span><small>${date(p.created_at)}</small></div>`).join('')}
+                <h5>درآمد تولید محتوا</h5>
+                ${(history.paid_post_sales||[]).map(p=>`<div class="history-row"><b>💠 فروش محتوای ویژه</b><span>${Number(p.creator_share||0).toLocaleString('fa-IR')} ⭐ سهم سازنده</span><small>${date(p.created_at)} · مبلغ کل ${Number(p.stars_paid||0).toLocaleString('fa-IR')} ⭐</small></div>`).join('')}
+                <h5>Boost</h5>
                 ${(history.boosts||[]).map(b=>`<div class="history-row"><b>🚀 ${esc(b.plan_key)}</b><span>${Number(b.stars_spent||0).toLocaleString('fa-IR')} ⭐</span><small>${date(b.created_at)} · پایان ${date(b.expires_at)}</small></div>`).join('')}
-                ${!(history.paid_posts||[]).length && !(history.boosts||[]).length ? '<p class="empty">خریدی ثبت نشده است.</p>' : ''}
+                ${!(history.paid_posts||[]).length && !(history.paid_post_sales||[]).length && !(history.boosts||[]).length ? '<p class="empty">خرید یا فروشی ثبت نشده است.</p>' : ''}
               </div>
             </div>
           </section>
