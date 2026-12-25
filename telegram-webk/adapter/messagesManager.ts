@@ -85,10 +85,10 @@ export class HoviyatMessagesManager {
     const {data,error}=await this.supabase.from('group_messages')
       .select('id,group_id,sender_id,sender_name,type,body,media_url,duration,waveform,reactions,created_at,reply_to,edited_at,deleted_at')
       .eq('group_id',info.entityUuid)
-      .order('created_at',{ascending:true})
+      .order('created_at',{ascending:false})
       .limit(limit);
     if(error) throw error;
-    return {kind:'group',conversationKey:info.entityUuid,rows:(data||[]) as GroupMessageRow[]};
+    return {kind:'group',conversationKey:info.entityUuid,rows:((data||[]) as GroupMessageRow[]).reverse()};
   }
 
   private async resolveMessageIds(peerId:number,rows:Array<ChatMessageRow|GroupMessageRow>):Promise<Map<string,number>> {
@@ -180,7 +180,7 @@ export class HoviyatMessagesManager {
     if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
     const limit=Math.max(1,Math.min(200,Number(options?.limit)||50));
     const {uuid:selfUuid}=await this.getSelf();
-    const {kind,rows}=await this.getRows(peerId,limit);
+    const {rows}=await this.getRows(peerId,limit);
     const [messageIds,senderIds]=await Promise.all([
       this.resolveMessageIds(peerId,rows),
       this.resolveSenderPeerIds(rows)
@@ -331,7 +331,7 @@ export class HoviyatMessagesManager {
   isDialogUnread(dialog:any):boolean { return Number(dialog?.unread_count||0)>0; }
   getDialogUnreadCount(dialog:any):number { return Number(dialog?.unread_count||0); }
   canEditMessage(message:Message.message):boolean {
-    return Boolean(message?.pFlags?.out&&message.hoviyat_type==='text'&&unixDate(new Date().toISOString())-message.date<=48*60*60);
+    return Boolean(message?.pFlags?.out&&(message as any).hoviyat_type==='text'&&unixDate(new Date().toISOString())-message.date<=48*60*60);
   }
   canDeleteMessage(message:Message.message):boolean {
     return Boolean(message?.pFlags?.out);
