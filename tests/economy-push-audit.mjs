@@ -48,7 +48,7 @@ check(push.includes("get_hoviyat_push_public_key"), "Push public key RPC is miss
 check(!push.includes("vapidPrivateKey") && !push.includes("webhookToken"), "Private Push credentials leaked into browser code.");
 check(sw.includes('addEventListener("push"'), "Service Worker push handler missing.");
 check(sw.includes('addEventListener("notificationclick"'), "Service Worker notification click handler missing.");
-check(sw.includes("hoviyat-economy-push-v2"), "Service Worker cache was not refreshed.");
+check(sw.includes("hoviyat-economy-push-v3"), "Service Worker cache was not refreshed.");
 check(app.includes('n_economy'), "Economy notification category is not user-configurable.");
 check(app.includes('timezone:Intl.DateTimeFormat().resolvedOptions().timeZone'), "Quiet-hours timezone is not saved.");
 check(stories.includes("notification_preferences?.[category] === false"), "Foreground notification category preferences are not enforced.");
