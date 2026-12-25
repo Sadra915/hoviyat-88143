@@ -1415,7 +1415,7 @@ $("#googleSignupBtn")?.addEventListener("click",handleGoogleAuth);
 /* ==================== تنظیمات نسل جدید ==================== */
 
 const SETTINGS_INDEX = [
-  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
+  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
 ];
 
 function settingsEsc(v){ return escapeHtml(String(v ?? "")); }
@@ -1447,6 +1447,23 @@ async function renderSettingsDetail(key){
     if(key==="account"){
       const d=(await getUserDoc(auth.currentUser?.uid))||{}; const email=auth.currentUser?.email||"—";
       html+=`<div class="settings-form-grid"><div class="settings-item"><label>نام نمایشی</label><input id="detailDisplayName" value="${settingsEsc(d.displayName)}"></div><div class="settings-item"><label>Username</label><input value="@${settingsEsc(d.username)}" disabled dir="ltr"></div><div class="settings-item"><label>ایمیل</label><input value="${settingsEsc(email)}" disabled dir="ltr"></div><div class="settings-item"><label>بیو</label><input id="detailBio" value="${settingsEsc(d.bio)}"></div></div><button class="btn-primary full" id="saveAccountDetail">ذخیره اطلاعات حساب</button>`;
+    } else if(key==="economy"){
+      const {data,error}=await supabase.rpc("get_my_economy");
+      if(error) throw error;
+      const stars=Number(data?.stars_balance||0);
+      const active=data?.premium_active===true;
+      const plan=data?.premium_plan==="premium_plus"?"هویت پرمیوم پلاس":data?.premium_plan==="premium"?"هویت پرمیوم":"بدون اشتراک";
+      const expiry=data?.premium_until?new Date(data.premium_until).toLocaleString("fa-IR"):"—";
+      html+=`<section class="economy-account-card">
+        <div class="economy-account-balance"><span>موجودی استارز</span><strong>⭐ ${stars.toLocaleString("fa-IR")}</strong></div>
+        <div class="economy-account-premium">
+          <span class="economy-premium-mark">💎</span>
+          <div><b>${plan}</b><small>${active?"اشتراک فعال است":"اشتراک فعالی نداری"}</small></div>
+          <span class="economy-status ${active?"active":"inactive"}">${active?"فعال":"غیرفعال"}</span>
+        </div>
+        <p>پایان اشتراک: ${settingsEsc(expiry)}</p>
+        <small>استارز و اشتراک پرمیوم هویت توسط مدیریت هویت اختصاص داده می‌شوند. برای دریافت هدیه با پشتیبانی رسمی هویت تماس بگیر.</small>
+      </section>`;
     } else if(key==="privacy"){
       const p=await loadPrivacyPrefs();
       html+=`<div class="settings-detail-grid">
