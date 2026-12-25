@@ -556,7 +556,7 @@ html[data-theme="dark"] .messages-area{
 .modal.open .modal-box{transform:scale(1);}
 .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
 
-/* گزینه‌های «گفتگوی جدید» به‌جای مودال وسط صفحه، مثل شیت‌های iOS/Telegram از پایین می‌آید */
+/* گزینه‌های گفتگوی جدید به‌شکل شیت بومی هویت از پایین نمایش داده می‌شود. */
 .modal.sheet{align-items:flex-end;padding:0;}
 .modal.sheet .modal-box{
   width:100%;max-width:none;border-radius:22px 22px 0 0;
