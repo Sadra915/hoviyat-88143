@@ -6,7 +6,7 @@ const SELF_UUID = '00000000-0000-4000-8000-000000000001';
 const OTHER_UUID = '00000000-0000-4000-8000-000000000002';
 
 function makeClient() {
-  const rpc = vi.fn(async (name: string, args: any) => {
+  const rpc = vi.fn(async (name: string, args: any): Promise<any> => {
     if(name === 'search_profile_by_username') {
       return {data:[{
         id:OTHER_UUID, username:'sadra_test', display_name:'Sadra Test',
