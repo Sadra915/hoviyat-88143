@@ -231,7 +231,8 @@ patch('src/components/avatarNew.tsx', 'render the HOVIYAT logo for the official 
 });
 
 patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from chat UI', (source) => {
-  const lines = source.split('\\n');
+  const nl = String.fromCharCode(10);
+  const lines = source.split(nl);
   const filtered = lines.filter(line =>
     !line.includes("import createChatSponsoredPlate, {ChatSponsoredPlate} from '@components/chat/topbarSponsored';")
   );
@@ -244,9 +245,12 @@ patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from cha
     }
     return line;
   });
-  source = updated.join('\\n');
+  source = updated.join(nl);
   if(source.includes('createChatSponsoredPlate') || source.includes('translation, removeFee, sponsored].filter')) {
     throw new Error('Sponsored chat topbar could not be fully removed.');
+  }
+  if(!source.includes('export type TopbarPlates') || !source.includes('export function createTopbarPlates')) {
+    throw new Error('Topbar module structure was not preserved while removing ads.');
   }
   return source;
 });
@@ -263,10 +267,21 @@ patch('src/lib/appManagers/appMessagesManager.ts', 'disable Telegram sponsored a
   return source;
 });
 
-patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props: {managers?: unknown}): null { return null; }`);
-patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(): void {}`);
-patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(): void {}`);
-patch('src/components/popups/reportAd.tsx', 'remove sponsored advertisement reporting UI', () => `export function showAdReport(..._args: any[]): void {} export default showAdReport;`);
+patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props: any): null { return null; }`);
+patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(..._args: any[]): void {}`);
+patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(..._args: any[]): void {}`);
+patch('src/components/popups/reportAd.tsx', 'remove Telegram report ad UI while preserving import contracts', () => `
+export default function showReportAdPopup(..._args: any[]): void {}
+export function showAdReport(..._args: any[]): void {}
+export function showMessageReport(..._args: any[]): void {}
+export function showPeerReport(..._args: any[]): void {}
+export function showSelectedMessagesReport(..._args: any[]): void {}
+export function showStoryReport(..._args: any[]): void {}
+export function createProfilePhotoReport(..._args: any[]): (..._reportArgs: any[]) => Promise<any> {
+  return async(..._reportArgs: any[]) => ({_: 'reportResultReported'} as any);
+}
+export function showProfilePhotoReport(..._args: any[]): void {}
+`);
 
 patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (source) => {
   source = source.replaceAll('{{title}}', 'هویت');
