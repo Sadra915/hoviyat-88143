@@ -15,10 +15,19 @@ const styles = `
 #hoviyat-supabase-auth .hv-message{min-height:20px;margin-top:12px;color:#f8bc8e;font-size:12px;line-height:1.6;text-align:center}
 `;
 
+async function recordHoviyatLoginEvent() {
+  const {error} = await hoviyatSupabase.rpc('record_hoviyat_login_event');
+  if(error) console.warn('[HOVIYAT] login event could not be recorded:', error.message);
+}
+
 export async function ensureHoviyatAuthenticated(): Promise<boolean> {
+  document.title = 'هویت';
   const {data, error} = await hoviyatSupabase.auth.getSession();
   if(error) throw error;
-  if(data.session?.user?.id) return true;
+  if(data.session?.user?.id) {
+    await recordHoviyatLoginEvent();
+    return true;
+  }
 
   let style = document.getElementById('hoviyat-supabase-auth-style') as HTMLStyleElement | null;
   if(!style) {
@@ -89,6 +98,7 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
         });
         if(createError) throw createError;
         if(created.session) {
+          await recordHoviyatLoginEvent();
           location.reload();
           return;
         }
@@ -96,6 +106,7 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
       } else {
         const {error: loginError} = await hoviyatSupabase.auth.signInWithPassword({email, password});
         if(loginError) throw loginError;
+        await recordHoviyatLoginEvent();
         location.reload();
         return;
       }
