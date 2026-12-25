@@ -2314,6 +2314,7 @@ window.addEventListener("hoviyat:notification", (event) => {
   else if (item.type === "paid_post_sale") message = "💠 محتوای ویژه‌ات خریداری شد.";
   else if (item.type === "boost_activated") message = "🚀 ارتقای هویت فعال شد.";
   else if (item.type === "paid_post_deactivated") message = "یکی از محتواهای ویژه‌ات غیرفعال شد.";
+  else if (item.type === "paid_post_refund") message = `💸 ${Number(item.metadata?.refund_stars||0).toLocaleString("fa-IR")} استارز به حسابت بازگشت.`;
   else if (item.type === "group_message") message = `پیام جدید در گروه ${item.metadata?.group_name||"هویت"}`;
   else if (item.type === "new_message") message = "پیام جدید دریافت کردی.";
   else if (item.type === "story_like") message = "استوری‌ات پسندیده شد.";
