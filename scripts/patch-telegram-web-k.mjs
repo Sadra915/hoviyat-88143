@@ -254,19 +254,19 @@ patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from cha
 patch('src/lib/appManagers/appMessagesManager.ts', 'disable Telegram sponsored and system messages in HOVIYAT mode', (source) => {
   const sponsoredMarker = 'public async getSponsoredMessage(peerId: PeerId): Promise<MessagesSponsoredMessages> {';
   if(!source.includes(sponsoredMarker)) throw new Error('Sponsored message manager method anchor changed upstream.');
-  source = source.replace(sponsoredMarker, sponsoredMarker + "\\n    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return {_:'messages.sponsoredMessagesEmpty'};");
+  source = source.replace(sponsoredMarker, sponsoredMarker + String.fromCharCode(10) + "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return {_:'messages.sponsoredMessagesEmpty'};");
 
   const serviceMarker = 'private onUpdateServiceNotification = (update: Update.updateServiceNotification) => {';
   if(!source.includes(serviceMarker)) throw new Error('Telegram service notification handler anchor changed upstream.');
-  source = source.replace(serviceMarker, serviceMarker + "\\n    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;");
+  source = source.replace(serviceMarker, serviceMarker + String.fromCharCode(10) + "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;");
 
   return source;
 });
 
-patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props: {managers?: unknown}): null {\\n  return null;\\n}\\n`);
-patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(): void {}\\n`);
-patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(): void {}\\n`);
-patch('src/components/popups/reportAd.tsx', 'remove sponsored advertisement reporting UI', () => `export function showAdReport(..._args: any[]): void {}\\nexport default showAdReport;\\n`);
+patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props: {managers?: unknown}): null { return null; }`);
+patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(): void {}`);
+patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(): void {}`);
+patch('src/components/popups/reportAd.tsx', 'remove sponsored advertisement reporting UI', () => `export function showAdReport(..._args: any[]): void {} export default showAdReport;`);
 
 patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (source) => {
   source = source.replaceAll('{{title}}', 'هویت');
@@ -281,7 +281,7 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
   source = source.replace('href="assets/img/favicon-32x32.png?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
   source = source.replace('href="assets/img/favicon.ico?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
   source = source.replace('<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=jw3mK7G9Ry">', '<link rel="apple-touch-icon" sizes="180x180" href="assets/img/hoviyat-logo.svg">');
-  source = source.replace('</head>', '<style id="hoviyat-brand-theme">:root{--primary-color:#f47721;--primary-color-rgb:244,119,33;--link-color:#f47721;--brand-color:#f47721}.hoviyat-service-avatar{width:100%;height:100%;object-fit:contain;background:#f47721;border-radius:50%;padding:10%;box-sizing:border-box}</style>\\n  </head>');
+  source = source.replace('</head>', '<style id="hoviyat-brand-theme">:root{--primary-color:#f47721;--primary-color-rgb:244,119,33;--link-color:#f47721;--brand-color:#f47721}.hoviyat-service-avatar{width:100%;height:100%;object-fit:contain;background:#f47721;border-radius:50%;padding:10%;box-sizing:border-box}</style>' + String.fromCharCode(10) + '  </head>');
   return source;
 });
 
