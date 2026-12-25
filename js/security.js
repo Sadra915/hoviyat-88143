@@ -261,7 +261,7 @@ export async function redeemRecoveryCode(code) {
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
 const SHORTENERS = new Set(["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "ow.ly", "cutt.ly"]);
-const KNOWN_BRANDS = ["instagram", "telegram", "whatsapp", "google", "paypal", "apple", "microsoft", "bank", "بانک", "sana", "شاپرک"];
+const KNOWN_BRANDS = ["hoviyat", "instagram", "telegram", "whatsapp", "google", "paypal", "apple", "microsoft", "bank", "بانک", "sana", "شاپرک"];
 
 /** بررسی سطحیِ قانون‌محور یک لینک — نه یک سرویس واقعی تشخیص فیشینگ، فقط
  * چند نشانه‌ی رایج را پرچم می‌زند تا کاربر قبل از باز کردن دوباره فکر کند. */
