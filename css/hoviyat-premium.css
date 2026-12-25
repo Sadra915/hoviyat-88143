@@ -121,7 +121,7 @@ html[data-theme="dark"] #appShell .hv-product-strip{background:linear-gradient(1
 #appShell .bubble-row{transform-origin:bottom center;}
 #appShell .bubble-row.hv-pop{animation:hvBubblePop .42s var(--hv-spring) both;}
 
-/* Composer: Telegram-like compactness, Hoviyat colors. */
+/* Composer: HOVIYAT-native compact layout with brand colors. */
 #appShell .composer{
   background:var(--hv-surface-strong)!important;border:1px solid var(--hv-line)!important;
   box-shadow:0 15px 45px rgba(0,0,0,.10)!important;backdrop-filter:blur(26px) saturate(160%)!important;
