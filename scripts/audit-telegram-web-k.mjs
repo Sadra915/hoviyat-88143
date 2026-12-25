@@ -28,6 +28,7 @@ if (!objectMatch) throw new Error("Cannot locate manager factory object in creat
 const managerNames = [...objectMatch[1].matchAll(/^\s*([A-Za-z_$][\w$]*)\s*:/gm)].map((match) => match[1]);
 const managerSet = new Set(managerNames);
 const pairs = new Set();
+const pairsByManager = new Map();
 const apiProxyFiles = [];
 const mtprotoFiles = [];
 const uiReferenceFiles = [];
@@ -43,6 +44,8 @@ for (const file of files) {
   for (const match of text.matchAll(pattern)) {
     if (!managerSet.has(match[1])) continue;
     pairs.add(`${match[1]}.${match[2]}`);
+    if (!pairsByManager.has(match[1])) pairsByManager.set(match[1], new Set());
+    pairsByManager.get(match[1]).add(match[2]);
     foundUiReference = true;
   }
   if (foundUiReference) uiReferenceFiles.push(relative);
@@ -58,6 +61,8 @@ const report = {
   managerObjectsInFactory: managerNames.length,
   managerNames: managerNames.sort(),
   referencedManagerMethodPairs: pairs.size,
+  managerMethodPairs: [...pairs].sort(),
+  methodsByManager: Object.fromEntries([...pairsByManager.entries()].sort(([a],[b]) => a.localeCompare(b)).map(([name, methods]) => [name, [...methods].sort()])),
   apiManagerProxyFiles: apiProxyFiles.length,
   mtprotoReferenceFiles: mtprotoFiles.length,
   uiManagerReferenceFiles: uiReferenceFiles.length,
