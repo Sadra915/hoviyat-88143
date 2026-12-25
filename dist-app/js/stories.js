@@ -4,6 +4,10 @@ import { assertActionAllowed } from './restrictions.js';
 
 let state = { stories: [], profiles: {}, currentIndex: 0, openUser: null };
 let unsub = null;
+let notificationUnsub = null;
+let notificationUid = null;
+let notificationHolder = null;
+let notificationRefreshTimer = null;
 const $ = (s, r=document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nameOf = p => p?.display_name || p?.username || 'کاربر';
@@ -244,25 +248,155 @@ export async function initStories() {
   $('#storyViewerModal')?.addEventListener('click', e => { if (e.target.id === 'storyViewerModal') closeViewer(); });
 }
 
+function watchNotifications(holder) {
+  const uid = auth.currentUser?.uid;
+  if (!uid || !holder) return;
+  notificationHolder = holder;
+  if (notificationUid === uid && notificationUnsub) return;
+  if (notificationUnsub) notificationUnsub();
+  notificationUid = uid;
+  const channel = supabase.channel(`hoviyat-notifications-${uid}`)
+    .on('postgres_changes', {
+      event: '*',
+      schema: 'public',
+      table: 'notifications',
+      filter: `user_id=eq.${uid}`
+    }, () => {
+      if (notificationRefreshTimer) clearTimeout(notificationRefreshTimer);
+      notificationRefreshTimer = setTimeout(() => {
+        notificationRefreshTimer = null;
+        if (notificationHolder && auth.currentUser?.uid === uid) {
+          loadNotifications(notificationHolder).catch(error => console.warn('Notification refresh failed', error));
+        }
+      }, 120);
+    })
+    .subscribe();
+  notificationUnsub = () => {
+    try { channel.unsubscribe(); } catch {}
+    notificationUid = null;
+    notificationHolder = null;
+    if (notificationRefreshTimer) clearTimeout(notificationRefreshTimer);
+    notificationRefreshTimer = null;
+    notificationUnsub = null;
+  };
+}
+
 export async function loadNotifications(holder) {
-  if (!holder || !auth.currentUser) return;
-  const { data, error } = await supabase.from('notifications').select('id,type,target_id,metadata,read_at,created_at,actor_id').order('created_at',{ascending:false}).limit(60);
+  const uid = auth.currentUser?.uid;
+  if (!holder || !uid) return;
+  watchNotifications(holder);
+  const { data, error } = await supabase.from('notifications')
+    .select('id,user_id,type,target_id,metadata,read_at,created_at,actor_id')
+    .eq('user_id', uid)
+    .order('created_at', { ascending: false })
+    .limit(60);
   if (error) throw error;
-  const ids = [...new Set((data||[]).map(n=>n.actor_id).filter(Boolean))];
+
+  const ids = [...new Set((data || []).map(n => n.actor_id).filter(Boolean))];
   let map = {};
-  if (ids.length) { const {data: p} = await supabase.from('profiles').select('id,display_name,username,photo_url').in('id',ids); map = Object.fromEntries((p||[]).map(x=>[x.id,x])); }
-  const unread = (data||[]).filter(n => !n.read_at).length;
-  const badge = document.querySelector('#notificationBadge'); if (badge) { badge.textContent = unread > 99 ? '99+' : String(unread); badge.hidden = unread === 0; }
-  holder.innerHTML = (data||[]).map(n => {
-    const actor = map[n.actor_id]; const icon = n.type==='story_like'?'❤️':n.type==='story_reply'?'💬':n.type==='story_view'?'👁':'🔔';
-    const text = n.type==='story_like' ? `${nameOf(actor)} استوری‌ات را لایک کرد` : n.type==='story_reply' ? `${nameOf(actor)} به استوری‌ات پاسخ داد: ${n.metadata?.preview||''}` : n.type==='story_view' ? `${nameOf(actor)} استوری‌ات را دید` : (n.metadata?.text||'اعلان جدید');
-    return `<button class="notification-row ${n.read_at?'read':''}" data-notification="${esc(n.id)}" data-story="${esc(n.target_id||'')}"><b>${icon}</b><span><strong>${esc(text)}</strong><small>${new Date(n.created_at).toLocaleString('fa-IR')}</small></span></button>`;
-  }).join('') || '<p class="story-empty">اعلان جدیدی نداری.</p>';
-  holder.querySelectorAll('[data-notification]').forEach(b => b.addEventListener('click', async () => {
-    await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',b.dataset.notification);
-    const sid=b.dataset.story; if(sid) { const sIndex=state.stories.findIndex(s=>s.id===sid); if(sIndex>=0) openViewer(state.stories[sIndex].user_id,sIndex); }
-    b.classList.add('read');
+  if (ids.length) {
+    const { data: profiles, error: profileError } = await supabase.from('profiles')
+      .select('id,display_name,username,photo_url').in('id', ids);
+    if (!profileError) map = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
+  }
+
+  const unread = (data || []).filter(notification => !notification.read_at).length;
+  const badge = document.querySelector('#notificationBadge');
+  if (badge) {
+    badge.textContent = unread > 99 ? '99+' : String(unread);
+    badge.hidden = unread === 0;
+  }
+
+  const rows = (data || []).map(notification => {
+    const metadata = notification.metadata || {};
+    const actor = map[notification.actor_id] || { display_name: metadata.actor_name || 'کاربر' };
+    const actorName = nameOf(actor);
+    let icon = '🔔';
+    let text = metadata.text || 'اعلان جدید از هویت';
+
+    switch (notification.type) {
+      case 'story_like':
+        icon = '❤️';
+        text = `${actorName} استوری‌ات را پسندید.`;
+        break;
+      case 'story_reply':
+        icon = '💬';
+        text = `${actorName} به استوری‌ات پاسخ داد: ${metadata.preview || ''}`;
+        break;
+      case 'story_view':
+        icon = '👁';
+        text = `${actorName} استوری‌ات را دید.`;
+        break;
+      case 'new_message':
+        icon = '✉️';
+        text = `${actorName} برایت پیام فرستاد.`;
+        break;
+      case 'group_message':
+        icon = '👥';
+        text = `${actorName} در گروه «${metadata.group_name || 'گروه'}» پیام فرستاد.`;
+        break;
+      case 'admin_stars_grant':
+        icon = '⭐';
+        text = `هویت ${Number(metadata.amount || 0).toLocaleString('fa-IR')} استارز به حسابت هدیه داد.`;
+        break;
+      case 'admin_premium_grant':
+        icon = '💎';
+        text = `اشتراک ${metadata.plan === 'premium_plus' ? 'پرمیوم پلاس' : 'پرمیوم'} هویت برای ${Number(metadata.days || 0).toLocaleString('fa-IR')} روز فعال شد.`;
+        break;
+      case 'admin_premium_revoke':
+        icon = 'ℹ️';
+        text = 'اشتراک پرمیوم هویت توسط مدیریت لغو شد.';
+        break;
+      default:
+        break;
+    }
+
+    return `<button class="notification-row ${notification.read_at ? 'read' : ''}"
+      data-notification="${esc(notification.id)}"
+      data-notification-type="${esc(notification.type)}"
+      data-story="${notification.type.startsWith('story_') ? esc(notification.target_id || '') : ''}">
+      <b>${icon}</b>
+      <span><strong>${esc(text)}</strong><small>${new Date(notification.created_at).toLocaleString('fa-IR')}</small></span>
+    </button>`;
+  }).join('');
+
+  holder.innerHTML = rows || '<p class="story-empty">اعلان جدیدی نداری.</p>';
+  holder.querySelectorAll('[data-notification]').forEach(button => button.addEventListener('click', async () => {
+    const notificationId = button.dataset.notification;
+    const { error: updateError } = await supabase.from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', notificationId)
+      .eq('user_id', uid);
+    if (updateError) {
+      console.warn('Could not mark notification read', updateError);
+      return;
+    }
+    button.classList.add('read');
+
+    const storyId = button.dataset.story;
+    if (storyId) {
+      let story = state.stories.find(item => item.id === storyId);
+      if (!story) {
+        try {
+          await loadStories($('#storiesHolder'));
+          story = state.stories.find(item => item.id === storyId);
+        } catch {}
+      }
+      if (story) {
+        const storyIndex = getUserStories(story.user_id).findIndex(item => item.id === story.id);
+        if (storyIndex >= 0) openViewer(story.user_id, storyIndex);
+      }
+    }
   }));
 }
 
-export function cleanupStories() { unsub?.(); unsub = null; }
+export function cleanupStories() {
+  unsub?.();
+  unsub = null;
+  notificationUnsub?.();
+  notificationUnsub = null;
+  notificationUid = null;
+  notificationHolder = null;
+  if (notificationRefreshTimer) clearTimeout(notificationRefreshTimer);
+  notificationRefreshTimer = null;
+}
