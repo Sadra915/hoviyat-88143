@@ -282,7 +282,7 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
 });
 
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9138"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
   <circle cx="256" cy="256" r="190" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="8"/>
   <text x="256" y="360" text-anchor="middle" font-family="Vazirmatn,Tahoma,Arial,sans-serif" font-size="300" font-weight="900" fill="#fff">ه</text>
