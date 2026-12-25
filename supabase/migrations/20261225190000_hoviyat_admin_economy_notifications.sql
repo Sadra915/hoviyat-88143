@@ -517,6 +517,35 @@ begin
 end;
 $$;
 
+
+-- Keep financial/audit history append-only even if an accidental write policy is added later.
+create or replace function private.hoviyat_prevent_economy_history_mutation()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $
+begin
+  raise exception 'HOVIYAT economy audit history is append-only';
+end;
+$;
+
+drop trigger if exists hoviyat_star_ledger_immutable on public.hoviyat_star_ledger;
+create trigger hoviyat_star_ledger_immutable
+  before update or delete on public.hoviyat_star_ledger
+  for each row execute function private.hoviyat_prevent_economy_history_mutation();
+
+drop trigger if exists hoviyat_entitlement_events_immutable on public.hoviyat_entitlement_events;
+create trigger hoviyat_entitlement_events_immutable
+  before update or delete on public.hoviyat_entitlement_events
+  for each row execute function private.hoviyat_prevent_economy_history_mutation();
+
+revoke all on function private.hoviyat_notifications_allowed(uuid,text) from public, anon, authenticated;
+revoke all on function private.hoviyat_notify_private_message() from public, anon, authenticated;
+revoke all on function private.hoviyat_notify_group_message() from public, anon, authenticated;
+revoke all on function private.create_story_notification() from public, anon, authenticated;
+revoke all on function private.story_view_notification() from public, anon, authenticated;
+revoke all on function private.hoviyat_prevent_economy_history_mutation() from public, anon, authenticated;
+
 comment on table public.hoviyat_star_wallets is
   'HOVIYAT Stars balance. Client roles are read-only; all mutations are admin RPCs.';
 comment on table public.hoviyat_star_ledger is
