@@ -211,6 +211,25 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
 });
 
 
+patch('src/components/avatarNew.tsx', 'render the HOVIYAT logo for the official service identity', (source) => {
+  const importLine = "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID} from '@appManagers/constants';";
+  if(!source.includes(importLine)) throw new Error('AvatarNew peer constants import anchor changed upstream.');
+  source = source.replace(importLine, "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID, SERVICE_PEER_ID} from '@appManagers/constants';");
+  const avatarMarker = '{[media(), abbreviature()].find(Boolean)}';
+  if(!source.includes(avatarMarker)) throw new Error('AvatarNew media/initials slot changed upstream.');
+  source = source.replace(avatarMarker, `{props.peerId === SERVICE_PEER_ID ? (
+        <img
+          class="avatar-photo hoviyat-service-avatar"
+          src="/assets/img/hoviyat-logo.svg"
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+        />
+      ) : [media(), abbreviature()].find(Boolean)}`);
+  if(!source.includes('hoviyat-service-avatar')) throw new Error('HOVIYAT service avatar was not inserted.');
+  return source;
+});
+
 patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from chat UI', (source) => {
   const lines = source.split('\\n');
   const filtered = lines.filter(line =>
@@ -258,7 +277,7 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
   source = source.replace('href="assets/img/favicon-32x32.png?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
   source = source.replace('href="assets/img/favicon.ico?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
   source = source.replace('<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=jw3mK7G9Ry">', '<link rel="apple-touch-icon" sizes="180x180" href="assets/img/hoviyat-logo.svg">');
-  source = source.replace('</head>', '<style id="hoviyat-brand-theme">:root{--primary-color:#f47721;--primary-color-rgb:244,119,33;--link-color:#f47721;--brand-color:#f47721}</style>\\n  </head>');
+  source = source.replace('</head>', '<style id="hoviyat-brand-theme">:root{--primary-color:#f47721;--primary-color-rgb:244,119,33;--link-color:#f47721;--brand-color:#f47721}.hoviyat-service-avatar{width:100%;height:100%;object-fit:contain;background:#f47721;border-radius:50%;padding:10%;box-sizing:border-box}</style>\\n  </head>');
   return source;
 });
 
