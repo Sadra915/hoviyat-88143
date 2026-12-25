@@ -39,8 +39,10 @@ These migrations have been applied to the linked HOVIYAT Supabase project.
 - Ran an authorization-negative test: a non-admin JWT could not issue Stars.
 - Confirmed the self-service economy RPC returns the expected zero/default state for a new account.
 - Confirmed message notification triggers, immutable audit triggers, and Realtime publication membership for `notifications`.
-- Admin web build and Android debug APK build succeeded in GitHub Actions run 51817038069.
-- Messenger static regression checks, web asset build, Capacitor sync, and Android debug build succeeded in GitHub Actions run 51817081259 for the earlier notification iteration. A final build including the account economy view, quiet-hours controls, and foreground notification alerts is being verified in GitHub Actions.
+- Final Admin web build and Android debug APK succeeded in GitHub Actions run 51817842939. Artifact ID: `17860068978`; application ID: `ir.hoviyat.admin`; APK SHA-256: `f022059b0ac53a70a21204b03bddfd7fda1f9d6ac80f7f00412f4c4a5782e548`.
+- Final Messenger static regression checks, web asset build, Capacitor sync, and Android debug APK build succeeded in GitHub Actions run 51817842919. Artifact ID: `17861381730`; application ID: `ir.hoviyat.app`; APK SHA-256: `bdd8c2c5f6beca31f842ea7579f5198b852caa789286f22facc7fc20ca9f1db0`.
+- Both downloaded APK archives passed `unzip -t`; the messenger APK was also inspected to confirm that the built package contains `get_my_economy`, live notification handling, and quiet-hours settings code.
+- These are debug builds; no production signing or device-level end-to-end account test was performed.
 
 ## Release blockers / not yet complete
 - The current active messenger is the existing HOVIYAT JavaScript client. The supplied Telegram Web K archive's original manager stack has not been fully ported to the HOVIYAT adapter; the legacy MTProto client must not be activated.
