@@ -1,6 +1,5 @@
 begin;
 
-create schema if not exists net;
 create extension if not exists pg_net with schema net;
 
 create table if not exists public.hoviyat_push_subscriptions (
