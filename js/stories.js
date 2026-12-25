@@ -264,24 +264,38 @@ function watchNotifications(holder) {
     }, (payload) => {
       if (payload?.eventType === 'INSERT' && payload.new) {
         const notification = payload.new;
-        const important = ['admin_stars_grant','admin_premium_grant','admin_premium_revoke'].includes(notification.type);
         const uidAtEvent = uid;
         const showToast = async () => {
-          if (important) return true;
           const { data: prefs } = await supabase.from('hoviyat_app_preferences')
-            .select('notifications_enabled,quiet_hours_enabled,quiet_hours_start,quiet_hours_end')
+            .select('notifications_enabled,notification_preferences,quiet_hours_enabled,quiet_hours_start,quiet_hours_end,timezone')
             .eq('uid', uidAtEvent).maybeSingle();
           if (prefs?.notifications_enabled === false) return false;
+          const category = ['admin_stars_grant','admin_premium_grant','admin_premium_revoke','gift_received','admin_gift_grant','paid_post_sale','paid_post_deactivated','paid_post_refund','boost_activated'].includes(notification.type)
+            ? 'economy'
+            : ['new_message','group_message'].includes(notification.type)
+              ? 'messages'
+              : notification.type === 'story_like'
+                ? 'reactions'
+                : ['story_reply','story_view'].includes(notification.type)
+                  ? 'stories'
+                  : 'security';
+          if (prefs?.notification_preferences?.[category] === false) return false;
           if (prefs?.quiet_hours_enabled !== true) return true;
           const toMinutes = (value, fallback) => {
             const parts = String(value || fallback).slice(0,5).split(':').map(Number);
             return Number.isFinite(parts[0]) && Number.isFinite(parts[1]) ? parts[0]*60+parts[1] : 0;
           };
           const now = new Date();
-          const current = now.getHours()*60+now.getMinutes();
+          let current = now.getHours()*60+now.getMinutes();
+          try {
+            const timezone = prefs?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+            const parts = new Intl.DateTimeFormat('en-GB',{timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);
+            current = Number(parts.find(part=>part.type==='hour')?.value||0)*60 + Number(parts.find(part=>part.type==='minute')?.value||0);
+          } catch {}
           const start = toMinutes(prefs.quiet_hours_start,'22:00');
           const end = toMinutes(prefs.quiet_hours_end,'08:00');
-          return start === end ? false : start < end ? !(current >= start && current < end) : !(current >= start || current < end);
+          if (start === end) return false;
+          return start < end ? !(current >= start && current < end) : !(current >= start || current < end);
         };
         showToast().then(allowed => {
           if (allowed && document.visibilityState === 'visible') {
