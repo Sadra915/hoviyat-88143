@@ -19,7 +19,7 @@ function makeClient() {
       })), error:null};
     }
     if(name === 'get_hoviyat_peer_users') {
-      return {data:(args.p_peer_ids as number[]).map((id:number)=>({
+      return {data:(args.p_peer_ids as number[]).filter((id:number)=>id===17||id===42).map((id:number)=>({
         peer_id:id,
         entity_uuid:id === 17 ? SELF_UUID : OTHER_UUID,
         username:id === 17 ? 'self_test' : 'sadra_test',
