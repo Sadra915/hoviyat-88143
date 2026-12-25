@@ -78,14 +78,6 @@ export class HoviyatMessagesManager {
 
   private async getRows(peerId:number,limit:number,before?:string):Promise<{kind:'chat'|'group';conversationKey:string;rows:Array<ChatMessageRow|GroupMessageRow>}> {
     const info=this.requireConversation(peerId);
-    if(info.kind==='system') {
-      const {error}=await this.supabase.rpc('mark_hoviyat_system_messages_read');
-      if(error) throw error;
-      const dialog=this.dialogs.getDialogOnly(SERVICE_PEER_ID);
-      if(dialog) dialog.unread_count=0;
-      for(const message of this.messagesByPeer.get(SERVICE_PEER_ID)?.values()||[]) delete message.pFlags.unread;
-      return;
-    }
     if(info.kind==='user') {
       const chatId=await this.getPrivateChatId(info.entityUuid);
       const {data,error}=await this.supabase.rpc('get_hoviyat_messages',{
@@ -401,6 +393,14 @@ export class HoviyatMessagesManager {
   async readHistory(options:any):Promise<void> {
     const peerId=Number(options?.peerId);
     const info=this.requireConversation(peerId);
+    if(info.kind==='system') {
+      const {error}=await this.supabase.rpc('mark_hoviyat_system_messages_read');
+      if(error) throw error;
+      const dialog=this.dialogs.getDialogOnly(SERVICE_PEER_ID);
+      if(dialog) dialog.unread_count=0;
+      for(const message of this.messagesByPeer.get(SERVICE_PEER_ID)?.values()||[]) delete message.pFlags.unread;
+      return;
+    }
     if(info.kind==='user') {
       const chatId=await this.getPrivateChatId(info.entityUuid);
       const {error}=await this.supabase.rpc('mark_chat_read',{p_chat_id:chatId});
