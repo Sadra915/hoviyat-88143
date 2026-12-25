@@ -27,10 +27,16 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'readHistory','readMessages','getInboxReadMaxId','getReadMaxIdIfUnread',
     'isDialogUnread','getDialogUnreadCount','canEditMessage','canDeleteMessage'
   ],
-  appChatsManager:['getChat'],
-  appPeersManager:['getPeer','isUser','isChat','isChannel','isAnyChat','isBroadcast','isForum','getPeerID'],
-  appNotificationsManager:['getNotifyPeerTypeSettings'],
-  filtersStorage:['getDialogFiltersToStart','syncDialogFilters']
+  appChatsManager:['getChat','isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights','canManageDirectMessages'],
+  appPeersManager:[
+    'getPeer','getPeerId','getPeerString','getPeerActiveUsernames','getPeerSearchText','getPeerUsername',
+    'getPeerPhoto','getPeerRestrictions','isAnyGroup','isBot','isBroadcast','isBroadcastGroup',
+    'isChannel','isContact','isForum','isLikeGroup','isMegagroup','isMonoforum','isPeerRestricted',
+    'isSavedDialog','noForwards','getDialogType','canManageDirectMessages','canPinMessage',
+    'getPeerMigratedTo','peerId'
+  ],
+  appNotificationsManager:['getNotifyPeerTypeSettings','getNotifySettings','isMuted','isPeerLocalMuted','isPeerSoundOff'],
+  filtersStorage:['getDialogFiltersToStart','getDialogFilters','getFilter','syncDialogFilters']
 } as const;
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
@@ -62,28 +68,86 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
       return await method.apply(messagesManager,args);
     }
     if(managerName==='appChatsManager'){
-      if(methodName==='getChat') return dialogsManager.getChat(Number(args[0]));
+      const chatId=Number(args[0]);
+      if(methodName==='getChat') return dialogsManager.getChat(chatId);
+      if(methodName==='isBroadcast') return dialogsManager.isBroadcast(chatId);
+      if(methodName==='isChannel') return dialogsManager.isChannel(chatId);
+      if(methodName==='isForum') return dialogsManager.isForum(chatId);
+      if(methodName==='isMegagroup') return dialogsManager.isMegagroup(chatId);
+      if(methodName==='isInChat') return dialogsManager.isInChat(chatId,args[1]===undefined?undefined:Number(args[1]));
+      if(methodName==='hasRights') return dialogsManager.hasRights(chatId,String(args[1]||''));
+      if(methodName==='canManageDirectMessages') return false;
     }
     if(managerName==='appPeersManager'){
-      const id=Number(args[0]);
-      if(methodName==='getPeer') return id>0 ? await usersManager.getUser(id) : dialogsManager.getChat(id);
-      if(methodName==='isUser') return id>0;
-      if(methodName==='isChat') return (dialogsManager.getChat(id) as any)?._==='chat';
-      if(methodName==='isChannel') return (dialogsManager.getChat(id) as any)?._==='channel';
-      if(methodName==='isAnyChat') return id<0;
-      if(methodName==='isBroadcast') return Boolean((dialogsManager.getChat(id) as any)?.pFlags?.broadcast);
-      if(methodName==='isForum') return Boolean((dialogsManager.getChat(id) as any)?.pFlags?.forum);
-      if(methodName==='getPeerID'){
-        const peer=args[0] as any;
-        if(peer?._==='peerUser') return Number(peer.user_id);
-        if(peer?._==='peerChat') return -Number(peer.chat_id);
-        if(peer?._==='peerChannel') return -Number(peer.channel_id);
+      const value=args[0] as any;
+      const peerId = (input:unknown):number|undefined => {
+        if(typeof input==='number' && Number.isSafeInteger(input) && input!==0) return input;
+        if(typeof input==='string' && /^-?\\d+$/.test(input)) {
+          const n=Number(input); return Number.isSafeInteger(n)&&n!==0?n:undefined;
+        }
+        if(input && typeof input==='object') {
+          const p=input as any;
+          if(p._==='peerUser') return Number(p.user_id);
+          if(p._==='peerChat') return -Number(p.chat_id);
+          if(p._==='peerChannel') return -Number(p.channel_id);
+          if(typeof p.peerId==='number') return p.peerId;
+          if(typeof p.id==='number') return p.id;
+        }
         return undefined;
+      };
+      const id=peerId(value);
+      const chat=id===undefined?undefined:dialogsManager.getChat(id);
+      if(methodName==='getPeer') {
+        if(id===undefined) return undefined;
+        return id>0 ? await usersManager.getUser(id) : chat;
       }
+      if(methodName==='getPeerId'||methodName==='peerId') return id;
+      if(methodName==='getPeerString') {
+        if(id===undefined) return '';
+        return id>0 ? usersManager.getUserString(id) : (id<=0?'c'+Math.abs(id):'');
+      }
+      if(methodName==='getPeerUsername') {
+        if(id===undefined) return undefined;
+        if(id>0) return (await usersManager.getUser(id))?.username;
+        return (chat as any)?.username;
+      }
+      if(methodName==='getPeerActiveUsernames') {
+        if(id===undefined) return [];
+        const username=id>0 ? (await usersManager.getUser(id))?.username : (chat as any)?.username;
+        return username ? [username] : [];
+      }
+      if(methodName==='getPeerSearchText') {
+        if(id===undefined) return '';
+        if(id>0) return usersManager.getUserSearchText(id);
+        return String((chat as any)?.title||'');
+      }
+      if(methodName==='getPeerPhoto') return chat?.photo || (value as any)?.photo;
+      if(methodName==='getPeerRestrictions') return undefined;
+      if(methodName==='isAnyGroup') return Boolean(chat?._==='chat'||(chat?._==='channel'&&(chat as any).pFlags?.megagroup));
+      if(methodName==='isBot') return id!==undefined&&id>0 ? usersManager.isBot(id) : false;
+      if(methodName==='isBroadcast') return id!==undefined&&id<0&&dialogsManager.isBroadcast(id);
+      if(methodName==='isBroadcastGroup') return false;
+      if(methodName==='isChannel') return id!==undefined&&id<0&&dialogsManager.isChannel(id);
+      if(methodName==='isContact') return id!==undefined&&id>0 ? usersManager.isContact(id) : false;
+      if(methodName==='isForum') return id!==undefined&&id<0&&dialogsManager.isForum(id);
+      if(methodName==='isLikeGroup') return Boolean(chat?._==='chat'||chat?._==='channel');
+      if(methodName==='isMegagroup') return id!==undefined&&id<0&&dialogsManager.isMegagroup(id);
+      if(methodName==='isMonoforum') return false;
+      if(methodName==='isPeerRestricted') return false;
+      if(methodName==='isSavedDialog') return false;
+      if(methodName==='noForwards') return false;
+      if(methodName==='getDialogType') return id===undefined?'unknown':id>0?'user':dialogsManager.isChannel(id)?'channel':'group';
+      if(methodName==='canManageDirectMessages') return false;
+      if(methodName==='canPinMessage') return id!==undefined&&id<0&&dialogsManager.hasRights(Math.abs(id),'pin_messages');
+      if(methodName==='getPeerMigratedTo') return id;
     }
-    if(managerName==='appNotificationsManager' && methodName==='getNotifyPeerTypeSettings') return {};
+    if(managerName==='appNotificationsManager') {
+      if(methodName==='getNotifyPeerTypeSettings'||methodName==='getNotifySettings') return {_:'peerNotifySettings',mute_until:0,show_previews:true,silent:false};
+      if(methodName==='isMuted'||methodName==='isPeerLocalMuted'||methodName==='isPeerSoundOff') return false;
+    }
     if(managerName==='filtersStorage'){
-      if(methodName==='getDialogFiltersToStart') return [];
+      if(methodName==='getDialogFiltersToStart'||methodName==='getDialogFilters') return [];
+      if(methodName==='getFilter') return undefined;
       if(methodName==='syncDialogFilters') return undefined;
     }
   }
