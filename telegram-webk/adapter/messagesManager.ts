@@ -131,10 +131,12 @@ export class HoviyatMessagesManager {
     selfUuid:string,
     replyToId?:number
   ):Message.message {
-    const isGroup=peerId<0;
-    const peer:Peer=isGroup
+    const conversation=this.dialogs.getConversationInfo(peerId);
+    const peer:Peer=conversation?.kind==='group'
       ? {_:'peerChat',chat_id:Math.abs(peerId)}
-      : {_:'peerUser',user_id:peerId};
+      : conversation?.kind==='channel'
+        ? {_:'peerChannel',channel_id:Math.abs(peerId)}
+        : {_:'peerUser',user_id:peerId};
     const from:Peer={_:'peerUser',user_id:senderPeerId};
     const isOutgoing=row.sender_id===selfUuid;
     const supportedText=row.type==='text'||row.type==='sticker';
