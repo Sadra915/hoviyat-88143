@@ -1529,7 +1529,15 @@ async function renderSettingsDetail(key){
         <div class="settings-item"><label for="quietHoursStart">شروع ساعات سکوت</label><input id="quietHoursStart" type="time" value="${settingsEsc(String(p.quiet_hours_start||"22:00").slice(0,5))}"></div>
         <div class="settings-item"><label for="quietHoursEnd">پایان ساعات سکوت</label><input id="quietHoursEnd" type="time" value="${settingsEsc(String(p.quiet_hours_end||"08:00").slice(0,5))}"></div>
       </div>
-      <p class="settings-info">مرکز اعلان هویت به‌صورت زنده به‌روزرسانی می‌شود؛ ساعات سکوت اعلان‌های فوری روی صفحه را بی‌صدا می‌کند. اعلان push پس‌زمینه هنوز فعال نشده است.</p>
+      <section class="push-device-panel">
+        <h3>اعلان پس‌زمینه روی این دستگاه</h3>
+        <p id="pushDeviceStatus" class="settings-info">در حال بررسی پشتیبانی دستگاه…</p>
+        <div class="push-device-actions">
+          <button type="button" class="btn-primary" id="enablePushNotifications">فعال‌سازی اعلان Push</button>
+          <button type="button" class="btn-outline" id="disablePushNotifications" hidden>غیرفعال‌سازی این دستگاه</button>
+        </div>
+      </section>
+      <p class="settings-info">Push وب برای مرورگرهای سازگار و PWA نصب‌شده قابل استفاده است. دریافت Push در APK بومی به تنظیم Firebase Cloud Messaging نیاز دارد.</p>
       <button class="btn-primary full" id="saveNotificationsDetail">ذخیره اعلان‌ها</button>`;
     } else if(key==="appearance"){
       const p=await getAppPrefs();
@@ -1692,6 +1700,43 @@ async function bindSettingsDetail(key){
     await saveAppPrefs(prefs);
     toast("تنظیمات اعلان‌ها ذخیره شد","success");
   });
+  if(key==="notifications"){
+    const status=$("#pushDeviceStatus");
+    const enable=$("#enablePushNotifications");
+    const disable=$("#disablePushNotifications");
+    const refreshPushStatus=async()=>{
+      if(!status||!enable||!disable)return;
+      if(!window.HoviyatPush?.status){
+        status.textContent="ماژول اعلان هویت در دسترس نیست.";
+        enable.disabled=true;
+        return;
+      }
+      const result=await window.HoviyatPush.status();
+      status.textContent=result.message||"وضعیت اعلان بررسی شد.";
+      enable.hidden=!result.supported||result.subscribed;
+      disable.hidden=!result.subscribed;
+      enable.disabled=!result.supported;
+    };
+    void refreshPushStatus();
+    enable?.addEventListener("click",async()=>{
+      enable.disabled=true;
+      try{
+        await window.HoviyatPush.enable();
+        toast("اعلان پس‌زمینهٔ هویت روی این دستگاه فعال شد.","success");
+      }catch(error){
+        toast(error.message||"فعال‌سازی اعلان Push ناموفق بود.","error");
+      }finally{await refreshPushStatus();}
+    });
+    disable?.addEventListener("click",async()=>{
+      disable.disabled=true;
+      try{
+        await window.HoviyatPush.disable();
+        toast("اعلان Push این دستگاه غیرفعال شد.","success");
+      }catch(error){
+        toast(error.message||"غیرفعال‌سازی اعلان ناموفق بود.","error");
+      }finally{await refreshPushStatus();}
+    });
+  }
   if(key==="appearance")$("#saveAppearanceDetail")?.addEventListener("click",async()=>{const theme=$("#detail_theme").value;const scale=$("#detail_font_scale").value;const motion=$("#detail_motion").value;await saveAppPrefs({font_scale:scale,animation_pack:motion});if(theme!=="system")document.documentElement.dataset.theme=theme;else document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";toast("ظاهر ذخیره شد","success");});
   if(key==="chat")$("#saveChatDetail")?.addEventListener("click",async()=>{const p={enter_to_send:$("[data-detail-toggle='enter_to_send']").getAttribute("aria-pressed")==="true",media_autoplay:$("[data-detail-toggle='media_autoplay']").getAttribute("aria-pressed")==="true",bubble_style:$("#detail_bubble_style").value,chat_wallpaper:$("#detail_chat_wallpaper").value};await saveAppPrefs(p);toast("تنظیمات گفتگو ذخیره شد","success");});
   if(key==="network")$("#saveNetworkDetail")?.addEventListener("click",async()=>{await saveAppPrefs({data_saver:$("[data-detail-toggle='data_saver']").getAttribute("aria-pressed")==="true",media_quality:$("#detail_media_quality").value});toast("تنظیمات شبکه ذخیره شد","success");});
@@ -1733,6 +1778,7 @@ async function loadSettingsForm(){
 }
 
 $("#logoutBtn").addEventListener("click", async () => {
+  try { await window.HoviyatPush?.disable?.(); } catch (error) { console.warn("Push subscription cleanup failed", error); }
   await logOut();
 });
 
