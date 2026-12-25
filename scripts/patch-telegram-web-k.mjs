@@ -183,6 +183,10 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
   if(!source.includes(instanceMarker)) throw new Error('Telegram single-instance bootstrap anchor changed upstream.');
   source = source.replace(instanceMarker, instanceReplacement);
 
+  const authImportAssignment = "authState = {_: 'authStateSignImport', data}";
+  if(!source.includes(authImportAssignment)) throw new Error('Auth import state assignment anchor changed upstream.');
+  source = source.replace(authImportAssignment, "authState = {_: 'authStateSignImport', data} as typeof authState");
+
   const langMarker = [
     "  if((langPack.localVersion !== I18n.getLocalVersion() || true) && IS_BETA) {",
     "    I18n.getLangPackAndApply(langPack.lang_code);",
