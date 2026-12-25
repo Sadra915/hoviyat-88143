@@ -1,0 +1,304 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {User as MTUser, UserStatus} from '@layer';
+
+type HoviyatPeerUserRow = {
+  peer_id: number | string;
+  entity_uuid: string;
+  username: string | null;
+  display_name: string | null;
+  photo_url: string | null;
+  bio: string | null;
+  verified: boolean | null;
+  online: boolean | null;
+  last_seen_at: string | null;
+  is_contact: boolean;
+  is_self: boolean;
+};
+
+type PeerIdentityRow = {entity_uuid: string; peer_id: number | string};
+type ProfileSearchRow = {
+  id: string;
+  username: string;
+  display_name: string;
+  photo_url: string;
+  bio: string;
+  verified: boolean;
+  online: boolean;
+};
+
+const statusOnlineSeconds = 120;
+
+function asPeerId(value: unknown): number | undefined {
+  if(typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
+  if(typeof value === 'string' && /^\d+$/.test(value)) {
+    const n = Number(value);
+    return Number.isSafeInteger(n) && n > 0 ? n : undefined;
+  }
+  if(value && typeof value === 'object') {
+    const object = value as Record<string, unknown>;
+    if(object._ === 'inputUserSelf') return undefined;
+    if(typeof object.user_id === 'number') return asPeerId(object.user_id);
+    if(typeof object.id === 'number' || typeof object.id === 'string') return asPeerId(object.id);
+  }
+  return undefined;
+}
+
+function toUser(row: HoviyatPeerUserRow): MTUser.user {
+  const online = Boolean(row.online);
+  const lastSeen = row.last_seen_at ? Math.floor(Date.parse(row.last_seen_at) / 1000) : 0;
+  const status: UserStatus = online
+    ? {_:'userStatusOnline', expires: Math.floor(Date.now() / 1000) + statusOnlineSeconds}
+    : lastSeen > 0
+      ? {_:'userStatusOffline', was_online:lastSeen}
+      : {_:'userStatusEmpty'};
+
+  const user = {
+    _: 'user',
+    id: Number(row.peer_id),
+    pFlags: {
+      self: row.is_self || undefined,
+      contact: row.is_contact || undefined,
+      verified: row.verified || undefined
+    },
+    first_name: row.display_name || row.username || '',
+    last_name: '',
+    username: row.username || undefined,
+    photo: {_:'userProfilePhotoEmpty'},
+    status,
+    sortName: (row.display_name || row.username || '').toLocaleLowerCase()
+  } as MTUser.user & {hoviyat_photo_url?: string; hoviyat_bio?: string};
+
+  // Web K's Telegram file/thumbnail managers are intentionally not called here.
+  // The custom fields let the HOVIYAT avatar renderer consume a protected URL later.
+  user.hoviyat_photo_url = row.photo_url || undefined;
+  user.hoviyat_bio = row.bio || undefined;
+  return user;
+}
+
+export class HoviyatUsersManager {
+  private readonly users: Record<number, MTUser.user> = Object.create(null);
+  private readonly contacts = new Set<number>();
+
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  private async currentUserUuid(): Promise<string> {
+    const {data, error} = await this.supabase.auth.getUser();
+    if(error) throw error;
+    if(!data.user?.id) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    return data.user.id;
+  }
+
+  private async resolveUserPeerId(entityUuid: string): Promise<number> {
+    const {data, error} = await this.supabase.rpc('resolve_hoviyat_peer_ids', {
+      p_entity_type: 'user',
+      p_entity_ids: [entityUuid]
+    });
+    if(error) throw error;
+    const row = (data || []).find((item: PeerIdentityRow) => item.entity_uuid === entityUuid);
+    const peerId = row ? Number(row.peer_id) : NaN;
+    if(!Number.isSafeInteger(peerId) || peerId <= 0) throw new Error('HOVIYAT_PEER_ID_UNAVAILABLE');
+    return peerId;
+  }
+
+  private async loadPeerUsers(peerIds: number[]): Promise<MTUser.user[]> {
+    const ids = [...new Set(peerIds)].filter(id => Number.isSafeInteger(id) && id > 0);
+    if(!ids.length) return [];
+
+    const {data, error} = await this.supabase.rpc('get_hoviyat_peer_users', {p_peer_ids: ids});
+    if(error) throw error;
+
+    const rows = (data || []) as HoviyatPeerUserRow[];
+    for(const row of rows) {
+      const peerId = Number(row.peer_id);
+      if(!Number.isSafeInteger(peerId) || peerId <= 0) continue;
+      const user = toUser(row);
+      this.users[peerId] = user;
+      if(row.is_contact) this.contacts.add(peerId);
+      else this.contacts.delete(peerId);
+    }
+    return rows.map(row => this.users[Number(row.peer_id)]).filter(Boolean);
+  }
+
+  private async loadUserForUuid(entityUuid: string): Promise<MTUser.user | undefined> {
+    const peerId = await this.resolveUserPeerId(entityUuid);
+    return (await this.loadPeerUsers([peerId]))[0];
+  }
+
+  async getSelf(): Promise<MTUser.user> {
+    const uuid = await this.currentUserUuid();
+    const user = await this.loadUserForUuid(uuid);
+    if(!user?.pFlags.self) throw new Error('HOVIYAT_SELF_PROFILE_UNAVAILABLE');
+    return user;
+  }
+
+  async getUser(id: unknown): Promise<MTUser.user | undefined> {
+    if(id && typeof id === 'object' && (id as any)._ === 'user') return id as MTUser.user;
+    if(id && typeof id === 'object' && (id as any)._ === 'inputUserSelf') return this.getSelf();
+
+    const peerId = asPeerId(id);
+    if(!peerId) return undefined;
+    if(this.users[peerId]) return this.users[peerId];
+    return (await this.loadPeerUsers([peerId]))[0];
+  }
+
+  getUsers(): Record<number, MTUser.user> {
+    return this.users;
+  }
+
+  async getApiUsers(userIds: unknown[]): Promise<MTUser.user[]> {
+    const peerIds: number[] = [];
+    let needSelf = false;
+    for(const value of userIds || []) {
+      if(value && typeof value === 'object' && (value as any)._ === 'inputUserSelf') {
+        needSelf = true;
+        continue;
+      }
+      const peerId = asPeerId(value);
+      if(peerId) peerIds.push(peerId);
+    }
+
+    const users = await this.loadPeerUsers(peerIds);
+    if(needSelf) {
+      const self = await this.getSelf();
+      if(!users.some(user => user.id === self.id)) users.push(self);
+    }
+    return users;
+  }
+
+  async resolveUsername(username: string): Promise<MTUser.user | undefined> {
+    const normalized = String(username || '').trim().replace(/^@/, '').toLowerCase();
+    if(!/^[a-z0-9_]{3,20}$/.test(normalized)) return undefined;
+
+    const {data, error} = await this.supabase.rpc('search_profile_by_username', {
+      p_username: normalized
+    });
+    if(error) throw error;
+    const profile = ((data || []) as ProfileSearchRow[])[0];
+    if(!profile?.id) return undefined;
+    return this.loadUserForUuid(profile.id);
+  }
+
+  resolveUserByUsername(username: string): Promise<MTUser.user | undefined> {
+    return this.resolveUsername(username);
+  }
+
+  async hasUser(id: unknown, allowMin = false): Promise<boolean> {
+    const user = await this.getUser(id);
+    return Boolean(user && (allowMin || !user.pFlags?.min));
+  }
+
+  async isContact(id: unknown): Promise<boolean> {
+    const peerId = asPeerId(id);
+    if(!peerId) return false;
+    if(this.contacts.has(peerId)) return true;
+    const user = await this.getUser(peerId);
+    return Boolean(user?.pFlags.contact);
+  }
+
+  async isRegularUser(id: unknown): Promise<boolean> {
+    const user = await this.getUser(id);
+    return Boolean(user && !user.pFlags.bot && !user.pFlags.deleted && !user.pFlags.support);
+  }
+
+  async isNonContactUser(id: unknown): Promise<boolean> {
+    const user = await this.getUser(id);
+    return Boolean(user && !user.pFlags.self && !user.pFlags.contact && !user.pFlags.bot);
+  }
+
+  async isBot(id: unknown): Promise<boolean> {
+    const user = await this.getUser(id);
+    return Boolean(user?.pFlags.bot);
+  }
+
+  async getUserStatus(id: unknown): Promise<UserStatus | undefined> {
+    const user = await this.getUser(id);
+    return user && !user.pFlags.self ? user.status : undefined;
+  }
+
+  async getUserStatusForSort(statusOrId: unknown): Promise<number> {
+    const status = statusOrId && typeof statusOrId === 'object'
+      ? statusOrId as UserStatus
+      : (await this.getUser(statusOrId))?.status;
+    if(!status) return 0;
+    if(status._ === 'userStatusOnline') return 5;
+    if(status._ === 'userStatusOffline') {
+      const age = Math.max(0, Date.now() / 1000 - status.was_online);
+      return age < 86400 ? 4 : age < 604800 ? 2 : 1;
+    }
+    if(status._ === 'userStatusRecently') return 3;
+    if(status._ === 'userStatusLastWeek') return 2;
+    if(status._ === 'userStatusLastMonth') return 1;
+    return 0;
+  }
+
+  async isUserOnlineVisible(id: unknown): Promise<boolean> {
+    return (await this.getUserStatusForSort(id)) > 3;
+  }
+
+  async getUserSearchText(id: unknown): Promise<string> {
+    const user = await this.getUser(id);
+    return user
+      ? [user.first_name, user.last_name, user.username].filter(Boolean).join(' ')
+      : '';
+  }
+
+  async getContacts(query = '', includeSaved = false, sortBy: 'name' | 'online' | 'none' | 'rating' = 'name'): Promise<number[]> {
+    const ownerId = await this.currentUserUuid();
+    const {data, error} = await this.supabase
+      .from('hoviyat_contacts')
+      .select('contact_id')
+      .eq('owner_id', ownerId);
+    if(error) throw error;
+
+    const uuids = (data || []).map((row: {contact_id: string}) => row.contact_id).filter(Boolean);
+    let peerIds: number[] = [];
+    if(uuids.length) {
+      const {data: mapped, error: mapError} = await this.supabase.rpc('resolve_hoviyat_peer_ids', {
+        p_entity_type: 'user',
+        p_entity_ids: uuids
+      });
+      if(mapError) throw mapError;
+      peerIds = (mapped || []).map((row: PeerIdentityRow) => Number(row.peer_id));
+      await this.loadPeerUsers(peerIds);
+    }
+
+    const needle = query.trim().replace(/^@/, '').toLocaleLowerCase();
+    if(needle) {
+      peerIds = peerIds.filter(peerId => {
+        const user = this.users[peerId];
+        const text = [user?.first_name, user?.last_name, user?.username].filter(Boolean).join(' ').toLocaleLowerCase();
+        return text.includes(needle);
+      });
+    }
+
+    if(sortBy === 'name') {
+      peerIds.sort((a, b) => (this.users[a]?.sortName || '').localeCompare(this.users[b]?.sortName || ''));
+    } else if(sortBy === 'online') {
+      peerIds.sort((a, b) => Number(Boolean(this.users[b]?.status?._ === 'userStatusOnline')) - Number(Boolean(this.users[a]?.status?._ === 'userStatusOnline')));
+    }
+
+    if(includeSaved && /saved messages|پیام(?:‌| )های ذخیره/i.test(query)) {
+      const self = await this.getSelf();
+      peerIds = [Number(self.id), ...peerIds.filter(id => id !== Number(self.id))];
+    }
+    return peerIds;
+  }
+
+  async getContactsPeerIds(query?: string, includeSaved?: boolean, sortBy?: 'name' | 'online' | 'none' | 'rating', limit?: number): Promise<number[]> {
+    const ids = await this.getContacts(query, includeSaved, sortBy);
+    return limit ? ids.slice(0, limit) : ids;
+  }
+
+  getUserString(id: unknown): string {
+    const peerId = asPeerId(id);
+    if(!peerId) throw new Error('HOVIYAT_INVALID_PEER_ID');
+    return 'u' + peerId;
+  }
+
+  getUserId(value: unknown): number | undefined {
+    if(value && typeof value === 'object' && (value as any)._ === 'inputUserSelf') {
+      return undefined;
+    }
+    return asPeerId(value);
+  }
+}
