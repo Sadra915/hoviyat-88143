@@ -1,0 +1,339 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {Message,Peer} from '@layer';
+import type {HoviyatUsersManager} from './usersManager';
+import type {HoviyatDialogsManager} from './dialogsManager';
+
+type ConversationInfo={kind:'user'|'group'|'channel';entityUuid:string};
+type PrivateChatRow={id:string;members:string[]};
+type ChatMessageRow={
+  id:string;chat_id:string;sender_id:string;type:string;body:string|null;
+  media_url:string|null;duration:number|null;waveform:any;reactions:any;
+  created_at:string;reply_to:string|null;edited_at?:string|null;deleted_at?:string|null;
+};
+type GroupMessageRow={
+  id:string;group_id:string;sender_id:string;sender_name:string;type:string;body:string|null;
+  media_url:string|null;duration:number|null;waveform:any;reactions:any;
+  created_at:string;reply_to:string|null;edited_at?:string|null;deleted_at?:string|null;
+};
+type IdentityRow={message_id:number|string;message_uuid:string;message_type:string};
+type PeerIdentityRow={entity_uuid:string;peer_id:number|string};
+
+function unixDate(value:string):number {
+  const ms=Date.parse(value);
+  return Number.isFinite(ms)?Math.floor(ms/1000):Math.floor(Date.now()/1000);
+}
+function toSafeInt(value:unknown):number|undefined {
+  const n=typeof value==='number'?value:typeof value==='string'&&/^\d+$/.test(value)?Number(value):NaN;
+  return Number.isSafeInteger(n)&&n>0?n:undefined;
+}
+
+export class HoviyatMessagesManager {
+  private messagesByPeer=new Map<number,Map<number,Message.message>>();
+  private uuidByPeerAndMid=new Map<number,Map<number,string>>();
+  private loadedHistory=new Map<number,{count:number;isEnd:boolean}>();
+  private selfUuid?:string;
+  private selfPeerId?:number;
+
+  constructor(
+    private readonly supabase:SupabaseClient,
+    private readonly users:HoviyatUsersManager,
+    private readonly dialogs:HoviyatDialogsManager
+  ) {}
+
+  private async getSelf():Promise<{uuid:string;peerId:number}> {
+    const {data,error}=await this.supabase.auth.getUser();
+    if(error) throw error;
+    if(!data.user?.id) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    if(this.selfUuid&&this.selfPeerId) return {uuid:this.selfUuid,peerId:this.selfPeerId};
+    const user=await this.users.getSelf();
+    const peerId=toSafeInt(user.id);
+    if(!peerId) throw new Error('HOVIYAT_SELF_PEER_ID_INVALID');
+    this.selfUuid=data.user.id;
+    this.selfPeerId=peerId;
+    return {uuid:data.user.id,peerId};
+  }
+
+  private requireConversation(peerId:number):ConversationInfo {
+    const info=this.dialogs.getConversationInfo(peerId);
+    if(!info) throw new Error('HOVIYAT_CONVERSATION_NOT_FOUND');
+    if(info.kind==='channel') throw new Error('HOVIYAT_CHANNEL_POST_MANAGER_NOT_PORTED');
+    return info;
+  }
+
+  private async getPrivateChatId(otherUuid:string):Promise<string> {
+    const {uuid}=await this.getSelf();
+    const {data,error}=await this.supabase.from('chats')
+      .select('id,members')
+      .contains('members',[uuid,otherUuid])
+      .limit(10);
+    if(error) throw error;
+    const chat=(data||[] as PrivateChatRow[]).find((row:any)=>
+      Array.isArray(row.members)&&row.members.length===2&&row.members.includes(uuid)&&row.members.includes(otherUuid)
+    );
+    if(!chat?.id) throw new Error('HOVIYAT_PRIVATE_CHAT_NOT_FOUND');
+    return chat.id;
+  }
+
+  private async getRows(peerId:number,limit:number):Promise<{kind:'chat'|'group';conversationKey:string;rows:Array<ChatMessageRow|GroupMessageRow>}> {
+    const info=this.requireConversation(peerId);
+    if(info.kind==='user') {
+      const chatId=await this.getPrivateChatId(info.entityUuid);
+      const {data,error}=await this.supabase.rpc('get_chat_messages',{p_chat_id:chatId});
+      if(error) throw error;
+      return {kind:'chat',conversationKey:chatId,rows:((data||[]) as ChatMessageRow[]).slice(-limit)};
+    }
+    const {data,error}=await this.supabase.from('group_messages')
+      .select('id,group_id,sender_id,sender_name,type,body,media_url,duration,waveform,reactions,created_at,reply_to,edited_at,deleted_at')
+      .eq('group_id',info.entityUuid)
+      .order('created_at',{ascending:true})
+      .limit(limit);
+    if(error) throw error;
+    return {kind:'group',conversationKey:info.entityUuid,rows:(data||[]) as GroupMessageRow[]};
+  }
+
+  private async resolveMessageIds(peerId:number,rows:Array<ChatMessageRow|GroupMessageRow>):Promise<Map<string,number>> {
+    const uuids=[...new Set(rows.flatMap(row=>[row.id,row.reply_to].filter((v):v is string=>Boolean(v))))];
+    if(!uuids.length) return new Map();
+    const {data,error}=await this.supabase.rpc('resolve_hoviyat_message_ids',{
+      p_peer_id:peerId,
+      p_message_ids:uuids
+    });
+    if(error) throw error;
+    return new Map((data||[]).map((row:IdentityRow)=>[row.message_uuid,Number(row.message_id)]));
+  }
+
+  private async resolveSenderPeerIds(rows:Array<ChatMessageRow|GroupMessageRow>):Promise<Map<string,number>> {
+    const senderUuids=[...new Set(rows.map(row=>row.sender_id).filter(Boolean))];
+    if(!senderUuids.length) return new Map();
+    const {data,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:'user',
+      p_entity_ids:senderUuids
+    });
+    if(error) throw error;
+    return new Map((data||[]).map((row:PeerIdentityRow)=>[row.entity_uuid,Number(row.peer_id)]));
+  }
+
+  private cache(peerId:number,message:Message.message,messageUuid:string) {
+    let byId=this.messagesByPeer.get(peerId);
+    if(!byId) this.messagesByPeer.set(peerId,byId=new Map());
+    byId.set(message.mid!,message);
+    let uuidMap=this.uuidByPeerAndMid.get(peerId);
+    if(!uuidMap) this.uuidByPeerAndMid.set(peerId,uuidMap=new Map());
+    uuidMap.set(message.mid!,messageUuid);
+  }
+
+  private toMessage(
+    peerId:number,
+    messageId:number,
+    messageUuid:string,
+    row:ChatMessageRow|GroupMessageRow,
+    senderPeerId:number,
+    selfUuid:string,
+    replyToId?:number
+  ):Message.message {
+    const isGroup=peerId<0;
+    const peer:Peer=isGroup
+      ? {_:'peerChat',chat_id:Math.abs(peerId)}
+      : {_:'peerUser',user_id:peerId};
+    const from:Peer={_:'peerUser',user_id:senderPeerId};
+    const isOutgoing=row.sender_id===selfUuid;
+    const supportedText=row.type==='text'||row.type==='sticker';
+    const message={
+      _:'message',
+      id:messageId,
+      mid:messageId,
+      peer_id:peer,
+      from_id:from,
+      peerId:peerId as any,
+      fromId:senderPeerId as any,
+      date:unixDate(row.created_at),
+      message:row.body||'',
+      pFlags:{
+        out:isOutgoing||undefined,
+        is_outgoing:isOutgoing||undefined,
+        unread:undefined
+      },
+      media:supportedText?undefined:{_:'messageMediaUnsupported'},
+      reactions:undefined,
+      reply_to_mid:replyToId,
+      grouped_id:undefined,
+      hoviyat_uuid:messageUuid,
+      hoviyat_type:row.type,
+      hoviyat_media_url:row.media_url||undefined,
+      hoviyat_sender_uuid:row.sender_id,
+      edit_date:row.edited_at?unixDate(row.edited_at):undefined
+    } as Message.message & {
+      hoviyat_uuid:string;
+      hoviyat_type:string;
+      hoviyat_media_url?:string;
+      hoviyat_sender_uuid:string;
+    };
+    return message;
+  }
+
+  async fillConversations():Promise<void> {
+    await this.dialogs.fillConversations();
+  }
+
+  async getHistory(options:any):Promise<any> {
+    const peerId=Number(options?.peerId);
+    if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
+    const limit=Math.max(1,Math.min(200,Number(options?.limit)||50));
+    const {uuid:selfUuid}=await this.getSelf();
+    const {kind,rows}=await this.getRows(peerId,limit);
+    const [messageIds,senderIds]=await Promise.all([
+      this.resolveMessageIds(peerId,rows),
+      this.resolveSenderPeerIds(rows)
+    ]);
+    const result:number[]=[];
+    for(const row of rows) {
+      const messageId=messageIds.get(row.id);
+      const senderPeerId=senderIds.get(row.sender_id);
+      if(!messageId||!senderPeerId) continue;
+      const replyToId=row.reply_to?messageIds.get(row.reply_to):undefined;
+      const message=this.toMessage(peerId,messageId,row.id,row,senderPeerId,selfUuid,replyToId);
+      this.cache(peerId,message,row.id);
+      result.push(messageId);
+    }
+    const offsetId=Number(options?.offsetId)||0;
+    const filtered=offsetId
+      ? result.filter(id=>options?.addOffset<0?id<offsetId:id>offsetId)
+      : result;
+    const history=filtered.slice(options?.addOffset&&options.addOffset<0?Math.max(0,filtered.length+options.addOffset):0);
+    const isEnd={
+      top:true,
+      bottom:rows.length<limit,
+      both:rows.length<limit
+    };
+    this.loadedHistory.set(peerId,{count:rows.length,isEnd:isEnd.bottom});
+    return {
+      count:rows.length,
+      history,
+      isEnd,
+      offsetIdOffset:0
+    };
+  }
+
+  getMessageByPeer(peerId:number,messageId:number):Message.message|undefined {
+    return this.messagesByPeer.get(peerId)?.get(messageId);
+  }
+  getMessageById(messageId:number):Message.message|undefined {
+    for(const messages of this.messagesByPeer.values()) {
+      const found=messages.get(messageId);
+      if(found) return found;
+    }
+    return undefined;
+  }
+  getDialogOnly(peerId:number) { return this.dialogs.getDialogOnly(peerId); }
+  getConversationPreviews(peerIds:number[]) {
+    return [...new Set(peerIds)].map(peerId=>({
+      peerId,
+      dialog:this.dialogs.getDialogOnly(peerId),
+      lastMessage:[...(this.messagesByPeer.get(peerId)?.values()||[])].sort((a,b)=>b.date-a.date)[0]
+    }));
+  }
+  async loadConversationPreviews(peerIds:number[]) {
+    return Promise.all([...new Set(peerIds)].map(async peerId=>{
+      if(!this.messagesByPeer.get(peerId)?.size) {
+        await this.getHistory({peerId,limit:1});
+      }
+      return this.getConversationPreviews([peerId])[0];
+    }));
+  }
+
+  async sendText(options:any):Promise<void> {
+    const peerId=Number(options?.peerId);
+    const text=String(options?.text||'');
+    if(!text.trim()) return;
+    const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
+    const info=this.requireConversation(peerId);
+    let replyUuid:string|undefined;
+    const replyToMid=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
+    if(replyToMid) replyUuid=this.uuidByPeerAndMid.get(peerId)?.get(replyToMid);
+
+    let result:any;
+    if(info.kind==='user') {
+      const chatId=await this.getPrivateChatId(info.entityUuid);
+      const {data,error}=await this.supabase.rpc('send_chat_message',{
+        p_chat_id:chatId,p_type:'text',p_body:text,p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:replyUuid||null
+      });
+      if(error) throw error;
+      result=data;
+    } else {
+      const {data,error}=await this.supabase.rpc('send_group_message',{
+        p_group_id:info.entityUuid,p_type:'text',p_body:text,p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:replyUuid||null
+      });
+      if(error) throw error;
+      result=data;
+    }
+    const row=result as ChatMessageRow|GroupMessageRow;
+    const [messageIds,senderIds]=await Promise.all([
+      this.resolveMessageIds(peerId,[row]),
+      this.resolveSenderPeerIds([row])
+    ]);
+    const mid=messageIds.get(row.id);
+    const senderId=senderIds.get(row.sender_id)||selfPeerId;
+    if(mid) this.cache(peerId,this.toMessage(peerId,mid,row.id,row,senderId,selfUuid),row.id);
+  }
+
+  async editMessage(message:Message.message,text:string):Promise<void> {
+    const peerId=Number(message.peerId);
+    const uuid=(message as any).hoviyat_uuid||this.uuidByPeerAndMid.get(peerId)?.get(message.mid);
+    if(!uuid) throw new Error('HOVIYAT_MESSAGE_IDENTITY_MISSING');
+    const info=this.requireConversation(peerId);
+    const {error}=await this.supabase.rpc(info.kind==='user'?'edit_chat_message':'edit_group_message',{
+      p_message_id:uuid,p_body:text
+    });
+    if(error) throw error;
+    const cached=this.messagesByPeer.get(peerId)?.get(message.mid);
+    if(cached) {
+      cached.message=text;
+      cached.edit_date=Math.floor(Date.now()/1000);
+    }
+  }
+
+  async deleteMessages(peerId:number,messageIds:number[]):Promise<void> {
+    const info=this.requireConversation(peerId);
+    const uuids=(messageIds||[]).map(id=>this.uuidByPeerAndMid.get(peerId)?.get(id)).filter(Boolean) as string[];
+    if(!uuids.length) return;
+    const table=info.kind==='user'?'chat_messages':'group_messages';
+    let query=this.supabase.from(table).delete().in('id',uuids);
+    if(info.kind==='group') query=query.eq('group_id',info.entityUuid);
+    else {
+      const chatId=await this.getPrivateChatId(info.entityUuid);
+      query=query.eq('chat_id',chatId);
+    }
+    const {error}=await query;
+    if(error) throw error;
+    for(const id of messageIds) {
+      this.messagesByPeer.get(peerId)?.delete(id);
+      this.uuidByPeerAndMid.get(peerId)?.delete(id);
+    }
+  }
+
+  async readHistory(options:any):Promise<void> {
+    const peerId=Number(options?.peerId);
+    const info=this.requireConversation(peerId);
+    if(info.kind==='user') {
+      const chatId=await this.getPrivateChatId(info.entityUuid);
+      const {error}=await this.supabase.rpc('mark_chat_read',{p_chat_id:chatId});
+      if(error) throw error;
+    } else {
+      const {error}=await this.supabase.rpc('mark_group_read',{p_group_id:info.entityUuid});
+      if(error) throw error;
+    }
+  }
+  async readMessages(peerId:number,_messageIds:number[]):Promise<void> {
+    await this.readHistory({peerId});
+  }
+  getInboxReadMaxId(_peerId:number):number { return 0; }
+  getReadMaxIdIfUnread(_peerId:number):number { return 0; }
+  isDialogUnread(dialog:any):boolean { return Number(dialog?.unread_count||0)>0; }
+  getDialogUnreadCount(dialog:any):number { return Number(dialog?.unread_count||0); }
+  canEditMessage(message:Message.message):boolean {
+    return Boolean(message?.pFlags?.out&&message.hoviyat_type==='text'&&unixDate(new Date().toISOString())-message.date<=48*60*60);
+  }
+  canDeleteMessage(message:Message.message):boolean {
+    return Boolean(message?.pFlags?.out);
+  }
+}
