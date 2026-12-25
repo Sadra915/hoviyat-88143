@@ -1,4 +1,5 @@
 name: HOVIYAT Admin Android APK
+# Rebuild the admin economy and refund-reporting surface for this candidate.
 
 on:
   push:
