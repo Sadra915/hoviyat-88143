@@ -11,7 +11,7 @@ const targetAdapter = path.join(sourceRoot, 'src/hoviyat');
 fs.mkdirSync(targetAdapter, {recursive:true});
 
 for(const entry of fs.readdirSync(adapterRoot, {withFileTypes:true})) {
-  if(entry.isFile() && /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.test.ts')) {
+  if(entry.isFile() && /\.tsx?$/.test(entry.name)) {
     fs.copyFileSync(path.join(adapterRoot, entry.name), path.join(targetAdapter, entry.name));
   }
 }
