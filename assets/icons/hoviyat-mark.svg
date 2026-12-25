@@ -1,16 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs>
- <linearGradient id="g" x1="72" y1="44" x2="440" y2="470" gradientUnits="userSpaceOnUse"><stop stop-color="#55D9FF"/><stop offset=".48" stop-color="#5B8CFF"/><stop offset=".8" stop-color="#8B6CFF"/><stop offset="1" stop-color="#D96CFF"/></linearGradient>
- <radialGradient id="bg"><stop stop-color="#172554"/><stop offset="1" stop-color="#070B16"/></radialGradient>
- <filter id="blur"><feGaussianBlur stdDeviation="18"/></filter>
- <filter id="shadow"><feDropShadow dx="0" dy="24" stdDeviation="20" flood-color="#000" flood-opacity=".35"/></filter>
-</defs>
-<rect width="512" height="512" rx="128" fill="url(#bg)"/>
-<circle cx="120" cy="104" r="92" fill="#55D9FF" opacity=".12" filter="url(#blur)"/>
-<circle cx="420" cy="410" r="110" fill="#D96CFF" opacity=".12" filter="url(#blur)"/>
-<g filter="url(#shadow)">
- <path d="M256 92c-90 0-160 56-160 130 0 69 57 124 139 130l-28 56 70-49c12-2 25-5 37-9 60-21 102-69 102-128 0-74-70-130-160-130Z" fill="#0D1322" fill-opacity=".72" stroke="url(#g)" stroke-width="10"/>
- <path d="M192 160v130c0 28 22 50 50 50h62c28 0 50-22 50-50v-22h-58v17c0 7-5 12-12 12h-20c-7 0-12-5-12-12V160h-60Z" fill="url(#g)"/>
- <circle cx="194" cy="224" r="12" fill="#F4F7FF" opacity=".9"/><circle cx="256" cy="224" r="12" fill="#F4F7FF" opacity=".9"/><circle cx="318" cy="224" r="12" fill="#F4F7FF" opacity=".9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<title id="title">HOVIYAT — Secure Messenger</title>
+<rect width="512" height="512" rx="112" fill="#F45A00"/>
+<path fill="#fff" d="M256 70c-99 0-179 76-179 170 0 57 30 108 77 139l-17 49c-4 12 9 22 20 16l64-38c12 3 23 4 35 4 99 0 179-76 179-170S355 70 256 70Z"/>
+<g fill="none" stroke="#F45A00" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+<path d="M202 228v-30c0-31 24-56 54-56s54 25 54 56v30"/>
 </g>
+<rect x="174" y="215" width="164" height="137" rx="27" fill="#F45A00"/>
+<circle cx="256" cy="275" r="18" fill="#fff"/>
+<path d="M256 289v23" stroke="#fff" stroke-width="15" stroke-linecap="round"/>
 </svg>

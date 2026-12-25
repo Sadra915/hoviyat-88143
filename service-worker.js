@@ -14,7 +14,7 @@
  * کرده‌اند ممکن است نسخه کش‌شده قدیمی را (به‌خصوص در حالت آفلاین) ببینند.
  */
 
-const CACHE_VERSION = "hoviyat-economy-push-v2";
+const CACHE_VERSION = "hoviyat-economy-push-v3";
 
 const SHELL_FILES = [
   "./",
@@ -51,6 +51,7 @@ const SHELL_FILES = [
   "./css/hoviyat-next.css",
   "./css/hoviyat-redesign.css",
   "./css/hoviyat-premium.css",
+  "./assets/icons/hoviyat-lock-logo.svg",
   "./assets/icons/favicon-64.png",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
@@ -154,8 +155,8 @@ self.addEventListener("push", event => {
     const title = String(payload.title || "اعلان هویت").slice(0, 100);
     const options = {
       body: String(payload.body || "یک اعلان جدید داری.").slice(0, 240),
-      icon: payload.icon || "./assets/icons/icon-192.png",
-      badge: payload.badge || "./assets/icons/favicon-64.png",
+      icon: payload.icon || "./assets/icons/hoviyat-lock-logo.svg",
+      badge: payload.badge || "./assets/icons/hoviyat-lock-logo.svg",
       tag: String(payload.tag || "hoviyat-notification").slice(0, 120),
       renotify: false,
       data: payload.data || { url: "./index.html?open=notifications" },

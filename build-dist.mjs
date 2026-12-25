@@ -34,40 +34,28 @@ for (const dir of ["js", "css", "assets"]) {
 cp(path.join(root, "index.html"), path.join(out, "index.html"));
 fs.copyFileSync(path.join(root, "service-worker.js"), path.join(out, "service-worker.js"));
 
-// ایجاد manifest.json برای PWA (بدون admin)
-fs.writeFileSync(
-  path.join(out, "manifest.json"),
-  JSON.stringify(
+// ایجاد manifest.json برای PWA با نشان رسمی هویت
+const pwaManifest = {
+  name: "هویت",
+  short_name: "هویت",
+  description: "پیام‌رسان هویت — ارتباط امن با هویت دیجیتال مستقل",
+  start_url: "index.html",
+  scope: "./",
+  display: "standalone",
+  orientation: "portrait-primary",
+  background_color: "#0B1020",
+  theme_color: "#0B1020",
+  dir: "rtl",
+  lang: "fa",
+  icons: [
     {
-      name: "هویت",
-      short_name: "هویت",
-      start_url: "index.html",
-      display: "standalone",
-      background_color: "#0B1020",
-      theme_color: "#0B1020",
-      scope: "./",
-      icons: [
-        {
-          src: "assets/icons/icon-192.png",
-          sizes: "192x192",
-          type: "image/png"
-        },
-        {
-          src: "assets/icons/icon-512.png",
-          sizes: "512x512",
-          type: "image/png"
-        },
-        {
-          src: "assets/icons/icon-maskable.png",
-          sizes: "512x512",
-          type: "image/png",
-          purpose: "maskable"
-        }
-      ]
-    },
-    null,
-    2
-  )
-);
+      src: "assets/icons/hoviyat-lock-logo.svg",
+      sizes: "any",
+      type: "image/svg+xml",
+      purpose: "any"
+    }
+  ]
+};
+fs.writeFileSync(path.join(out, "manifest.json"), JSON.stringify(pwaManifest, null, 2) + "\n");
 
 console.log("✅ Messenger dist ready:", out);
