@@ -204,3 +204,47 @@ html[data-power="saving"] #appShell .topbar,html[data-power="saving"] #appShell 
 #appShell .economy-status.inactive{color:var(--hv-muted);background:rgba(128,128,128,.12)}
 #appShell .economy-account-card p{margin:0;color:var(--hv-muted);font-size:.82rem}
 #appShell .economy-account-card>small{line-height:1.8}
+
+/* HOVIYAT Web Push device controls */
+#appShell .push-device-panel {
+  display:grid;
+  gap:10px;
+  padding:14px;
+  margin:12px 0;
+  border:1px solid var(--hv-line);
+  border-radius:15px;
+  background:var(--hv-surface-strong);
+}
+#appShell .push-device-panel h3 {
+  margin:0;
+  font-size:.95rem;
+  font-weight:800;
+}
+#appShell .push-device-panel .settings-info {
+  margin:0;
+  line-height:1.75;
+}
+#appShell .push-device-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+#appShell .push-device-actions button {
+  flex:1 1 180px;
+  min-height:42px;
+}
+#appShell .economy-member-form { display:grid; gap:10px; }
+#appShell .economy-mini-list { display:grid; gap:8px; margin-top:10px; }
+#appShell .economy-mini-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:6px 10px;
+  align-items:center;
+  padding:10px;
+  border:1px solid var(--hv-line);
+  border-radius:12px;
+  background:var(--hv-surface);
+}
+#appShell .economy-mini-row span,
+#appShell .economy-mini-row small { overflow-wrap:anywhere; }
+#appShell .economy-mini-row small { grid-column:1/-1; }
