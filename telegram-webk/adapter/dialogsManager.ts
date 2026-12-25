@@ -180,7 +180,11 @@ export class HoviyatDialogsManager {
   }
 
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
-  getChat(chatId:number):Chat.chat|Chat.channel|undefined { return this.chats.get(Math.abs(chatId)); }
+  getChat(chatId:number):Chat.chat|Chat.channel|undefined {
+    const absolute=Math.abs(chatId);
+    const decoded=absolute>=1_000_000_000_000 ? absolute-1_000_000_000_000 : absolute;
+    return this.chats.get(decoded);
+  }
   getAllDialogs():Dialog.dialog[] {
     return [...this.dialogs.values()].sort((a,b)=>(b.index_0||0)-(a.index_0||0));
   }
