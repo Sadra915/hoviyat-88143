@@ -1,4 +1,5 @@
 name: Build Hoviyat Android APK
+# Release-candidate audit: HOVIYAT economy, refunds, browser Push and syntax.
 
 on:
   workflow_dispatch:
