@@ -35,6 +35,11 @@ const authGate=read('src/hoviyat/authGate.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
+assert.ok(topbar.includes('export type TopbarPlates')&&topbar.includes('export function createTopbarPlates'),'topbar module must remain intact after ad removal');
+const reportAd=read('src/components/popups/reportAd.tsx');
+for(const exported of ['showAdReport','showMessageReport','showPeerReport','showSelectedMessagesReport','showStoryReport','createProfilePhotoReport','showProfilePhotoReport']) {
+  assert.ok(reportAd.includes('export function '+exported), 'reportAd compatibility export missing: '+exported);
+}
 assert.ok(messages.includes("messages.sponsoredMessagesEmpty"),'sponsored message retrieval must return empty in HOVIYAT mode');
 assert.ok(messages.includes("VITE_HOVIYAT_MODE === 'true') return;"),'Telegram service notification updates must be ignored in HOVIYAT mode');
 assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be removed');
