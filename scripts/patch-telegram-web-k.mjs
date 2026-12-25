@@ -74,14 +74,14 @@ patch('src/lib/apiManagerProxy.ts', 'no Telegram worker/service-worker/crypto-wo
   if(!source.includes(classMarker)) throw new Error('ApiManagerProxy class anchor missing.');
   const isolationMethods = [
     classMarker,
-    "  public invoke(type: any, payload: any, withAck?: boolean, port?: MessagePort, transfer?: Transferable[], timeout?: number): Promise<any> {",
+    "  public invoke(type: any, payload: any, withAck?: boolean, port?: any, transfer?: any, timeout?: number): Promise<any> {",
     "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
     "      return Promise.reject(new Error('HOVIYAT_DIRECT_WORKER_CALL_DISABLED:' + String(type)));",
     "    }",
     "    return super.invoke(type as any, payload as any, withAck as any, port, transfer, timeout) as Promise<any>;",
     "  }",
     "",
-    "  public invokeVoid(type: any, payload: any, port?: MessagePort, transfer?: Transferable[]): void {",
+    "  public invokeVoid(type: any, payload: any, port?: any, transfer?: any): void {",
     "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;",
     "    super.invokeVoid(type as any, payload as any, port, transfer);",
     "  }"
