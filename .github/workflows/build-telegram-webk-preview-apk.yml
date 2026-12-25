@@ -31,7 +31,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: npm
 
       - name: Fetch official Telegram Web K prebuilt UI
         shell: bash
@@ -148,6 +147,5 @@ jobs:
           name: hoviyat-telegram-webk-preview-web
           path: |
             android-preview/www/
-            android-preview/BUILD_INFO.txt
           if-no-files-found: error
           retention-days: 14
