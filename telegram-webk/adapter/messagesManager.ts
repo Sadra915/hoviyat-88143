@@ -30,6 +30,8 @@ function unixDate(value:string):number {
   const ms=Date.parse(value);
   return Number.isFinite(ms)?Math.floor(ms/1000):Math.floor(Date.now()/1000);
 }
+const HOVIYAT_REACTION_EMOJI=['👍','❤️','😂','😮','😢','🙏','🔥','👏','🎉','💯','🤔','🥰'];
+const EMPTY_REACTION_DOCUMENT={_:'documentEmpty',id:0} as any;
 function toSafeInt(value:unknown):number|undefined {
   const n=typeof value==='number'?value:typeof value==='string'&&/^\d+$/.test(value)?Number(value):NaN;
   return Number.isSafeInteger(n)&&n>0?n:undefined;
@@ -161,6 +163,122 @@ export class HoviyatMessagesManager {
     uuidMap.set(message.mid!,messageUuid);
   }
 
+  private toReactionModel(raw:unknown,selfUuid:string):any {
+    const values=raw&&typeof raw==='object'?raw as Record<string,unknown>:{};
+    const counts=new Map<string,{count:number;chosen:boolean}>();
+    for(const [userId,value] of Object.entries(values)) {
+      if(typeof value!=='string'||!value.trim()) continue;
+      const item=counts.get(value)||{count:0,chosen:false};
+      item.count++;
+      if(userId===selfUuid) item.chosen=true;
+      counts.set(value,item);
+    }
+    return {
+      _:'messageReactions',
+      pFlags:{},
+      results:[...counts.entries()].map(([emoticon,item])=>({
+        _:'reactionCount',
+        count:item.count,
+        reaction:{_:'reactionEmoji',emoticon},
+        chosen_order:item.chosen?0:undefined
+      }))
+    };
+  }
+
+  private applyReactionModel(message:any,raw:Record<string,string>,selfUuid:string) {
+    const reactions=this.toReactionModel(raw,selfUuid);
+    message.hoviyat_reactions_raw={...raw};
+    message.reactions=reactions;
+    return reactions;
+  }
+
+  getAvailableReactions():any[] {
+    return HOVIYAT_REACTION_EMOJI.map(emoticon=>({
+      _:'availableReaction',
+      pFlags:{},
+      reaction:emoticon,
+      title:emoticon,
+      static_icon:EMPTY_REACTION_DOCUMENT,
+      appear_animation:EMPTY_REACTION_DOCUMENT,
+      select_animation:EMPTY_REACTION_DOCUMENT,
+      activate_animation:EMPTY_REACTION_DOCUMENT,
+      effect_animation:EMPTY_REACTION_DOCUMENT,
+      around_animation:EMPTY_REACTION_DOCUMENT,
+      center_icon:EMPTY_REACTION_DOCUMENT
+    }));
+  }
+
+  getActiveAvailableReactions():any[] { return this.getAvailableReactions(); }
+  getTopReactions():any[] {
+    return HOVIYAT_REACTION_EMOJI.slice(0,8).map(emoticon=>({_:'reactionEmoji',emoticon}));
+  }
+  getRecentReactions():any[] { return []; }
+  getTagReactions():any[] { return []; }
+  getQuickReaction():any { return {_:'reactionEmoji',emoticon:'👍'}; }
+  getReactionCached(reaction:string):any {
+    return this.getAvailableReactions().find(item=>item.reaction===reaction);
+  }
+  async getReaction(reaction:string):Promise<any> { return this.getReactionCached(reaction); }
+  getAvailableReactionsForPeer(_peerId:number,_unshiftQuickReaction=false):any {
+    return {type:'chatReactionsAll',reactions:this.getTopReactions()};
+  }
+  getAvailableReactionsByMessage(message?:Message.message,_unshiftQuickReaction=false):any {
+    return this.getAvailableReactionsForPeer(Number(message?.peerId),_unshiftQuickReaction);
+  }
+  isPaidReactionAvailable(_peerId:number):boolean { return false; }
+  async getMessagesReactions(_peerId:number,_messageIds:number[]):Promise<void> {
+    // Message history already includes the privacy-filtered reaction state from Supabase.
+  }
+
+  async sendReaction(options:any):Promise<any> {
+    const message=options?.message as any;
+    if(!message) throw new Error('HOVIYAT_REACTION_MESSAGE_REQUIRED');
+    const peerId=Number(message.peerId);
+    const info=this.requireConversation(peerId);
+    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
+    const reaction=options.reaction;
+    const emoji=reaction?._==='reactionEmoji'?reaction.emoticon
+      :reaction?._==='availableReaction'?reaction.reaction
+      :undefined;
+    if(!emoji||!HOVIYAT_REACTION_EMOJI.includes(String(emoji))) {
+      if(reaction?._==='reactionPaid') throw new Error('HOVIYAT_PAID_REACTIONS_NOT_ENABLED');
+      throw new Error('HOVIYAT_REACTION_NOT_SUPPORTED');
+    }
+    const messageId=Number(message.mid||message.id);
+    const messageUuid=String(message.hoviyat_uuid||this.uuidByPeerAndMid.get(peerId)?.get(messageId)||'');
+    if(!Number.isSafeInteger(messageId)||messageId<=0||!messageUuid) {
+      throw new Error('HOVIYAT_MESSAGE_IDENTITY_MISSING');
+    }
+    const {uuid:selfUuid}=await this.getSelf();
+    const previous={...(message.hoviyat_reactions_raw||{})} as Record<string,string>;
+    const proposed={...previous};
+    if(proposed[selfUuid]===emoji) delete proposed[selfUuid];
+    else proposed[selfUuid]=emoji;
+
+    if(options.onlyReturn) return this.toReactionModel(proposed,selfUuid);
+    if(options.onlyLocalWithUpdate) return this.applyReactionModel(message,proposed,selfUuid);
+
+    let rpcName:string;
+    let rpcArgs:Record<string,unknown>;
+    if(info.kind==='user') {
+      const chatId=await this.getPrivateChatId(info.entityUuid);
+      rpcName='toggle_chat_reaction';
+      rpcArgs={p_chat_id:chatId,p_message_id:messageUuid,p_emoji:emoji};
+    } else if(info.kind==='group') {
+      rpcName='toggle_group_reaction';
+      rpcArgs={p_group_id:info.entityUuid,p_message_id:messageUuid,p_emoji:emoji};
+    } else {
+      rpcName='toggle_channel_reaction';
+      rpcArgs={p_channel_id:info.entityUuid,p_post_id:messageUuid,p_emoji:emoji};
+    }
+    const {data,error}=await this.supabase.rpc(rpcName,rpcArgs);
+    if(error) throw error;
+    const row=(Array.isArray(data)?data[0]:data) as any;
+    const raw=(row?.reactions&&typeof row.reactions==='object'?row.reactions:proposed) as Record<string,string>;
+    const target=this.messagesByPeer.get(peerId)?.get(messageId)||message;
+    return this.applyReactionModel(target,raw,selfUuid);
+  }
+
   private toMessage(
     peerId:number,
     messageId:number,
@@ -195,7 +313,8 @@ export class HoviyatMessagesManager {
         unread:undefined
       },
       media:supportedText?undefined:{_:'messageMediaUnsupported'},
-      reactions:undefined,
+      reactions:this.toReactionModel(row.reactions,selfUuid),
+      hoviyat_reactions_raw:(row.reactions&&typeof row.reactions==='object'?row.reactions:{}),
       reply_to_mid:replyToId,
       grouped_id:undefined,
       hoviyat_uuid:messageUuid,
