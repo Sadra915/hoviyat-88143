@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - hoviyat-admin-panel
+      - hoviyat-economy-notifications
     paths:
       - 'admin-panel/**'
       - '.github/workflows/build-hoviyat-admin-apk.yml'
