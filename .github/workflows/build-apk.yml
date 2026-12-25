@@ -1,9 +1,10 @@
 name: Build Hoviyat Android APK
+# Release-candidate audit: HOVIYAT economy, refunds, browser Push and syntax.
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, hoviyat-economy-notifications]
 
 permissions:
   contents: read
@@ -32,6 +33,12 @@ jobs:
         run: |
           node tests/static-audit.mjs
           node tests/navigation-regression.mjs
+          node tests/story-feature-audit.mjs
+          node tests/economy-push-audit.mjs
+          node --check js/app.js
+          node --check js/stories.js
+          node --check js/push-notifications.js
+          node --check service-worker.js
 
       - name: Install dependencies
         run: npm install --no-audit --no-fund

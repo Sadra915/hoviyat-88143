@@ -116,7 +116,7 @@ body:has(#view-secretchat:not([hidden])) #chatAiPanel{display:none!important;poi
 #appShell #view-secretchat .secret-messages-area{position:relative!important;z-index:1!important;}
 #appShell #view-secretchat .composer{position:relative!important;z-index:20!important;margin-top:6px!important;}
 
-/* Telegram-inspired chat wallpaper, kept subtle so text remains the hero. */
+/* HOVIYAT chat wallpaper, kept subtle so text remains the hero. */
 #appShell #view-chat .messages-area,
 #appShell #view-secretchat .messages-area{
   background-color:rgba(246,248,252,.55)!important;

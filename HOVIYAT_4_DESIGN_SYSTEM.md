@@ -20,7 +20,7 @@ Animations are short and state-driven. The visual system avoids constant spectac
 - **P — Purposeful & Prioritized: 4/5:** the conversation remains the dominant surface and the signature mark is limited to brand touchpoints.
 - **A — Attractive & Attentive: 5/5:** signature icon, glass sheen, spring sheets, message entrance, composer focus, and tactile buttons provide distinct micro-moments.
 - **R — Reliable: 4/5:** visual fallback includes reduced-motion and power-saving rules; browser-level visual QA remains a next verification step.
-- **K — Known: 4/5:** messaging patterns remain familiar while the visual identity is original rather than a Telegram clone.
+- **K — Known: 4/5:** messaging patterns remain familiar while the visual identity is original and HOVIYAT-owned.
 
 **Design score: 21/25 — Focused iteration.**
 

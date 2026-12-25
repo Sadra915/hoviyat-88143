@@ -755,7 +755,7 @@ function openContactProfile() {
       if (navigator.share) navigator.share({ title: "هویت", url: shareUrl }).catch(() => {});
       else { await navigator.clipboard.writeText(shareUrl); toast("لینک کپی شد", "success"); }
     },
-    onSoon: () => toast("در حال تکمیل و توسعه این بخش هستیم"),
+    onSoon: () => toast("این گزینه هنوز در نسخه فعلی هویت فعال نیست.", "info"),
     onCall: () => startOutgoingCall(false),
     onVideoCall: () => startOutgoingCall(true),
     onSecretChat: async () => {
@@ -1415,7 +1415,7 @@ $("#googleSignupBtn")?.addEventListener("click",handleGoogleAuth);
 /* ==================== تنظیمات نسل جدید ==================== */
 
 const SETTINGS_INDEX = [
-  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
+  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
 ];
 
 function settingsEsc(v){ return escapeHtml(String(v ?? "")); }
@@ -1447,6 +1447,55 @@ async function renderSettingsDetail(key){
     if(key==="account"){
       const d=(await getUserDoc(auth.currentUser?.uid))||{}; const email=auth.currentUser?.email||"—";
       html+=`<div class="settings-form-grid"><div class="settings-item"><label>نام نمایشی</label><input id="detailDisplayName" value="${settingsEsc(d.displayName)}"></div><div class="settings-item"><label>Username</label><input value="@${settingsEsc(d.username)}" disabled dir="ltr"></div><div class="settings-item"><label>ایمیل</label><input value="${settingsEsc(email)}" disabled dir="ltr"></div><div class="settings-item"><label>بیو</label><input id="detailBio" value="${settingsEsc(d.bio)}"></div></div><button class="btn-primary full" id="saveAccountDetail">ذخیره اطلاعات حساب</button>`;
+    } else if(key==="economy"){
+      const {data,error}=await supabase.rpc("get_my_economy");
+      if(error) throw error;
+      const stars=Number(data?.stars_balance||0);
+      const active=data?.premium_active===true;
+      const plan=data?.premium_plan==="premium_plus"?"هویت پرمیوم پلاس":data?.premium_plan==="premium"?"هویت پرمیوم":"بدون اشتراک";
+      const expiry=data?.premium_until?new Date(data.premium_until).toLocaleString("fa-IR"):"—";
+      html+=`<section class="economy-account-card">
+        <div class="economy-account-balance"><span>موجودی استارز</span><strong>⭐ ${stars.toLocaleString("fa-IR")}</strong></div>
+        <div class="economy-account-premium">
+          <span class="economy-premium-mark">💎</span>
+          <div><b>${plan}</b><small>${active?"اشتراک فعال است":"اشتراک فعالی نداری"}</small></div>
+          <span class="economy-status ${active?"active":"inactive"}">${active?"فعال":"غیرفعال"}</span>
+        </div>
+        <p>پایان اشتراک: ${settingsEsc(expiry)}</p>
+        <small>استارز و اشتراک پرمیوم هویت توسط مدیریت هویت تخصیص داده می‌شوند. هدایا، محتوای ویژه و Boost با استارز و تراکنش امن انجام می‌شوند.</small>
+      </section>
+      <section class="economy-account-card">
+        <h3>🎁 ارسال هدیه</h3>
+        <form id="member-gift-form" class="economy-member-form">
+          <label>مخاطب<select name="recipient_id" id="member-gift-recipient" required><option value="">در حال دریافت مخاطبان…</option></select></label>
+          <label>هدیه<select name="gift_key" id="member-gift-catalog" required><option value="">در حال دریافت هدایا…</option></select></label>
+          <label>پیام همراه<input name="note" maxlength="240" placeholder="یک پیام کوتاه برای مخاطب"></label>
+          <button class="btn-primary full" type="submit">ارسال هدیه با استارز</button>
+        </form>
+        <div id="member-gift-history" class="economy-mini-list"><small>هدیه‌های دریافت‌شده در حال بارگذاری…</small></div>
+      </section>
+      <section class="economy-account-card">
+        <h3>🚀 ارتقای گروه یا کانال</h3>
+        <form id="member-boost-form" class="economy-member-form">
+          <label>مقصد<select name="target" id="member-boost-target" required><option value="">انتخاب گروه یا کانال…</option></select></label>
+          <div id="member-boost-status" class="economy-mini-list"><small>برای دیدن وضعیت ارتقا، مقصد را انتخاب کن.</small></div>
+          <label>طرح ارتقا<select name="plan_key" id="member-boost-plan" required><option value="">در حال دریافت طرح‌ها…</option></select></label>
+          <button class="btn-primary full" type="submit">فعال‌سازی Boost</button>
+        </form>
+        <div id="member-boost-history" class="economy-mini-list"></div>
+      </section>
+      <section class="economy-account-card">
+        <h3>🔒 محتوای ویژهٔ کانال</h3>
+        <p class="settings-info">مدیران کانال می‌توانند پیش‌نمایش عمومی و متن ویژه با قیمت استارز منتشر کنند. خریدار فقط پس از تراکنش موفق متن کامل را دریافت می‌کند.</p>
+        <form id="member-paid-post-form" class="economy-member-form">
+          <label>کانال تحت مدیریت<select name="channel_id" id="member-paid-channel" required><option value="">در حال دریافت کانال‌ها…</option></select></label>
+          <label>پیش‌نمایش عمومی<textarea name="preview" maxlength="500" rows="2" required></textarea></label>
+          <label>محتوای ویژه<textarea name="paid_body" maxlength="20000" rows="4" required></textarea></label>
+          <label>قیمت (استارز)<input name="price" type="number" min="1" max="1000000" required></label>
+          <button class="btn-primary full" type="submit">انتشار محتوای پولی</button>
+        </form>
+        <div id="member-paid-posts" class="economy-mini-list"><small>محتواهای ویژهٔ قابل دسترس در حال بارگذاری…</small></div>
+      </section>`;
     } else if(key==="privacy"){
       const p=await loadPrivacyPrefs();
       html+=`<div class="settings-detail-grid">
@@ -1466,7 +1515,32 @@ async function renderSettingsDetail(key){
       html+=`<div class="settings-detail-grid">${settingToggle("ai_chat_enabled","AI Chat",p.ai_chat_enabled!==false)}${settingToggle("ai_voice_enabled","Voice Assistant",p.ai_voice_enabled!==false)}${settingToggle("ai_summaries_enabled","AI Summaries",p.ai_summaries_enabled!==false)}${settingToggle("ai_suggestions_enabled","AI Suggestions",p.ai_suggestions_enabled!==false)}</div><div class="settings-api-status"><b>API</b><span id="aiApiStatus">در حال بررسی…</span></div><button class="btn-primary full" id="saveAiDetail">ذخیره تنظیمات AI</button>`;
     } else if(key==="notifications"){
       const p=await getAppPrefs(); const n=p.notification_preferences||{};
-      html+=`<div class="settings-detail-grid">${settingToggle("n_messages","پیام‌ها",n.messages!==false)}${settingToggle("n_calls","تماس‌ها",n.calls!==false)}${settingToggle("n_stories","Stories",n.stories!==false)}${settingToggle("n_reactions","واکنش‌ها",n.reactions!==false)}${settingToggle("n_mentions","Mentions",n.mentions!==false)}${settingToggle("n_ai","AI",n.ai!==false)}${settingToggle("n_security","اعلان‌های امنیتی",n.security!==false)}${settingToggle("quiet_hours_enabled","Quiet Hours",p.quiet_hours_enabled===true)}</div><button class="btn-primary full" id="saveNotificationsDetail">ذخیره اعلان‌ها</button>`;
+      html+=`<div class="settings-detail-grid">
+        ${settingToggle("notifications_enabled","فعال‌بودن همه اعلان‌ها",p.notifications_enabled!==false)}
+        ${settingToggle("n_messages","پیام‌ها",n.messages!==false)}
+        ${settingToggle("n_calls","تماس‌ها",n.calls!==false)}
+        ${settingToggle("n_stories","استوری‌ها",n.stories!==false)}
+        ${settingToggle("n_reactions","واکنش‌ها",n.reactions!==false)}
+        ${settingToggle("n_mentions","منشن‌ها",n.mentions!==false)}
+        ${settingToggle("n_ai","هوش مصنوعی",n.ai!==false)}
+        ${settingToggle("n_security","اعلان‌های امنیتی",n.security!==false)}
+        ${settingToggle("n_economy","استارز، هدایا و تراکنش‌ها",n.economy!==false)}
+        ${settingToggle("quiet_hours_enabled","ساعات سکوت",p.quiet_hours_enabled===true)}
+      </div>
+      <div class="settings-form-grid">
+        <div class="settings-item"><label for="quietHoursStart">شروع ساعات سکوت</label><input id="quietHoursStart" type="time" value="${settingsEsc(String(p.quiet_hours_start||"22:00").slice(0,5))}"></div>
+        <div class="settings-item"><label for="quietHoursEnd">پایان ساعات سکوت</label><input id="quietHoursEnd" type="time" value="${settingsEsc(String(p.quiet_hours_end||"08:00").slice(0,5))}"></div>
+      </div>
+      <section class="push-device-panel">
+        <h3>اعلان پس‌زمینه روی این دستگاه</h3>
+        <p id="pushDeviceStatus" class="settings-info">در حال بررسی پشتیبانی دستگاه…</p>
+        <div class="push-device-actions">
+          <button type="button" class="btn-primary" id="enablePushNotifications">فعال‌سازی اعلان Push</button>
+          <button type="button" class="btn-outline" id="disablePushNotifications" hidden>غیرفعال‌سازی این دستگاه</button>
+        </div>
+      </section>
+      <p class="settings-info">Push وب برای مرورگرهای سازگار و PWA نصب‌شده قابل استفاده است. دریافت Push در APK بومی به تنظیم Firebase Cloud Messaging نیاز دارد.</p>
+      <button class="btn-primary full" id="saveNotificationsDetail">ذخیره اعلان‌ها</button>`;
     } else if(key==="appearance"){
       const p=await getAppPrefs();
       html+=`${settingSelect("theme","تم برنامه",document.documentElement.dataset.theme||"system",[["light","روشن"],["dark","تیره"],["system","سیستم"]])}${settingSelect("font_scale","اندازه متن",p.font_scale||"normal",[["small","کوچک"],["normal","عادی"],["large","بزرگ"],["xlarge","خیلی بزرگ"]])}${settingSelect("motion","حرکت",p.animation_pack||"mega",[["mega","کامل"],["reduced","کاهش‌یافته"],["off","خاموش"]])}<button class="btn-primary full" id="saveAppearanceDetail">ذخیره ظاهر</button>`;
@@ -1488,12 +1562,209 @@ function settingToggle(id,label,on){return `<label class="settings-item toggle-i
 function settingSelect(id,label,value,options){return `<div class="settings-item"><label>${settingsEsc(label)}</label><select id="detail_${settingsEsc(id)}">${options.map(([v,l])=>`<option value="${v}" ${v===value?'selected':''}>${settingsEsc(l)}</option>`).join("")}</select></div>`}
 async function bindSettingsDetail(key){
   document.querySelectorAll("[data-detail-toggle]").forEach(btn=>btn.addEventListener("click",()=>btn.setAttribute("aria-pressed",String(btn.getAttribute("aria-pressed")!=="true"))));
+  if(key==="economy"){
+    const uid=auth.currentUser?.uid;
+    const giftRecipient=$("#member-gift-recipient");
+    const giftCatalog=$("#member-gift-catalog");
+    const boostTarget=$("#member-boost-target");
+    const boostPlan=$("#member-boost-plan");
+    const paidChannel=$("#member-paid-channel");
+    const setOptions=(element,items,placeholder,labelFn,valueFn)=>{
+      if(!element)return;
+      element.innerHTML=`<option value="">${settingsEsc(placeholder)}</option>`+items.map(item=>`<option value="${settingsEsc(valueFn(item))}">${settingsEsc(labelFn(item))}</option>`).join("");
+    };
+    const [contactsResult,giftsResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,adminChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]=await Promise.all([
+      supabase.from("hoviyat_contacts").select("contact_id,nickname").eq("owner_id",uid).limit(200),
+      supabase.from("hoviyat_gift_catalog").select("gift_key,title,emoji,price_stars").eq("active",true).order("price_stars"),
+      supabase.from("groups").select("id,name").contains("members",[uid]).eq("is_blocked",false).limit(200),
+      supabase.from("groups").select("id,name").eq("is_public",true).eq("is_blocked",false).limit(200),
+      supabase.from("channels").select("id,name").contains("subscribers",[uid]).limit(200),
+      supabase.from("channels").select("id,name").eq("is_public",true).limit(200),
+      Promise.all([
+        supabase.from("channels").select("id,name").eq("owner_id",uid).limit(100),
+        supabase.from("channels").select("id,name").contains("admins",[uid]).limit(100)
+      ]),
+      supabase.from("hoviyat_boost_catalog").select("plan_key,title,price_stars,duration_days,target_type").eq("active",true).order("price_stars"),
+      supabase.from("hoviyat_user_gifts").select("id,gift_key,note,source,created_at").eq("recipient_id",uid).order("created_at",{ascending:false}).limit(12),
+      supabase.from("hoviyat_boosts").select("id,plan_key,target_type,target_id,stars_spent,expires_at").eq("purchaser_id",uid).order("created_at",{ascending:false}).limit(10),
+      supabase.from("hoviyat_paid_posts").select("id,channel_id,preview,price_stars,created_at,active").eq("creator_id",uid).order("created_at",{ascending:false}).limit(20),
+      supabase.from("hoviyat_paid_posts").select("id,channel_id,creator_id,preview,price_stars,created_at").eq("active",true).order("created_at",{ascending:false}).limit(40)
+    ]);
+    for(const result of [contactsResult,giftsResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult,...adminChannelsResult]){
+      if(result.error) throw result.error;
+    }
+    const contactIds=(contactsResult.data||[]).map(x=>x.contact_id);
+    const contactProfiles=contactIds.length?(await supabase.from("profiles").select("id,username,display_name").in("id",contactIds)):{data:[]};
+    if(contactProfiles.error) throw contactProfiles.error;
+    const contactNick=Object.fromEntries((contactsResult.data||[]).map(x=>[x.contact_id,x.nickname]));
+    setOptions(giftRecipient,contactProfiles.data||[],"ابتدا مخاطب را انتخاب کن",p=>contactNick[p.id]||p.display_name||p.username,p=>p.id);
+    setOptions(giftCatalog,giftsResult.data||[],"هدیه را انتخاب کن",g=>`${g.emoji} ${g.title} · ${Number(g.price_stars).toLocaleString("fa-IR")} ⭐`,g=>g.gift_key);
+    const ownedChannels=[...(adminChannelsResult[0].data||[]),...(adminChannelsResult[1].data||[])];
+    const uniqueChannels=[...new Map(ownedChannels.map(c=>[c.id,c])).values()];
+    setOptions(paidChannel,uniqueChannels,"کانال را انتخاب کن",c=>c.name,c=>c.id);
+
+    const groups=[...(groupsResult.data||[]),...(publicGroupsResult.data||[])].map(g=>({id:g.id,type:"group",name:g.name}));
+    const channels=[...(channelsResult.data||[]),...(publicChannelsResult.data||[])].map(c=>({id:c.id,type:"channel",name:c.name}));
+    const targets=[...new Map([...groups,...channels].map(item=>[item.type+":"+item.id,item])).values()];
+    setOptions(boostTarget,targets,"گروه یا کانال را انتخاب کن",t=>`${t.type==="group"?"گروه":"کانال"} · ${t.name}`,t=>`${t.type}:${t.id}`);
+    const boostStatusHolder=$("#member-boost-status");
+    const renderBoostPlans=(targetType)=>{
+      const filtered=(boostsResult.data||[]).filter(p=>p.target_type===targetType);
+      setOptions(boostPlan,filtered,"طرح ارتقا را انتخاب کن",p=>`${p.title} · ${p.duration_days} روز · ${Number(p.price_stars).toLocaleString("fa-IR")} ⭐`,p=>p.plan_key);
+    };
+    const refreshBoostStatus=async()=>{
+      const [targetType,targetId]=String(boostTarget?.value||"").split(":");
+      if(!targetType||!targetId){
+        if(boostStatusHolder)boostStatusHolder.innerHTML="<small>برای دیدن وضعیت ارتقا، مقصد را انتخاب کن.</small>";
+        return;
+      }
+      if(boostStatusHolder)boostStatusHolder.innerHTML="<small>در حال بررسی وضعیت Boost…</small>";
+      try{
+        const {data,error}=await supabase.rpc("get_hoviyat_target_boost_status",{p_target_type:targetType,p_target_id:targetId});
+        if(error)throw error;
+        if(boostStatusHolder)boostStatusHolder.innerHTML=data?.boosted
+          ? `<div class="economy-mini-row"><b>🚀 ارتقا فعال است · ${Number(data.active_boosts||0).toLocaleString("fa-IR")} Boost</b><small>پایان دوره: ${new Date(data.boost_until).toLocaleString("fa-IR")}</small></div>`
+          : "<small>هنوز Boost فعالی ندارد.</small>";
+      }catch(error){
+        if(boostStatusHolder)boostStatusHolder.innerHTML=`<small>${settingsEsc(error.message||"وضعیت Boost در دسترس نیست.")}</small>`;
+      }
+    };
+    boostTarget?.addEventListener("change",()=>{
+      const selectedType=String(boostTarget.value||"").split(":")[0];
+      renderBoostPlans(selectedType);
+      void refreshBoostStatus();
+    });
+    renderBoostPlans("group");
+    void refreshBoostStatus();
+
+    const giftsHolder=$("#member-gift-history");
+    if(giftsHolder) giftsHolder.innerHTML=(receivedResult.data||[]).map(g=>`<div class="economy-mini-row"><b>🎁 ${settingsEsc(g.gift_key)}</b><span>${settingsEsc(g.note||"هدیه هویت")}</span><small>${new Date(g.created_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>هنوز هدیه‌ای دریافت نکرده‌ای.</small>";
+    const boostsHolder=$("#member-boost-history");
+    if(boostsHolder) boostsHolder.innerHTML=(boostHistoryResult.data||[]).map(b=>`<div class="economy-mini-row"><b>🚀 ${settingsEsc(b.plan_key)}</b><span>${b.target_type==="group"?"گروه":"کانال"}</span><small>پایان: ${new Date(b.expires_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>Boost فعالی در سوابق خرید تو ثبت نشده است.</small>";
+    const postsHolder=$("#member-paid-posts");
+    const ownPosts=ownPostsResult.data||[];
+    const accessiblePosts=(publicPaidResult.data||[]).filter(p=>p.creator_id!==uid).slice(0,12);
+    const unlockedResult=accessiblePosts.length?await supabase.from("hoviyat_paid_post_unlocks").select("post_id").eq("buyer_id",uid).in("post_id",accessiblePosts.map(p=>p.id)):{data:[]};
+    if(unlockedResult.error) throw unlockedResult.error;
+    const unlocked=new Set((unlockedResult.data||[]).map(x=>x.post_id));
+    if(postsHolder) postsHolder.innerHTML=[
+      ...ownPosts.map(p=>`<div class="economy-mini-row"><b>محتوای تو</b><span>${settingsEsc(p.preview)}</span><small>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐ · ${p.active?"فعال":"غیرفعال"}</small></div>`),
+      ...accessiblePosts.map(p=>`<div class="economy-mini-row"><b>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐</b><span>${settingsEsc(p.preview)}</span><button type="button" class="btn-outline small" data-unlock-paid-post="${settingsEsc(p.id)}" data-unlocked="${unlocked.has(p.id)?"true":"false"}">${unlocked.has(p.id)?"مشاهده محتوای خریداری‌شده":"بازکردن با استارز"}</button></div>`)
+    ].join("")||"<small>هنوز محتوای ویژه‌ای در دسترس نیست.</small>";
+
+    $("#member-gift-form")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget, values=new FormData(form), button=form.querySelector("button[type=submit]");
+      const recipient=String(values.get("recipient_id")||""), gift=String(values.get("gift_key")||"");
+      if(!recipient||!gift)return;
+      button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("send_hoviyat_gift",{p_recipient_id:recipient,p_gift_key:gift,p_note:String(values.get("note")||"").trim().slice(0,240),p_operation_id:crypto.randomUUID()});
+        if(error)throw error;
+        toast("هدیه ارسال شد. موجودی جدید: "+Number(data?.stars_balance||0).toLocaleString("fa-IR")+" استارز","success");
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"ارسال هدیه ناموفق بود.","error");button.disabled=false;}
+    });
+    $("#member-boost-form")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget,values=new FormData(form),button=form.querySelector("button[type=submit]");
+      const target=String(values.get("target")||""),plan=String(values.get("plan_key")||"");
+      if(!target||!plan)return;
+      const [targetType,targetId]=target.split(":");
+      button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("boost_hoviyat_target",{p_plan_key:plan,p_target_id:targetId,p_operation_id:crypto.randomUUID()});
+        if(error)throw error;
+        toast("Boost فعال شد؛ پایان: "+new Date(data.expires_at).toLocaleString("fa-IR"),"success");
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"فعال‌سازی Boost ناموفق بود.","error");button.disabled=false;}
+    });
+    $("#member-paid-post-form")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget,values=new FormData(form),button=form.querySelector("button[type=submit]");
+      const channel=String(values.get("channel_id")||""),preview=String(values.get("preview")||"").trim(),body=String(values.get("paid_body")||"").trim(),price=Number(values.get("price"));
+      if(!channel||!preview||!body||!Number.isSafeInteger(price)||price<1||price>1000000)return;
+      button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("create_hoviyat_paid_post",{p_channel_id:channel,p_preview:preview,p_paid_body:body,p_price_stars:price,p_operation_id:crypto.randomUUID()});
+        if(error)throw error;
+        toast("محتوای ویژه منتشر شد.","success");
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"انتشار محتوای ویژه ناموفق بود.","error");button.disabled=false;}
+    });
+    postsHolder?.querySelectorAll("[data-unlock-paid-post]").forEach(button=>button.addEventListener("click",async()=>{
+      const alreadyUnlocked=button.dataset.unlocked==="true";
+      if(!alreadyUnlocked&&!confirm("با پرداخت استارز، محتوای ویژه باز شود؟"))return;
+      button.disabled=true;
+      try{
+        const rpc=alreadyUnlocked
+          ? await supabase.rpc("get_hoviyat_paid_post_content",{p_post_id:button.dataset.unlockPaidPost})
+          : await supabase.rpc("unlock_hoviyat_paid_post",{p_post_id:button.dataset.unlockPaidPost,p_operation_id:crypto.randomUUID()});
+        if(rpc.error)throw rpc.error;
+        const body=rpc.data?.body||"محتوا در دسترس نیست.";
+        alert(body);
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"بازکردن محتوا ناموفق بود.","error");button.disabled=false;}
+    }));
+  }
   if(key==="account") $("#saveAccountDetail")?.addEventListener("click",async()=>{const uid=auth.currentUser?.uid;const {error}=await supabase.from("profiles").update({display_name:$("#detailDisplayName").value.trim(),bio:$("#detailBio").value.trim()}).eq("id",uid);if(error)throw error;toast("حساب ذخیره شد","success");});
   if(key==="privacy") $("#savePrivacyDetail")?.addEventListener("click",async()=>{const patch={};["online_status","read_receipts","typing_indicator","story_replies","ai_data_usage"].forEach(id=>patch[id]=$("[data-detail-toggle='"+id+"']").getAttribute("aria-pressed")==="true");["profile_visibility","message_permission","call_permission","story_visibility","last_seen_visibility"].forEach(id=>patch[id]=$("#detail_"+id).value);await savePrivacyPrefs(patch);toast("حریم خصوصی ذخیره شد","success");});
   if(key==="devices"){const sessions=await security.listMySessions();const h=$("#settingsDevicesHolder");h.innerHTML=sessions.length?sessions.map(s=>`<div class="security-row"><div><strong>${settingsEsc(s.device_label)}</strong>${s.isCurrent?' <span class="verified-badge">دستگاه فعلی</span>':''}<br><small>${new Date(s.last_active_at).toLocaleString("fa-IR")}</small></div>${s.isCurrent?'':`<button class="btn-outline small danger" data-revoke="${settingsEsc(s.device_id)}">خروج</button>`}</div>`).join(""):`<p class="empty-hint">نشستی ثبت نشده.</p>`;h.querySelectorAll("[data-revoke]").forEach(b=>b.addEventListener("click",async()=>{await security.revokeSession(b.dataset.revoke);await renderSettingsDetail("devices");}));$("#logoutOtherDevicesBtn")?.addEventListener("click",async()=>{for(const s of sessions.filter(x=>!x.isCurrent))await security.revokeSession(s.device_id);toast("از دستگاه‌های دیگر خارج شدی","success");await renderSettingsDetail("devices");});}
   if(key==="storage"){const {data,error}=await supabase.rpc("get_my_storage_usage");const h=$("#storageSummary");if(error)h.innerHTML=`<p class="settings-info">${settingsEsc(error.message)}</p>`;else{const fmt=n=>{n=Number(n||0);if(n<1024*1024)return `${Math.round(n/1024)} KB`;if(n<1024**3)return `${(n/1024**2).toFixed(1)} MB`;return `${(n/1024**3).toFixed(2)} GB`};h.innerHTML=`<div class="storage-total"><b>${fmt(data?.total_bytes)}</b><span>${data?.items||0} فایل/رسانه</span></div><div class="storage-bars"><span>تصویر ${fmt(data?.images_bytes)}</span><span>ویدئو ${fmt(data?.videos_bytes)}</span><span>صدا ${fmt(data?.audio_bytes)}</span><span>فایل ${fmt(data?.files_bytes)}</span></div>`;}$("#clearCacheBtn")?.addEventListener("click",async()=>{try{const keys=Object.keys(localStorage).filter(k=>!k.startsWith("sb-"));keys.forEach(k=>localStorage.removeItem(k));if("caches" in window){for(const k of await caches.keys())await caches.delete(k);}toast("Cache محلی پاک شد","success");}catch{toast("پاک‌سازی Cache کامل نشد","error");}});}
   if(key==="ai"){const status=$("#aiApiStatus");try{const {data}=await supabase.functions.invoke("hoviyat-ai",{body:{mode:"last",messages:[]}});status.textContent=data?.configured===false?"API Secret تنظیم نشده، fallback فعال است":"متصل";}catch{status.textContent="در دسترس نیست"}$("#saveAiDetail")?.addEventListener("click",async()=>{const p={};["ai_chat_enabled","ai_voice_enabled","ai_summaries_enabled","ai_suggestions_enabled"].forEach(id=>p[id]=$("[data-detail-toggle='"+id+"']").getAttribute("aria-pressed")==="true");await saveAppPrefs(p);toast("تنظیمات AI ذخیره شد","success");});}
-  if(key==="notifications")$("#saveNotificationsDetail")?.addEventListener("click",async()=>{const n={};["messages","calls","stories","reactions","mentions","ai","security"].forEach(k=>n[k]=$("[data-detail-toggle='n_"+k+"']").getAttribute("aria-pressed")==="true");const p={notification_preferences:n,quiet_hours_enabled:$("[data-detail-toggle='quiet_hours_enabled']").getAttribute("aria-pressed")==="true"};await saveAppPrefs(p);toast("اعلان‌ها ذخیره شد","success");});
+  if(key==="notifications")$("#saveNotificationsDetail")?.addEventListener("click",async()=>{
+    const n={};
+    ["messages","calls","stories","reactions","mentions","ai","security","economy"].forEach(k=>n[k]=$("[data-detail-toggle='n_"+k+"']").getAttribute("aria-pressed")==="true");
+    const start=$("#quietHoursStart")?.value||"22:00";
+    const end=$("#quietHoursEnd")?.value||"08:00";
+    const prefs={
+      notifications_enabled:$("[data-detail-toggle='notifications_enabled']").getAttribute("aria-pressed")==="true",
+      notification_preferences:n,
+      quiet_hours_enabled:$("[data-detail-toggle='quiet_hours_enabled']").getAttribute("aria-pressed")==="true",
+      quiet_hours_start:start,
+      quiet_hours_end:end,
+      timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+    };
+    await saveAppPrefs(prefs);
+    toast("تنظیمات اعلان‌ها ذخیره شد","success");
+  });
+  if(key==="notifications"){
+    const status=$("#pushDeviceStatus");
+    const enable=$("#enablePushNotifications");
+    const disable=$("#disablePushNotifications");
+    const refreshPushStatus=async()=>{
+      if(!status||!enable||!disable)return;
+      if(!window.HoviyatPush?.status){
+        status.textContent="ماژول اعلان هویت در دسترس نیست.";
+        enable.disabled=true;
+        return;
+      }
+      const result=await window.HoviyatPush.status();
+      status.textContent=result.message||"وضعیت اعلان بررسی شد.";
+      enable.hidden=!result.supported||result.subscribed;
+      disable.hidden=!result.subscribed;
+      enable.disabled=!result.supported;
+    };
+    void refreshPushStatus();
+    enable?.addEventListener("click",async()=>{
+      enable.disabled=true;
+      try{
+        await window.HoviyatPush.enable();
+        toast("اعلان پس‌زمینهٔ هویت روی این دستگاه فعال شد.","success");
+      }catch(error){
+        toast(error.message||"فعال‌سازی اعلان Push ناموفق بود.","error");
+      }finally{await refreshPushStatus();}
+    });
+    disable?.addEventListener("click",async()=>{
+      disable.disabled=true;
+      try{
+        await window.HoviyatPush.disable();
+        toast("اعلان Push این دستگاه غیرفعال شد.","success");
+      }catch(error){
+        toast(error.message||"غیرفعال‌سازی اعلان ناموفق بود.","error");
+      }finally{await refreshPushStatus();}
+    });
+  }
   if(key==="appearance")$("#saveAppearanceDetail")?.addEventListener("click",async()=>{const theme=$("#detail_theme").value;const scale=$("#detail_font_scale").value;const motion=$("#detail_motion").value;await saveAppPrefs({font_scale:scale,animation_pack:motion});if(theme!=="system")document.documentElement.dataset.theme=theme;else document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";toast("ظاهر ذخیره شد","success");});
   if(key==="chat")$("#saveChatDetail")?.addEventListener("click",async()=>{const p={enter_to_send:$("[data-detail-toggle='enter_to_send']").getAttribute("aria-pressed")==="true",media_autoplay:$("[data-detail-toggle='media_autoplay']").getAttribute("aria-pressed")==="true",bubble_style:$("#detail_bubble_style").value,chat_wallpaper:$("#detail_chat_wallpaper").value};await saveAppPrefs(p);toast("تنظیمات گفتگو ذخیره شد","success");});
   if(key==="network")$("#saveNetworkDetail")?.addEventListener("click",async()=>{await saveAppPrefs({data_saver:$("[data-detail-toggle='data_saver']").getAttribute("aria-pressed")==="true",media_quality:$("#detail_media_quality").value});toast("تنظیمات شبکه ذخیره شد","success");});
@@ -1535,6 +1806,7 @@ async function loadSettingsForm(){
 }
 
 $("#logoutBtn").addEventListener("click", async () => {
+  try { await window.HoviyatPush?.disable?.(); } catch (error) { console.warn("Push subscription cleanup failed", error); }
   await logOut();
 });
 
@@ -2015,6 +2287,42 @@ $("#secretComposerForm").addEventListener("submit", async e => {
 
 
 /* ==================== اعلان‌های اجتماعی ==================== */
+window.addEventListener("hoviyat:open-conversation", async (event) => {
+  const { kind, id } = event.detail || {};
+  if (!id) return;
+  try {
+    switchView("home");
+    if (kind === "group") {
+      await openGroupById(id);
+    } else if (kind === "private") {
+      const { data, error } = await supabase.from("chats").select("members").eq("id", id).maybeSingle();
+      if (error) throw error;
+      const myUid = auth.currentUser?.uid;
+      const otherUid = (data?.members || []).find(memberId => memberId !== myUid);
+      if (!otherUid) throw new Error("مخاطب این گفتگو پیدا نشد.");
+      await openChatById(id, otherUid);
+    }
+  } catch (error) {
+    toast(error.message || "بازکردن گفتگو از اعلان ناموفق بود.", "error");
+  }
+});
+window.addEventListener("hoviyat:notification", (event) => {
+  const item = event.detail || {};
+  let message = "اعلان جدید از هویت";
+  if (item.type === "admin_stars_grant") message = `🎁 ${Number(item.metadata?.amount||0).toLocaleString("fa-IR")} استارز جدید دریافت کردی.`;
+  else if (item.type === "admin_premium_grant") message = "💎 اشتراک پرمیوم هویت برایت فعال شد.";
+  else if (item.type === "admin_premium_revoke") message = "اشتراک پرمیوم هویت تغییر کرد.";
+  else if (item.type === "gift_received" || item.type === "admin_gift_grant") message = `🎁 هدیهٔ جدید هویت: ${item.metadata?.title||"هدیه"}`;
+  else if (item.type === "paid_post_sale") message = "💠 محتوای ویژه‌ات خریداری شد.";
+  else if (item.type === "boost_activated") message = "🚀 ارتقای هویت فعال شد.";
+  else if (item.type === "paid_post_deactivated") message = "یکی از محتواهای ویژه‌ات غیرفعال شد.";
+  else if (item.type === "paid_post_refund") message = `💸 ${Number(item.metadata?.refund_stars||0).toLocaleString("fa-IR")} استارز به حسابت بازگشت.`;
+  else if (item.type === "group_message") message = `پیام جدید در گروه ${item.metadata?.group_name||"هویت"}`;
+  else if (item.type === "new_message") message = "پیام جدید دریافت کردی.";
+  else if (item.type === "story_like") message = "استوری‌ات پسندیده شد.";
+  else if (item.type === "story_reply") message = "به استوری‌ات پاسخ داده شد.";
+  if (document.visibilityState === "visible") toast(message, "info");
+});
 $("#notificationsBtn")?.addEventListener("click", async () => {
   const modal = $("#notificationsModal");
   modal.hidden = false;
