@@ -3,9 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 
 const src = fs.readFileSync(path.join(process.cwd(), "scripts/patch-android-branding.mjs"), "utf8");
-assert.ok(src.includes("hoviyat_launcher.xml"), "Android vector launcher drawable must be generated");
-assert.ok(src.includes('android:icon="@drawable/hoviyat_launcher"'), "Android app icon must be patched");
-assert.ok(src.includes('android:roundIcon="@drawable/hoviyat_launcher"'), "Android round icon must be patched");
-assert.ok(src.includes("#F45A00"), "Android icon must use the HOVIYAT orange palette");
-assert.ok(src.includes("#FFFFFF"), "Android icon must include the white chat bubble");
-console.log("✅ Android launcher branding source audit passed");
+for (const token of [
+  "mipmap-anydpi-v26",
+  "mipmap-anydpi",
+  "ic_launcher_round.xml",
+  "hoviyat_launcher_foreground.xml",
+  "hoviyat_launcher_background",
+  "@mipmap/ic_launcher",
+  "@mipmap/ic_launcher_round",
+  "#F45A00",
+  "#FFFFFF"
+]) assert.ok(src.includes(token), `Android branding is missing required resource: ${token}`);
+console.log("✅ Android legacy/adaptive launcher branding source audit passed");
