@@ -1,71 +1,95 @@
 import {hoviyatSupabase} from './supabaseClient';
 import {HoviyatUsersManager} from './usersManager';
+import {HoviyatDialogsManager} from './dialogsManager';
 import {dispatchHoviyatStateManager} from './stateStore';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
-  readonly code = 'HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
-  constructor(managerName: string, methodName: string) {
-    super('HOVIYAT backend method is not ported: ' + managerName + '.' + methodName);
-    this.name = 'HoviyatUnsupportedManagerMethodError';
+  readonly code='HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
+  constructor(managerName:string,methodName:string){
+    super('HOVIYAT backend method is not ported: '+managerName+'.'+methodName);
+    this.name='HoviyatUnsupportedManagerMethodError';
   }
 }
 
-export const HOVIYAT_USER_MANAGER_METHODS = [
-  'getSelf',
-  'getUser',
-  'getUsers',
-  'getApiUsers',
-  'resolveUsername',
-  'resolveUserByUsername',
-  'hasUser',
-  'isContact',
-  'isRegularUser',
-  'isNonContactUser',
-  'isBot',
-  'getUserStatus',
-  'getUserStatusForSort',
-  'isUserOnlineVisible',
-  'getUserSearchText',
-  'getContacts',
-  'getContactsPeerIds',
-  'getUserString',
-  'getUserId'
+export const HOVIYAT_USER_MANAGER_METHODS=[
+  'getSelf','getUser','getUsers','getApiUsers','resolveUsername','resolveUserByUsername',
+  'hasUser','isContact','isRegularUser','isNonContactUser','isBot','getUserStatus',
+  'getUserStatusForSort','isUserOnlineVisible','getUserSearchText','getContacts',
+  'getContactsPeerIds','getUserString','getUserId'
 ] as const;
 
-const usersManager = new HoviyatUsersManager(hoviyatSupabase);
-const userMethodSet = new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
+export const HOVIYAT_DIALOG_MANAGER_METHODS={
+  dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','isDialogsLoaded','isDialogPinned','getDialogIndex'],
+  appMessagesManager:['fillConversations','getDialogOnly'],
+  appChatsManager:['getChat'],
+  appPeersManager:['getPeer','isUser','isChat','isChannel','isAnyChat','isBroadcast','isForum','getPeerID'],
+  appNotificationsManager:['getNotifyPeerTypeSettings'],
+  filtersStorage:['getDialogFiltersToStart','syncDialogFilters']
+} as const;
 
-export async function dispatchHoviyatManager(
-  managerName: string,
-  methodName: string,
-  args: unknown[],
-  options: {accountNumber?: number; acknowledged?: boolean} = {}
-): Promise<unknown> {
-  if(options.acknowledged) {
-    throw new HoviyatUnsupportedManagerMethodError(managerName, methodName);
-  }
+const usersManager=new HoviyatUsersManager(hoviyatSupabase);
+const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
+const methodSets=new Map<string,Set<string>>(
+  Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)])
+);
+const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
 
-  if(managerName === 'appStateManager') {
-    return await dispatchHoviyatStateManager(methodName, args);
-  }
-
-  if(managerName === 'rootScope' && methodName === 'getPremium') {
-    const {data, error} = await hoviyatSupabase.rpc('get_my_economy');
+async function callHoviyatMethod(managerName:string,methodName:string,args:unknown[]):Promise<unknown>{
+  if(managerName==='appStateManager') return await dispatchHoviyatStateManager(methodName,args);
+  if(managerName==='rootScope' && methodName==='getPremium'){
+    const {data,error}=await hoviyatSupabase.rpc('get_my_economy');
     if(error) throw error;
     return Boolean((data as any)?.premium_active);
   }
-
-  if(managerName === 'appUsersManager' && userMethodSet.has(methodName)) {
-    const method = (usersManager as any)[methodName];
-    if(typeof method !== 'function') {
-      throw new HoviyatUnsupportedManagerMethodError(managerName, methodName);
-    }
-    return await method.apply(usersManager, args);
+  if(managerName==='appUsersManager' && userMethodSet.has(methodName)){
+    const method=(usersManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(usersManager,args);
   }
-
-  throw new HoviyatUnsupportedManagerMethodError(managerName, methodName);
+  if(methodSets.get(managerName)?.has(methodName)){
+    if(managerName==='dialogsStorage') return await (dialogsManager as any)[methodName](...args);
+    if(managerName==='appMessagesManager'){
+      if(methodName==='fillConversations') return await dialogsManager.fillConversations();
+      if(methodName==='getDialogOnly') return dialogsManager.getDialogOnly(Number(args[0]));
+    }
+    if(managerName==='appChatsManager'){
+      if(methodName==='getChat') return dialogsManager.getChat(Number(args[0]));
+    }
+    if(managerName==='appPeersManager'){
+      const id=Number(args[0]);
+      if(methodName==='getPeer') return id>0 ? await usersManager.getUser(id) : dialogsManager.getChat(id);
+      if(methodName==='isUser') return id>0;
+      if(methodName==='isChat') return id<0 && id>-1_000_000_000_000;
+      if(methodName==='isChannel') return id<=-1_000_000_000_000;
+      if(methodName==='isAnyChat') return id<0;
+      if(methodName==='isBroadcast') return Boolean((dialogsManager.getChat(id) as any)?.pFlags?.broadcast);
+      if(methodName==='isForum') return Boolean((dialogsManager.getChat(id) as any)?.pFlags?.forum);
+      if(methodName==='getPeerID'){
+        const peer=args[0] as any;
+        if(peer?._==='peerUser') return Number(peer.user_id);
+        if(peer?._==='peerChat') return -Number(peer.chat_id);
+        if(peer?._==='peerChannel') return -1_000_000_000_000-Number(peer.channel_id);
+        return undefined;
+      }
+    }
+    if(managerName==='appNotificationsManager' && methodName==='getNotifyPeerTypeSettings') return {};
+    if(managerName==='filtersStorage'){
+      if(methodName==='getDialogFiltersToStart') return [];
+      if(methodName==='syncDialogFilters') return undefined;
+    }
+  }
+  throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
 }
 
-export function resetHoviyatManagerCachesForTests() {
-  // The runtime uses one cache per page/session. Tests construct isolated manager instances directly.
+export async function dispatchHoviyatManager(
+  managerName:string,
+  methodName:string,
+  args:unknown[],
+  options:{accountNumber?:number;acknowledged?:boolean}={}
+):Promise<unknown>{
+  const resultPromise=callHoviyatMethod(managerName,methodName,args);
+  if(options.acknowledged){
+    return {cached:false,result:resultPromise};
+  }
+  return await resultPromise;
 }
