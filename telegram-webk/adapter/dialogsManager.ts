@@ -12,7 +12,7 @@ const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, 
 
 function peerIdForUser(id:number): number { return id; }
 function peerIdForGroup(id:number): number { return -id; }
-function peerIdForChannel(id:number): number { return -(1_000_000_000_000 + id); }
+function peerIdForChannel(id:number): number { return -id; }
 
 function dateIndex(value:string|undefined):number {
   const ms = value ? Date.parse(value) : Date.now();
@@ -132,7 +132,7 @@ export class HoviyatDialogsManager {
         _:'chat',
         id:numeric,
         title:row.name||'گروه',
-        pFlags:{},
+        pFlags:{forum:row.is_forum||undefined},
         photo:{_:'chatPhotoEmpty'},
         participants_count:row.members?.length||0,
         date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
@@ -183,7 +183,7 @@ export class HoviyatDialogsManager {
   getChat(chatId:number):Chat.chat|Chat.channel|undefined {
     const absolute=Math.abs(chatId);
     const decoded=absolute>=1_000_000_000_000 ? absolute-1_000_000_000_000 : absolute;
-    return this.chats.get(decoded);
+    return this.chats.get(absolute);
   }
   getAllDialogs():Dialog.dialog[] {
     return [...this.dialogs.values()].sort((a,b)=>(b.index_0||0)-(a.index_0||0));
