@@ -3,7 +3,7 @@ name: Build Hoviyat Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, hoviyat-economy-notifications]
 
 permissions:
   contents: read
