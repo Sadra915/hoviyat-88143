@@ -1,57 +1,86 @@
 # HOVIYAT Release Candidate — 2026-12-25
 
-## What is included in this branch
+## What is implemented in this candidate
 
-### HOVIYAT account economy
-- Administrator-issued Stars are stored in `hoviyat_star_wallets`.
-- Every Stars grant is recorded in `hoviyat_star_ledger` with an idempotency key, actor, reason, and post-operation balance.
-- Administrator-managed Premium and Premium Plus entitlements are stored in `hoviyat_user_entitlements`.
-- Grant and revoke events are recorded in `hoviyat_entitlement_events`.
-- Only enabled `admin` and `superadmin` accounts can use the economy RPCs. Moderators and regular users cannot issue Stars or Premium.
-- Authenticated clients can only read their own account economy data; direct client inserts/updates/deletes are not granted.
-- The admin panel can search users, grant Stars, grant/revoke Premium, and inspect transaction history.
-- No external payment processor or Telegram payment action is used. This is administrator-managed distribution, not self-service purchasing.
+### Account economy and administrator controls
+- Stars wallets and immutable transaction ledger.
+- Admin-issued Stars, Premium and Premium Plus grants, renewals and revocations.
+- Gift catalogue managed by enabled `admin` / `superadmin` roles, admin-issued gifts and member-to-member gifts purchased with Stars.
+- Paid channel posts: only channel owners/admins can publish; previews are visible according to channel access; paid body is not directly readable from the table; unlocking is charged by server RPC.
+- Paid-post purchase split: 80% creator share and 20% platform share.
+- Group/channel Boost catalogue, purchase and sequential extension of active periods.
+- Platform gross / platform share / creator share reporting.
+- Paid-post deactivation refunds every buyer's full Stars purchase in the same DB transaction. Refunds are immutable ledger entries and counted against net platform revenue; the platform absorbs the refund cost rather than debiting creator balances.
+- Per-account admin history includes Stars, Premium, gifts, paid-post purchases/sales and Boosts.
+- Admin can deactivate paid posts and sees refunds in revenue reporting.
+- Direct authenticated client INSERT/UPDATE/DELETE on economy tables is not granted. Server RPCs own mutations and enforce admin/ownership/access checks.
+- No external payment processor or Telegram payment action is used; Stars/Premium distribution is an internal HOVIYAT economy.
 
-### Notifications
-- Private and group message inserts create notification records for the other members, without copying message content into notification metadata.
-- Story view/reply/reaction notifications honor the corresponding preference categories.
-- The in-app notification center listens to Supabase Realtime and refreshes the unread badge and list.
-- Foreground notices respect the global preference and configured quiet-hours window. Important account-economy notices remain visible.
-- Background Web Push / FCM delivery is not implemented in this candidate.
+### Notifications and browser Push
+- DB triggers create private/group message notifications and story view/reply/reaction notifications.
+- User category preferences and quiet-hours are applied to foreground and background delivery.
+- Realtime notification center refreshes unread badge and notification list; message alerts can open the corresponding conversation.
+- Edge Function `hoviyat-push` is active. The database dispatches new notification IDs through `pg_net`; the function checks a Vault-backed webhook token, loads user preferences and subscriptions, signs Web Push with a VAPID key stored in Vault, and removes expired subscriptions.
+- Push subscriptions are account-bound and endpoint hosts are restricted to recognized browser push gateways; arbitrary HTTPS endpoints are rejected.
+- The Service Worker handles background Web Push and notification-click navigation.
+- A server-to-server smoke request with a valid secret and a deliberately nonexistent notification ID returned the expected `NOTIFICATION_NOT_FOUND` 404. This verified the network queue, Edge Function, Vault configuration access and webhook authentication without sending a real user notification.
+- A real browser/PWA subscription and device delivery has not yet been end-to-end tested.
+- Native Android FCM is not yet configured. The APK explicitly reports that native push requires Firebase Cloud Messaging; browser/PWA Web Push is a separate path. No Firebase `google-services.json` or service-account credentials were present in the supplied project.
 
-### Branding
-- The active messenger entry continues to use the HOVIYAT name, icon assets, and visual identity.
-- The requested credit line is displayed: «امنیت تأمین‌شده توسط تدافع سایبری هویت».
-- Internal anti-phishing detection still recognises Telegram as a third-party brand so impersonation links can be flagged. GPL/source notices and upstream attribution are not rewritten as HOVIYAT authorship.
+### Branding and licensing
+- Active HOVIYAT interface uses HOVIYAT name, logo/icon assets and orange identity.
+- Security credit displayed: «امنیت تأمین‌شده توسط تدافع سایبری هویت».
+- The internal link-impersonation detector continues to recognise Telegram as a third-party brand to flag impersonation. GPL and third-party authorship notices are not replaced with HOVIYAT authorship.
+- Full multilingual localisation audit remains outstanding.
 
 ## Applied Supabase migrations
 - `20261225190000_hoviyat_admin_economy_notifications.sql`
 - `20261225195000_hoviyat_admin_economy_history.sql`
 - `20261225200000_hoviyat_story_notification_preferences.sql`
 - `20261225201000_hoviyat_notification_event_types.sql`
+- `20261225210000_hoviyat_gifts_paid_posts_boosts.sql`
+- `20261225211000_hoviyat_commerce_notifications_history.sql`
+- `20261225212000_hoviyat_economy_rls_hardening.sql`
+- `20261225213000_hoviyat_economy_notification_preferences.sql`
+- `20261225214000_hoviyat_web_push.sql`
+- `20261225215000_hoviyat_push_trigger_security.sql`
+- `20261225216000_hoviyat_commerce_accounting_access_fixes.sql`
+- `20261225217000_hoviyat_admin_commerce_history.sql`
+- `20261225218000_hoviyat_paid_post_moderation_fix.sql`
+- `20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql`
+- `20261225220000_hoviyat_paid_post_refunds.sql`
+- `20261225221000_hoviyat_paid_post_refund_push_category.sql`
 
 These migrations have been applied to the linked HOVIYAT Supabase project.
 
 ## Verification so far
-- Confirmed all four economy tables exist with RLS enabled.
-- Confirmed authenticated role has SELECT only and no direct INSERT/UPDATE grants on the economy tables.
-- Confirmed Stars/Premium RPCs are executable by authenticated sessions but perform server-side admin/superadmin checks.
-- Ran an authorization-negative test: a non-admin JWT could not issue Stars.
-- Confirmed the self-service economy RPC returns the expected zero/default state for a new account.
-- Confirmed message notification triggers, immutable audit triggers, and Realtime publication membership for `notifications`.
-- Final Admin web build and Android debug APK succeeded in GitHub Actions run 51817842939. Artifact ID: `17860068978`; application ID: `ir.hoviyat.admin`; APK SHA-256: `f022059b0ac53a70a21204b03bddfd7fda1f9d6ac80f7f00412f4c4a5782e548`.
-- Final Messenger static regression checks, web asset build, Capacitor sync, and Android debug APK build succeeded in GitHub Actions run 51817842919. Artifact ID: `17861381730`; application ID: `ir.hoviyat.app`; APK SHA-256: `bdd8c2c5f6beca31f842ea7579f5198b852caa789286f22facc7fc20ca9f1db0`.
-- Both downloaded APK archives passed `unzip -t`; the messenger APK was also inspected to confirm that the built package contains `get_my_economy`, live notification handling, and quiet-hours settings code.
-- These are debug builds; no production signing or device-level end-to-end account test was performed.
+- Confirmed RLS is enabled on all economy and Push tables. Authenticated users have no direct mutation grants on these tables; paid content body has no direct client SELECT grant.
+- Confirmed server-only Vault RPC is executable by `service_role` only; no `anon` or `authenticated` execution.
+- Negative authorization tests passed for a non-admin attempting Stars issuance, gift/Boost catalogue updates, gift grants, paid-post moderation and platform revenue access.
+- Negative Push endpoint test passed: arbitrary `https://evil.example` endpoint was rejected by the server.
+- Confirmed notification type constraint, message/story/economy triggers and Supabase Realtime publication.
+- Browser Push server-path smoke test reached the Edge Function and got the expected 404 for a nonexistent notification ID after webhook authentication.
+- GitHub Actions run `51823400279`: messenger static audits, JS syntax checks, web asset build, Capacitor sync and Android debug APK succeeded.
+- GitHub Actions run `51823595352`: admin web build and Android debug APK succeeded.
+- Current Android debug APKs were downloaded and their ZIP/package integrity verified. Application IDs: `ir.hoviyat.app` and `ir.hoviyat.admin`.
+- No live Stars, gift, paid-post purchase or Premium grant was performed during QA. No real enabled admin + second-user device E2E test has been completed.
 
-## Release blockers / not yet complete
-- The current active messenger is the existing HOVIYAT JavaScript client. The supplied Telegram Web K archive's original manager stack has not been fully ported to the HOVIYAT adapter; the legacy MTProto client must not be activated.
-- The current app does not yet expose every Telegram monetization concept (for example paid posts, gifts, or boosts). The backend entitlement system currently covers administrator-issued Stars and Premium / Premium Plus only.
-- End-to-end testing with a real enabled HOVIYAT admin account and a second real user has not been performed. No live Stars or Premium were granted during QA.
-- Native background push delivery is not wired.
-- Current UI localization is primarily Persian; a full multi-language UI audit is pending.
-- APKs from CI are debug-signed test builds, not a Play Store production-signed release. Production signing needs the project's release keystore and secrets.
-- The repository remains private in this candidate branch. This branch is not a public release or a claim of production readiness.
+## Major release blockers
+
+### Telegram Web K interface port
+- The active messenger in this candidate is still the existing HOVIYAT JavaScript client, not the original Telegram Web K UI.
+- The supplied source audit found 58 manager objects and 973 distinct manager-method pairs across 3,827 TypeScript/JavaScript source files. The largest contracts include messages, chats, users, profiles, stories, wallet, calls, reactions and payments.
+- 248 source files reference `apiManagerProxy`; 133 include MTProto-related references.
+- The supplied ZIP's `src/hoviyat` adapter modules pass their standalone checks, but the original Telegram UI does not import the HOVIYAT adapter and manager dispatch is still Telegram/MTProto-based.
+- The original Telegram entry is therefore not activated. Activating it without replacing the worker manager bootstrap, authentication, account/storage/update managers and all network methods would leak Telegram account/network dependencies and break session isolation.
+- Adapter-module presence is not full UI parity. A full production port remains a separate, unfinished engineering milestone.
+
+### Remaining infrastructure and release work
+- Native Android push requires a Firebase project, Android `google-services.json` and server-side FCM credentials. These are not present in the supplied project.
+- Production Android signing requires the user's release keystore and protected CI secrets. Current APKs are debug-signed test builds.
+- Real device QA with at least one enabled admin, two normal accounts and browser/PWA Push subscription is still required.
+- Full translation review across every language is still pending.
+- Repository remains private and changes remain in Draft PR #1; no public-release or main-branch merge is implied.
 
 ## Source and licensing
 The upstream Telegram Web K license and attribution notices are retained where required. User-facing HOVIYAT branding is separate from third-party source authorship.
