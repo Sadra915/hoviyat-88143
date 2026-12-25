@@ -6,11 +6,11 @@ import rootScope from '@lib/rootScope';
 import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
 import {hoviyatSupabase} from './supabaseClient';
 import {HoviyatUsersManager} from './usersManager';
-import {loadHoviyatState} from './stateStore';
+import {loadHoviyatState,readHoviyatSettings} from './stateStore';
 
 type LoadedAccountState={
   state:State;
-  common:{settings:State['settings']};
+  common:{settings:import('@config/state').StateSettings};
   newVersion?:string;
   oldVersion?:string;
   resetStorages?:Set<string>;
@@ -31,9 +31,9 @@ export async function buildHoviyatWorkerlessStates():Promise<Record<number,Loade
   const currentState=await loadHoviyatState(selfPeerId);
   currentState.authState={_:'authStateSignedIn'};
   currentState.userId=selfPeerId;
-  currentState.settings=currentState.settings||structuredClone(COMMON_STATE_INIT.settings);
+  const settings=readHoviyatSettings();
   setAppStateSilent(currentState);
-  setAppSettingsSilent(currentState.settings);
+  setAppSettingsSilent(settings);
 
   // Only a HOVIYAT-owned Supabase UUID and peer mapping enter this event.
   // No Telegram DC, auth key, access hash or MTProto account is created.
@@ -48,7 +48,7 @@ export async function buildHoviyatWorkerlessStates():Promise<Record<number,Loade
     const state=slot===accountNumber?currentState:structuredClone(STATE_INIT);
     loaded[slot]={
       state,
-      common:{settings:currentState.settings},
+      common:{settings},
       newVersion:undefined,
       oldVersion:undefined,
       resetStorages:new Set<string>(),
