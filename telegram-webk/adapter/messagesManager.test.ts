@@ -7,6 +7,7 @@ import {SERVICE_PEER_ID} from '@appManagers/constants';
 const SELF_UUID='00000000-0000-4000-8000-000000000001';
 const OTHER_UUID='00000000-0000-4000-8000-000000000002';
 const MESSAGE_UUID='00000000-0000-4000-8000-000000000101';
+const CHANNEL_POST_UUID='00000000-0000-4000-8000-000000000202';
 
 function makeBackend() {
   let sentMessage=false;
@@ -29,7 +30,7 @@ function makeBackend() {
         return {data:1,error:null};
       case 'get_hoviyat_messages':
         return {data:[{
-          id:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:'Supabase message',
+          id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':'Supabase message',
           media_url:null,duration:null,waveform:[],reactions:{},
           created_at:'2026-12-25T10:00:00.000Z',reply_to:null,edited_at:null
         }],error:null};
@@ -39,6 +40,9 @@ function makeBackend() {
         })),error:null};
       case 'get_hoviyat_message_identity':
         return {data:[],error:null};
+      case 'post_channel_message':
+        sentMessage=true;
+        return {data:{id:CHANNEL_POST_UUID,sender_id:SELF_UUID,type:'text',body:args.p_body,media_url:null,reactions:{},created_at:'2026-12-25T10:02:00.000Z',edited_at:null},error:null};
       case 'send_chat_message':
         sentMessage=true;
         return {data:{
@@ -127,6 +131,36 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).toHaveBeenCalledWith('get_hoviyat_system_messages',{p_limit:20,p_before:null});
     await manager.readHistory({peerId:SERVICE_PEER_ID});
     expect(rpc).toHaveBeenCalledWith('mark_hoviyat_system_messages_read');
+  });
+
+  it('loads channel post history through the channel-aware Supabase RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-42
+      ? {kind:'channel' as const,entityUuid:OTHER_UUID}
+      : undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    const result=await manager.getHistory({peerId:-42,limit:20});
+
+    expect(result.history).toEqual([100]);
+    expect(manager.getMessageByPeer(-42,100)?.message).toBe('Channel post');
+    expect((manager.getMessageByPeer(-42,100)?.peer_id as any)?._).toBe('peerChannel');
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_messages',{p_peer_id:-42,p_limit:20,p_before:null});
+    expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{p_peer_id:-42,p_message_ids:[CHANNEL_POST_UUID]});
+  });
+
+  it('publishes channel text using the channel-admin RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-42
+      ? {kind:'channel' as const,entityUuid:OTHER_UUID}
+      : undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.sendText({peerId:-42,text:'Hoviyat channel post'});
+
+    expect(rpc).toHaveBeenCalledWith('post_channel_message',{
+      p_channel_id:OTHER_UUID,p_type:'text',p_body:'Hoviyat channel post',p_media_url:null
+    });
   });
 
   it('rejects unsupported channel message history without a Telegram fallback',async()=>{
