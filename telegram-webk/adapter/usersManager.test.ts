@@ -24,7 +24,7 @@ function makeClient() {
         entity_uuid:id === 17 ? SELF_UUID : OTHER_UUID,
         username:id === 17 ? 'self_test' : 'sadra_test',
         display_name:id === 17 ? 'Self Test' : 'Sadra Test',
-        photo_url:null,
+        photo_url:null as string|null,
         bio:'',
         verified:id === 42,
         online:id === 42,
