@@ -206,17 +206,21 @@ async function renderUsers(panel) {
     <div class="list" id="user-results" style="margin-top:12px"><div class="empty">برای شروع جستجو کنید.</div></div>`;
   panel.querySelector('#user-search').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const q = String(new FormData(event.currentTarget).get('q') || '').trim().replace(/^@/, '');
+    const searchForm = event.currentTarget;
+    const q = String(new FormData(searchForm).get('q') || '').trim().replace(/^@/, '');
     if (q.length < 2) return;
     const results = panel.querySelector('#user-results');
     results.innerHTML = '<div class="empty">در حال جستجو…</div>';
     try {
-      const { data, error } = await supabase.from('profiles')
-        .select('id,username,display_name,verified,online,suspended_until,suspension_reason')
-        .or(`username.ilike.%${q}%,display_name.ilike.%${q}%`)
-        .order('created_at', { ascending: false })
-        .limit(30);
-      if (error) throw error;
+      const [byUsername, byName] = await Promise.all([
+        supabase.from('profiles').select('id,username,display_name,verified,online,suspended_until,suspension_reason')
+          .ilike('username', `%${q}%`).order('created_at', { ascending: false }).limit(30),
+        supabase.from('profiles').select('id,username,display_name,verified,online,suspended_until,suspension_reason')
+          .ilike('display_name', `%${q}%`).order('created_at', { ascending: false }).limit(30)
+      ]);
+      if (byUsername.error) throw byUsername.error;
+      if (byName.error) throw byName.error;
+      const data = [...new Map([...(byUsername.data || []), ...(byName.data || [])].map(user => [user.id, user])).values()].slice(0,30);
       results.innerHTML = (data || []).map((user) => `
         <article class="item">
           <div class="item-head"><div><strong>${esc(user.display_name || user.username)}</strong><div class="meta"><span dir="ltr">@${esc(user.username)}</span><span>${user.verified?'تأییدشده':'تأییدنشده'}</span><span>${user.online?'آنلاین':'آفلاین'}</span></div></div><small dir="ltr">${esc(user.id.slice(0,8))}</small></div>
@@ -234,7 +238,7 @@ async function renderUsers(panel) {
           const { error } = await supabase.rpc('admin_suspend_user', { p_uid: button.dataset.suspend, p_days: 7, p_reason: reason.trim().slice(0,500) });
           if (error) throw error;
           notice('تعلیق ۷ روزه ثبت شد.');
-          event.currentTarget.requestSubmit();
+          searchForm.requestSubmit();
         } catch (error) { notice(messageOf(error), true); button.disabled = false; }
       }));
       results.querySelectorAll('[data-unsuspend]').forEach((button) => button.addEventListener('click', async () => {
