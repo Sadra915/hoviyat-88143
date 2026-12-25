@@ -1,5 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {User as MTUser, UserStatus} from '@layer';
+import {reconcilePeer} from '@stores/peers';
 
 type HoviyatPeerUserRow = {
   peer_id: number | string;
@@ -113,6 +114,7 @@ export class HoviyatUsersManager {
       if(!Number.isSafeInteger(peerId) || peerId <= 0) continue;
       const user = toUser(row);
       this.users[peerId] = user;
+      reconcilePeer(peerId as any,user as any);
       if(row.is_contact) this.contacts.add(peerId);
       else this.contacts.delete(peerId);
     }
