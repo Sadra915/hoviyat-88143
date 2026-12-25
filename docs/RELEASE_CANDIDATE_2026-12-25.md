@@ -28,6 +28,7 @@
 - `20261225190000_hoviyat_admin_economy_notifications.sql`
 - `20261225195000_hoviyat_admin_economy_history.sql`
 - `20261225200000_hoviyat_story_notification_preferences.sql`
+- `20261225201000_hoviyat_notification_event_types.sql`
 
 These migrations have been applied to the linked HOVIYAT Supabase project.
 
@@ -39,7 +40,7 @@ These migrations have been applied to the linked HOVIYAT Supabase project.
 - Confirmed the self-service economy RPC returns the expected zero/default state for a new account.
 - Confirmed message notification triggers, immutable audit triggers, and Realtime publication membership for `notifications`.
 - Admin web build and Android debug APK build succeeded in GitHub Actions run 51817038069.
-- Messenger static regression checks, web asset build, Capacitor sync, and Android debug build succeeded in GitHub Actions run 51817081259 for the earlier notification iteration. A newer build including the account economy view and final notification preferences is running separately.
+- Messenger static regression checks, web asset build, Capacitor sync, and Android debug build succeeded in GitHub Actions run 51817081259 for the earlier notification iteration. A final build including the account economy view, quiet-hours controls, and foreground notification alerts is being verified in GitHub Actions.
 
 ## Release blockers / not yet complete
 - The current active messenger is the existing HOVIYAT JavaScript client. The supplied Telegram Web K archive's original manager stack has not been fully ported to the HOVIYAT adapter; the legacy MTProto client must not be activated.
