@@ -523,11 +523,11 @@ create or replace function private.hoviyat_prevent_economy_history_mutation()
 returns trigger
 language plpgsql
 set search_path = pg_catalog
-as $
+as $hoviyat$
 begin
   raise exception 'HOVIYAT economy audit history is append-only';
 end;
-$;
+$hoviyat$;
 
 drop trigger if exists hoviyat_star_ledger_immutable on public.hoviyat_star_ledger;
 create trigger hoviyat_star_ledger_immutable
