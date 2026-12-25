@@ -231,10 +231,10 @@ patch('src/lib/appManagers/appMessagesManager.ts', 'hard-disable sponsored messa
   return source;
 });
 
-patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(): null {\\n  return null;\\n}\\n`);
+patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props?: unknown): null {\\n  return null;\\n}\\n`);
 patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(): void {}\\n`);
 patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(): void {}\\n`);
-patch('src/components/popups/reportAd.tsx', 'remove sponsored advertisement reporting UI', () => `export function showAdReport(): void {}\\nexport default showAdReport;\\n`);
+patch('src/components/popups/reportAd.tsx', 'remove sponsored advertisement reporting UI', () => `export function showAdReport(..._args: any[]): void {}\\nexport default showAdReport;\\n`);
 
 patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (source) => {
   source = source.replaceAll('{{title}}', 'هویت');
