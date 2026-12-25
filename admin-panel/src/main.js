@@ -267,7 +267,32 @@ async function renderEconomy(panel) {
   }
   panel.innerHTML = `
     <div class="section-head"><h2>مدیریت استارز و پرمیوم هویت</h2><span class="muted">فقط اعطای مدیریتی · بدون پرداخت خارجی</span></div>
-    <p class="muted">افزایش موجودی و فعال‌سازی اشتراک فقط در سرور ثبت می‌شود. تمام تغییرها شناسه عملیات و سابقه مدیریتی دارند.</p>
+    <p class="muted">استارز، اشتراک، هدیه، محتوای ویژه و Boost با مجوز سمت سرور و تاریخچهٔ مالی مدیریت می‌شوند.</p>
+    <div class="economy-forms catalog-management">
+      <form id="catalog-gift-form" class="economy-form">
+        <h3>مدیریت کاتالوگ هدایا</h3>
+        <label>کلید هدیه<input name="gift_key" minlength="2" maxlength="40" pattern="[a-z0-9_]+" placeholder="orange_flower" required></label>
+        <label>عنوان<input name="title" maxlength="80" required></label>
+        <label>ایموجی<input name="emoji" maxlength="12" required></label>
+        <label>قیمت استارز<input name="price" type="number" min="0" max="1000000" required></label>
+        <label class="inline-check"><input name="active" type="checkbox" checked> فعال</label>
+        <button class="primary" type="submit">ذخیره هدیه</button>
+      </form>
+      <form id="catalog-boost-form" class="economy-form">
+        <h3>مدیریت طرح‌های Boost</h3>
+        <label>کلید طرح<input name="plan_key" minlength="2" maxlength="40" pattern="[a-z0-9_]+" placeholder="group_7d" required></label>
+        <label>عنوان<input name="title" maxlength="80" required></label>
+        <label>نوع مقصد<select name="target_type"><option value="group">گروه</option><option value="channel">کانال</option></select></label>
+        <label>قیمت استارز<input name="price" type="number" min="1" max="1000000" required></label>
+        <label>مدت (روز)<input name="days" type="number" min="1" max="365" value="7" required></label>
+        <label class="inline-check"><input name="active" type="checkbox" checked> فعال</label>
+        <button class="primary" type="submit">ذخیره طرح</button>
+      </form>
+    </div>
+    <section class="economy-history">
+      <h3>محتوای پولی اخیر</h3>
+      <div id="paid-post-moderation" class="list"><div class="empty">در حال دریافت فهرست محتوا…</div></div>
+    </section>
     <form id="economy-search" class="row">
       <input name="q" minlength="2" maxlength="40" placeholder="شناسه یا نام کاربری کاربر" required />
       <button class="primary">جستجوی کاربر</button>
@@ -281,14 +306,17 @@ async function renderEconomy(panel) {
   async function loadTarget(userId) {
     target.innerHTML = '<div class="empty">در حال دریافت اطلاعات حساب از سرور…</div>';
     try {
-      const [economyResult, historyResult] = await Promise.all([
+      const [economyResult, historyResult, giftsResult] = await Promise.all([
         supabase.rpc('admin_get_economy_user', { p_user_id: userId }),
-        supabase.rpc('admin_get_economy_history', { p_user_id: userId, p_limit: 30 })
+        supabase.rpc('admin_get_economy_history', { p_user_id: userId, p_limit: 30 }),
+        supabase.from('hoviyat_gift_catalog').select('gift_key,title,emoji,price_stars').eq('active',true).order('price_stars')
       ]);
       if (economyResult.error) throw economyResult.error;
       if (historyResult.error) throw historyResult.error;
+      if (giftsResult.error) throw giftsResult.error;
       const user = economyResult.data || {};
       const history = historyResult.data || { stars: [], entitlements: [] };
+      const gifts = giftsResult.data || [];
       target.innerHTML = `
         <article class="item economy-target">
           <div class="item-head">
@@ -309,6 +337,12 @@ async function renderEconomy(panel) {
               <label>تعداد استارز<input name="amount" type="number" min="1" max="1000000" step="1" required /></label>
               <label>دلیل اعطا<input name="reason" type="text" minlength="3" maxlength="500" placeholder="هدیه، رویداد، جبران خدمات…" required /></label>
               <button class="primary" type="submit">ثبت و واریز استارز</button>
+            </form>
+            <form id="grant-gift-form" class="economy-form">
+              <h3>🎁 اعطای هدیه از طرف مدیریت</h3>
+              <label>نوع هدیه<select name="gift_key" required>${gifts.map(gift => `<option value="${esc(gift.gift_key)}">${esc(gift.emoji)} ${esc(gift.title)} · ${Number(gift.price_stars).toLocaleString('fa-IR')} استارز</option>`).join('')}</select></label>
+              <label>پیام همراه<input name="note" maxlength="240" placeholder="هدیه ویژه از مدیریت هویت"></label>
+              <button class="primary" type="submit" ${gifts.length ? '' : 'disabled'}>ارسال هدیه رایگان مدیریتی</button>
             </form>
             <form id="grant-premium-form" class="economy-form">
               <h3>⭐ فعال‌سازی پرمیوم</h3>
@@ -353,6 +387,30 @@ async function renderEconomy(panel) {
           });
           if (error) throw error;
           notice(`${amount.toLocaleString('fa-IR')} استارز به حساب کاربر اضافه شد. موجودی جدید: ${Number(result?.stars_balance || 0).toLocaleString('fa-IR')}`);
+          await loadTarget(userId);
+        } catch (error) {
+          notice(messageOf(error), true);
+          button.disabled = false;
+        }
+      });
+      target.querySelector('#grant-gift-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const giftKey = String(values.get('gift_key') || '');
+        const noteText = String(values.get('note') || '').trim().slice(0,240);
+        if (!giftKey) return;
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+          const { error } = await supabase.rpc('admin_grant_gift', {
+            p_recipient_id: userId,
+            p_gift_key: giftKey,
+            p_note: noteText,
+            p_operation_id: crypto.randomUUID()
+          });
+          if (error) throw error;
+          notice('هدیه هویت به حساب کاربر اضافه شد.');
           await loadTarget(userId);
         } catch (error) {
           notice(messageOf(error), true);
@@ -405,6 +463,88 @@ async function renderEconomy(panel) {
     } catch (error) {
       target.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`;
     }
+  }
+
+  panel.querySelector('#catalog-gift-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const price = Number(values.get('price'));
+    if (!Number.isSafeInteger(price) || price < 0 || price > 1000000) return notice('قیمت هدیه معتبر نیست.', true);
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const { error } = await supabase.rpc('admin_set_gift_catalog', {
+        p_gift_key: String(values.get('gift_key')).trim(),
+        p_title: String(values.get('title')).trim(),
+        p_emoji: String(values.get('emoji')).trim(),
+        p_price_stars: price,
+        p_active: values.get('active') === 'on'
+      });
+      if (error) throw error;
+      notice('کاتالوگ هدایا ذخیره شد.');
+      form.reset();
+    } catch (error) {
+      notice(messageOf(error), true);
+    } finally { button.disabled = false; }
+  });
+  panel.querySelector('#catalog-boost-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const price = Number(values.get('price'));
+    const days = Number(values.get('days'));
+    if (!Number.isSafeInteger(price) || price < 1 || price > 1000000 || !Number.isInteger(days) || days < 1 || days > 365) return notice('قیمت یا مدت طرح Boost معتبر نیست.', true);
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const { error } = await supabase.rpc('admin_set_boost_catalog', {
+        p_plan_key: String(values.get('plan_key')).trim(),
+        p_title: String(values.get('title')).trim(),
+        p_target_type: String(values.get('target_type')),
+        p_price_stars: price,
+        p_duration_days: days,
+        p_active: values.get('active') === 'on'
+      });
+      if (error) throw error;
+      notice('طرح Boost ذخیره شد.');
+      form.reset();
+    } catch (error) {
+      notice(messageOf(error), true);
+    } finally { button.disabled = false; }
+  });
+  const paidPostHolder = panel.querySelector('#paid-post-moderation');
+  if (paidPostHolder) {
+    supabase.from('hoviyat_paid_posts')
+      .select('id,channel_id,creator_id,preview,price_stars,created_at,active')
+      .order('created_at',{ascending:false}).limit(30)
+      .then(({data,error}) => {
+        if (error) throw error;
+        paidPostHolder.innerHTML = (data || []).map(post => `
+          <article class="item">
+            <div class="item-head"><strong>${esc(post.preview)}</strong><span class="pill">${Number(post.price_stars).toLocaleString('fa-IR')} ⭐</span></div>
+            <div class="meta"><span>${date(post.created_at)}</span><span dir="ltr">${esc(post.id.slice(0,8))}</span></div>
+            <button type="button" class="danger" data-deactivate-paid-post="${esc(post.id)}" ${post.active ? '' : 'disabled'}>غیرفعال‌سازی محتوا</button>
+          </article>`).join('') || '<div class="empty">محتوای پولی ثبت نشده است.</div>';
+        paidPostHolder.querySelectorAll('[data-deactivate-paid-post]').forEach(button => button.addEventListener('click', async () => {
+          if (!confirm('این محتوای پولی غیرفعال شود؟')) return;
+          const reason = prompt('دلیل غیرفعال‌سازی:');
+          if (!reason?.trim() || reason.trim().length < 3) return;
+          button.disabled = true;
+          try {
+            const { error: rpcError } = await supabase.rpc('admin_deactivate_paid_post', {
+              p_post_id: button.dataset.deactivatePaidPost, p_reason: reason.trim().slice(0,500)
+            });
+            if (rpcError) throw rpcError;
+            notice('محتوای پولی غیرفعال شد.');
+            button.textContent = 'غیرفعال شد';
+          } catch (error) {
+            notice(messageOf(error), true);
+            button.disabled = false;
+          }
+        }));
+      })
+      .catch(error => { paidPostHolder.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`; });
   }
 
   searchForm.addEventListener('submit', async (event) => {
