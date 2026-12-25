@@ -295,9 +295,9 @@ export class HoviyatUsersManager {
     return 'u' + peerId;
   }
 
-  getUserId(value: unknown): number | undefined {
+  async getUserId(value: unknown): Promise<number | undefined> {
     if(value && typeof value === 'object' && (value as any)._ === 'inputUserSelf') {
-      return undefined;
+      return Number((await this.getSelf()).id);
     }
     return asPeerId(value);
   }
