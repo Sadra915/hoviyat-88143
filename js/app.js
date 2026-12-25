@@ -1524,6 +1524,7 @@ async function renderSettingsDetail(key){
         ${settingToggle("n_mentions","منشن‌ها",n.mentions!==false)}
         ${settingToggle("n_ai","هوش مصنوعی",n.ai!==false)}
         ${settingToggle("n_security","اعلان‌های امنیتی",n.security!==false)}
+        ${settingToggle("n_economy","استارز، هدایا و تراکنش‌ها",n.economy!==false)}
         ${settingToggle("quiet_hours_enabled","ساعات سکوت",p.quiet_hours_enabled===true)}
       </div>
       <div class="settings-form-grid">
@@ -1713,7 +1714,7 @@ async function bindSettingsDetail(key){
   if(key==="ai"){const status=$("#aiApiStatus");try{const {data}=await supabase.functions.invoke("hoviyat-ai",{body:{mode:"last",messages:[]}});status.textContent=data?.configured===false?"API Secret تنظیم نشده، fallback فعال است":"متصل";}catch{status.textContent="در دسترس نیست"}$("#saveAiDetail")?.addEventListener("click",async()=>{const p={};["ai_chat_enabled","ai_voice_enabled","ai_summaries_enabled","ai_suggestions_enabled"].forEach(id=>p[id]=$("[data-detail-toggle='"+id+"']").getAttribute("aria-pressed")==="true");await saveAppPrefs(p);toast("تنظیمات AI ذخیره شد","success");});}
   if(key==="notifications")$("#saveNotificationsDetail")?.addEventListener("click",async()=>{
     const n={};
-    ["messages","calls","stories","reactions","mentions","ai","security"].forEach(k=>n[k]=$("[data-detail-toggle='n_"+k+"']").getAttribute("aria-pressed")==="true");
+    ["messages","calls","stories","reactions","mentions","ai","security","economy"].forEach(k=>n[k]=$("[data-detail-toggle='n_"+k+"']").getAttribute("aria-pressed")==="true");
     const start=$("#quietHoursStart")?.value||"22:00";
     const end=$("#quietHoursEnd")?.value||"08:00";
     const prefs={
@@ -1721,7 +1722,8 @@ async function bindSettingsDetail(key){
       notification_preferences:n,
       quiet_hours_enabled:$("[data-detail-toggle='quiet_hours_enabled']").getAttribute("aria-pressed")==="true",
       quiet_hours_start:start,
-      quiet_hours_end:end
+      quiet_hours_end:end,
+      timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
     };
     await saveAppPrefs(prefs);
     toast("تنظیمات اعلان‌ها ذخیره شد","success");
