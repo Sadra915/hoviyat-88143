@@ -36,6 +36,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
 const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
+const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
 const methodSets=new Map<string,Set<string>>(
   Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)])
 );
