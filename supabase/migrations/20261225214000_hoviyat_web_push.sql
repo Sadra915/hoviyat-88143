@@ -1,6 +1,6 @@
 begin;
 
-create extension if not exists pg_net with schema net;
+create extension if not exists pg_net with schema extensions;
 
 create table if not exists public.hoviyat_push_subscriptions (
  id uuid primary key default gen_random_uuid(),
