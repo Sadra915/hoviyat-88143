@@ -1,18 +1,20 @@
-# Telegram Web K integration
+# HOVIYAT — Telegram Web K source
 
-This directory is intentionally kept separate from HOVIYAT's application code.
+This folder is the integration boundary for the upstream Telegram Web K source.
+The full upstream source is fetched reproducibly by `scripts/fetch-telegram-web-k.sh`
+from `TelegramOrg/Telegram-web-k` at a pinned commit. It is intentionally not copied
+into every HOVIYAT release archive; the upstream source remains separately licensed
+under GPL-3.0-only.
 
-The official Telegram Web K repository is:
-https://github.com/TelegramOrg/Telegram-web-k
+Do not use the visual-preview workflow as the product build. The preview workflow
+copies upstream prebuilt `public/` assets and does **not** connect them to HOVIYAT
+Supabase. A real port must build from source and route manager calls through the
+HOVIYAT adapter with fail-closed behavior.
 
-Telegram Web K is a full web client built with Solid.js + TypeScript + SCSS and is licensed under GPLv3.
-It is not a drop-in JS/CSS stylesheet: it contains its own UI, MTProto client, storage, workers and build system.
-
-To fetch the official source locally, run:
-
-    ../scripts/fetch-telegram-web-k.sh
-
-After fetching, the next integration step is to replace HOVIYAT's current UI entry layer with a HOVIYAT adapter,
-while preserving HOVIYAT authentication/database/messaging services where compatible.
-
-Do not remove HOVIYAT branding. Do not present the application as Telegram.
+Required integration boundary:
+- Supabase Auth is the only HOVIYAT identity/session authority.
+- Supabase Postgres/RLS/RPC/Realtime/Storage are the only HOVIYAT application backend.
+- Telegram MTProto, Telegram account/session storage, Telegram API transports, and
+  Telegram payments must not run in HOVIYAT mode.
+- Unknown manager methods must reject; they must never fall back to Telegram.
+- GPLv3 and third-party notices must be retained for all distributed derivatives.
