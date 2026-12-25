@@ -15,6 +15,7 @@ const pushMigration = read("supabase/migrations/20261225214000_hoviyat_web_push.
 const accountingMigration = read("supabase/migrations/20261225216000_hoviyat_commerce_accounting_access_fixes.sql");
 const refundMigration = read("supabase/migrations/20261225220000_hoviyat_paid_post_refunds.sql");
 const pushHardeningMigration = read("supabase/migrations/20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql");
+const pushHardeningMigration = read("supabase/migrations/20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql");
 
 const check = (condition, message) => assert.ok(condition, message);
 
