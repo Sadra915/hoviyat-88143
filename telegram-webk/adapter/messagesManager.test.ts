@@ -2,6 +2,7 @@ import {describe,expect,it,vi} from 'vitest';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {HoviyatUsersManager} from '../hoviyat/usersManager';
 import {HoviyatMessagesManager} from '../hoviyat/messagesManager';
+import {SERVICE_PEER_ID} from '@appManagers/constants';
 
 const SELF_UUID='00000000-0000-4000-8000-000000000001';
 const OTHER_UUID='00000000-0000-4000-8000-000000000002';
@@ -22,6 +23,10 @@ function makeBackend() {
           photo_url:null,bio:null,verified:false,online:false,last_seen_at:null,
           is_contact:id===42,is_self:id===17
         })),error:null};
+      case 'get_hoviyat_system_messages':
+        return {data:[{message_id:777,event_id:'00000000-0000-4000-8000-000000000777',title:'ورود جدید به حساب هویت',body:'نشست جدید ثبت شد.',created_at:'2026-12-25T10:00:00.000Z',read_at:null,event_type:'login'}],error:null};
+      case 'mark_hoviyat_system_messages_read':
+        return {data:1,error:null};
       case 'get_hoviyat_messages':
         return {data:[{
           id:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:'Supabase message',
@@ -106,6 +111,22 @@ describe('HOVIYAT Supabase messages manager',()=>{
       p_chat_id:'chat-uuid-1',p_type:'text',p_body:'Hello Hoviyat',
       p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:null
     });
+  });
+
+  it('shows persistent HOVIYAT login events in the branded system conversation',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===SERVICE_PEER_ID
+      ? {kind:'system' as const,entityUuid:'hoviyat-system'}
+      : undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    const result=await manager.getHistory({peerId:SERVICE_PEER_ID,limit:20});
+
+    expect(result.history).toEqual([777]);
+    expect(manager.getMessageByPeer(SERVICE_PEER_ID,777)?.message).toBe('نشست جدید ثبت شد.');
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_system_messages',{p_limit:20,p_before:null});
+    await manager.readHistory({peerId:SERVICE_PEER_ID});
+    expect(rpc).toHaveBeenCalledWith('mark_hoviyat_system_messages_read');
   });
 
   it('rejects unsupported channel message history without a Telegram fallback',async()=>{
