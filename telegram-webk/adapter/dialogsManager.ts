@@ -23,6 +23,7 @@ export class HoviyatDialogsManager {
   private dialogs = new Map<number, Dialog.dialog>();
   private chats = new Map<number, Chat.chat|Chat.channel>();
   private entityUuidByPeerId = new Map<number,string>();
+  private currentUid?:string;
   private membersByChatId = new Map<number,Set<string>>();
   private adminsByChatId = new Map<number,Set<string>>();
   private ownersByChatId = new Map<number,string>();
@@ -69,7 +70,7 @@ export class HoviyatDialogsManager {
     if(authError) throw authError;
     const uid = authData.user?.id;
     if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
-    (this as any).currentUid=uid;
+    this.currentUid=uid;
 
     const [chatResult,groupResult,channelResult] = await Promise.all([
       this.supabase.from('chats')
@@ -229,7 +230,7 @@ export class HoviyatDialogsManager {
     const owner=this.ownersByChatId.get(id);
     const admins=this.adminsByChatId.get(id);
     const members=this.membersByChatId.get(id);
-    const selfUuid=(this as any).currentUid as string|undefined;
+    const selfUuid=this.currentUid;
     if(!members||!selfUuid) return false;
     if(owner===selfUuid||admins?.has(selfUuid)) return true;
     const permissions=this.permissionsByChatId.get(id)||{};
@@ -241,7 +242,7 @@ export class HoviyatDialogsManager {
     if(!info) return false;
     if(info.kind==='user') return true;
     const numeric=Math.abs(peerId);
-    const selfUuid=(this as any).currentUid as string|undefined;
+    const selfUuid=this.currentUid;
     return Boolean(selfUuid&&this.membersByChatId.get(numeric)?.has(selfUuid));
   }
   getAllDialogs():Dialog.dialog[] {
