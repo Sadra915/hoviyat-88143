@@ -46,6 +46,14 @@ jobs:
         working-directory: ${{ runner.temp }}/telegram-web-k
         run: pnpm install --no-frozen-lockfile
 
+      - name: Supabase adapter unit tests
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqZnRnenJyanR0bnRic2Fwamd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNjU5NjYsImV4cCI6MjEwMDg0MTk2Nn0.NA6WRZskB9cfSqNkAWCsAdqF-iofEHAEE-YsY3lYuUM"
+        run: pnpm exec vitest run src/hoviyat/usersManager.test.ts src/hoviyat/messagesManager.test.ts
+
       - name: TypeScript validation
         working-directory: ${{ runner.temp }}/telegram-web-k
         env:
