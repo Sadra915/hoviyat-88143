@@ -56,6 +56,16 @@ begin
        order by created_at desc limit v_limit
      ) row_data
    ),'[]'::jsonb),
+   'paid_post_sales',coalesce((
+     select jsonb_agg(to_jsonb(row_data))
+     from (
+       select u.post_id,u.stars_paid,u.creator_share,u.created_at
+       from public.hoviyat_paid_post_unlocks u
+       join public.hoviyat_paid_posts p on p.id=u.post_id
+       where p.creator_id=p_user_id
+       order by u.created_at desc limit v_limit
+     ) row_data
+   ),'[]'::jsonb),
    'boosts',coalesce((
      select jsonb_agg(to_jsonb(row_data))
      from (
