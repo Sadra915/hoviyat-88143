@@ -1,5 +1,6 @@
 import {hoviyatSupabase} from './supabaseClient';
 import {HoviyatUsersManager} from './usersManager';
+import {dispatchHoviyatStateManager} from './stateStore';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
   readonly code = 'HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
@@ -42,6 +43,16 @@ export async function dispatchHoviyatManager(
 ): Promise<unknown> {
   if(options.acknowledged) {
     throw new HoviyatUnsupportedManagerMethodError(managerName, methodName);
+  }
+
+  if(managerName === 'appStateManager') {
+    return await dispatchHoviyatStateManager(methodName, args);
+  }
+
+  if(managerName === 'rootScope' && methodName === 'getPremium') {
+    const {data, error} = await hoviyatSupabase.rpc('get_my_economy');
+    if(error) throw error;
+    return Boolean((data as any)?.premium_active);
   }
 
   if(managerName === 'appUsersManager' && userMethodSet.has(methodName)) {
