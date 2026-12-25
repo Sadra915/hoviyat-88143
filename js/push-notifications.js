@@ -127,8 +127,10 @@ export async function disablePushNotifications() {
   const { error } = await supabase.rpc("remove_hoviyat_push_subscription", {
     p_endpoint: subscription.endpoint
   });
+  // Always unsubscribe locally, even when the database request fails. This
+  // prevents a signed-out browser from continuing to show account notifications.
+  try { await subscription.unsubscribe(); } catch {}
   if (error) throw error;
-  await subscription.unsubscribe();
   return { removed: true };
 }
 
