@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {User as MTUser, UserStatus} from '@layer';
 import {reconcilePeer} from '@stores/peers';
+import {SERVICE_PEER_ID} from '@appManagers/constants';
 
 type HoviyatPeerUserRow = {
   peer_id: number | string;
@@ -82,6 +83,26 @@ export class HoviyatUsersManager {
 
   constructor(private readonly supabase: SupabaseClient) {}
 
+  private getHoviyatSystemUser(): MTUser.user {
+    if(!this.users[SERVICE_PEER_ID]) {
+      const user = {
+        _: 'user',
+        id: SERVICE_PEER_ID,
+        pFlags: {verified:true, support:true},
+        first_name: 'هویت',
+        last_name: '',
+        username: 'HOVIYAT',
+        photo: {_:'userProfilePhotoEmpty'},
+        status: {_:'userStatusEmpty'},
+        sortName: 'هویت',
+        hoviyat_logo_url: '/assets/img/logo.svg'
+      } as MTUser.user & {hoviyat_logo_url:string};
+      this.users[SERVICE_PEER_ID] = user;
+      reconcilePeer(SERVICE_PEER_ID as any,user as any);
+    }
+    return this.users[SERVICE_PEER_ID];
+  }
+
   private async currentUserUuid(): Promise<string> {
     const {data, error} = await this.supabase.auth.getUser();
     if(error) throw error;
@@ -139,6 +160,7 @@ export class HoviyatUsersManager {
 
     const peerId = asPeerId(id);
     if(!peerId) return undefined;
+    if(peerId===SERVICE_PEER_ID) return this.getHoviyatSystemUser();
     if(this.users[peerId]) return this.users[peerId];
     return (await this.loadPeerUsers([peerId]))[0];
   }
@@ -159,7 +181,9 @@ export class HoviyatUsersManager {
       if(peerId) peerIds.push(peerId);
     }
 
-    const users = await this.loadPeerUsers(peerIds);
+    const includeSystem = peerIds.includes(SERVICE_PEER_ID);
+    const users = await this.loadPeerUsers(peerIds.filter(id=>id!==SERVICE_PEER_ID));
+    if(includeSystem) users.push(this.getHoviyatSystemUser());
     if(needSelf) {
       const self = await this.getSelf();
       if(!users.some(user => user.id === self.id)) users.push(self);
