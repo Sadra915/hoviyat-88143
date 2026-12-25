@@ -1478,6 +1478,7 @@ async function renderSettingsDetail(key){
         <h3>🚀 ارتقای گروه یا کانال</h3>
         <form id="member-boost-form" class="economy-member-form">
           <label>مقصد<select name="target" id="member-boost-target" required><option value="">انتخاب گروه یا کانال…</option></select></label>
+          <div id="member-boost-status" class="economy-mini-list"><small>برای دیدن وضعیت ارتقا، مقصد را انتخاب کن.</small></div>
           <label>طرح ارتقا<select name="plan_key" id="member-boost-plan" required><option value="">در حال دریافت طرح‌ها…</option></select></label>
           <button class="btn-primary full" type="submit">فعال‌سازی Boost</button>
         </form>
@@ -1571,11 +1572,13 @@ async function bindSettingsDetail(key){
       if(!element)return;
       element.innerHTML=`<option value="">${settingsEsc(placeholder)}</option>`+items.map(item=>`<option value="${settingsEsc(valueFn(item))}">${settingsEsc(labelFn(item))}</option>`).join("");
     };
-    const [contactsResult,giftsResult,groupsResult,channelsResult,adminChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]=await Promise.all([
+    const [contactsResult,giftsResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,adminChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]=await Promise.all([
       supabase.from("hoviyat_contacts").select("contact_id,nickname").eq("owner_id",uid).limit(200),
       supabase.from("hoviyat_gift_catalog").select("gift_key,title,emoji,price_stars").eq("active",true).order("price_stars"),
       supabase.from("groups").select("id,name").contains("members",[uid]).eq("is_blocked",false).limit(200),
+      supabase.from("groups").select("id,name").eq("is_public",true).eq("is_blocked",false).limit(200),
       supabase.from("channels").select("id,name").contains("subscribers",[uid]).limit(200),
+      supabase.from("channels").select("id,name").eq("is_public",true).limit(200),
       Promise.all([
         supabase.from("channels").select("id,name").eq("owner_id",uid).limit(100),
         supabase.from("channels").select("id,name").contains("admins",[uid]).limit(100)
@@ -1586,7 +1589,7 @@ async function bindSettingsDetail(key){
       supabase.from("hoviyat_paid_posts").select("id,channel_id,preview,price_stars,created_at,active").eq("creator_id",uid).order("created_at",{ascending:false}).limit(20),
       supabase.from("hoviyat_paid_posts").select("id,channel_id,creator_id,preview,price_stars,created_at").eq("active",true).order("created_at",{ascending:false}).limit(40)
     ]);
-    for(const result of [contactsResult,giftsResult,groupsResult,channelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]){
+    for(const result of [contactsResult,giftsResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult,...adminChannelsResult]){
       if(result.error) throw result.error;
     }
     const contactIds=(contactsResult.data||[]).map(x=>x.contact_id);
@@ -1599,16 +1602,39 @@ async function bindSettingsDetail(key){
     const uniqueChannels=[...new Map(ownedChannels.map(c=>[c.id,c])).values()];
     setOptions(paidChannel,uniqueChannels,"کانال را انتخاب کن",c=>c.name,c=>c.id);
 
-    const groups=(groupsResult.data||[]).map(g=>({id:g.id,type:"group",name:g.name}));
-    const channels=(channelsResult.data||[]).map(c=>({id:c.id,type:"channel",name:c.name}));
-    const targets=[...groups,...channels];
+    const groups=[...(groupsResult.data||[]),...(publicGroupsResult.data||[])].map(g=>({id:g.id,type:"group",name:g.name}));
+    const channels=[...(channelsResult.data||[]),...(publicChannelsResult.data||[])].map(c=>({id:c.id,type:"channel",name:c.name}));
+    const targets=[...new Map([...groups,...channels].map(item=>[item.type+":"+item.id,item])).values()];
     setOptions(boostTarget,targets,"گروه یا کانال را انتخاب کن",t=>`${t.type==="group"?"گروه":"کانال"} · ${t.name}`,t=>`${t.type}:${t.id}`);
+    const boostStatusHolder=$("#member-boost-status");
     const renderBoostPlans=(targetType)=>{
       const filtered=(boostsResult.data||[]).filter(p=>p.target_type===targetType);
       setOptions(boostPlan,filtered,"طرح ارتقا را انتخاب کن",p=>`${p.title} · ${p.duration_days} روز · ${Number(p.price_stars).toLocaleString("fa-IR")} ⭐`,p=>p.plan_key);
     };
-    boostTarget?.addEventListener("change",()=>renderBoostPlans(boostTarget.value.split(":")[0]));
+    const refreshBoostStatus=async()=>{
+      const [targetType,targetId]=String(boostTarget?.value||"").split(":");
+      if(!targetType||!targetId){
+        if(boostStatusHolder)boostStatusHolder.innerHTML="<small>برای دیدن وضعیت ارتقا، مقصد را انتخاب کن.</small>";
+        return;
+      }
+      if(boostStatusHolder)boostStatusHolder.innerHTML="<small>در حال بررسی وضعیت Boost…</small>";
+      try{
+        const {data,error}=await supabase.rpc("get_hoviyat_target_boost_status",{p_target_type:targetType,p_target_id:targetId});
+        if(error)throw error;
+        if(boostStatusHolder)boostStatusHolder.innerHTML=data?.boosted
+          ? `<div class="economy-mini-row"><b>🚀 ارتقا فعال است · ${Number(data.active_boosts||0).toLocaleString("fa-IR")} Boost</b><small>پایان دوره: ${new Date(data.boost_until).toLocaleString("fa-IR")}</small></div>`
+          : "<small>هنوز Boost فعالی ندارد.</small>";
+      }catch(error){
+        if(boostStatusHolder)boostStatusHolder.innerHTML=`<small>${settingsEsc(error.message||"وضعیت Boost در دسترس نیست.")}</small>`;
+      }
+    };
+    boostTarget?.addEventListener("change",()=>{
+      const selectedType=String(boostTarget.value||"").split(":")[0];
+      renderBoostPlans(selectedType);
+      void refreshBoostStatus();
+    });
     renderBoostPlans("group");
+    void refreshBoostStatus();
 
     const giftsHolder=$("#member-gift-history");
     if(giftsHolder) giftsHolder.innerHTML=(receivedResult.data||[]).map(g=>`<div class="economy-mini-row"><b>🎁 ${settingsEsc(g.gift_key)}</b><span>${settingsEsc(g.note||"هدیه هویت")}</span><small>${new Date(g.created_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>هنوز هدیه‌ای دریافت نکرده‌ای.</small>";
