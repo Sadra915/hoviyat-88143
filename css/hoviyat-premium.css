@@ -1,6 +1,6 @@
 /* HOVIYAT PREMIUM UI v5
-   Original Hoviyat visual system with Telegram-inspired interaction patterns.
-   No Telegram code/assets are used. Frontend-only presentation layer. */
+   Native HOVIYAT visual system and interaction patterns.
+   No upstream messaging-service assets are used. Frontend-only presentation layer. */
 :root{
   --hv-orange:#f36b21;
   --hv-orange-2:#ff8a3d;
