@@ -36,6 +36,7 @@ jobs:
           node tests/story-feature-audit.mjs
           node tests/economy-push-audit.mjs
           node tests/branding-icon-audit.mjs
+          node tests/android-branding-audit.mjs
           node --check js/app.js
           node --check js/stories.js
           node --check js/push-notifications.js
@@ -55,6 +56,9 @@ jobs:
 
       - name: Configure OAuth deep link
         run: node scripts/patch-android-deeplink.mjs
+
+      - name: Patch Android launcher branding
+        run: node scripts/patch-android-branding.mjs
 
       - name: Sync Capacitor
         run: npx cap sync android
