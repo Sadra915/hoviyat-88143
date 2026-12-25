@@ -214,7 +214,7 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
 patch('src/components/avatarNew.tsx', 'render the HOVIYAT logo for the official service identity', (source) => {
   const importLine = "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID} from '@appManagers/constants';";
   if(!source.includes(importLine)) throw new Error('AvatarNew peer constants import anchor changed upstream.');
-  source = source.replace(importLine, "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID, SERVICE_PEER_ID} from '@appManagers/constants';\\nimport HOVIYAT_SERVICE_LOGO from '../hoviyat/assets/hoviyat-logo.svg?url';");
+  source = source.replace(importLine, "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID, SERVICE_PEER_ID} from '@appManagers/constants';" + String.fromCharCode(10) + "import HOVIYAT_SERVICE_LOGO from '../hoviyat/assets/hoviyat-logo.svg?url';");
   const avatarMarker = '{[media(), abbreviature()].find(Boolean)}';
   if(!source.includes(avatarMarker)) throw new Error('AvatarNew media/initials slot changed upstream.');
   source = source.replace(avatarMarker, `{props.peerId === SERVICE_PEER_ID ? (
