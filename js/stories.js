@@ -403,7 +403,9 @@ export async function loadNotifications(holder) {
     return `<button class="notification-row ${notification.read_at ? 'read' : ''}"
       data-notification="${esc(notification.id)}"
       data-notification-type="${esc(notification.type)}"
-      data-story="${notification.type.startsWith('story_') ? esc(notification.target_id || '') : ''}">
+      data-story="${notification.type.startsWith('story_') ? esc(notification.target_id || '') : ''}"
+      data-chat="${esc(metadata.chat_id || '')}"
+      data-group="${esc(metadata.group_id || '')}">
       <b>${icon}</b>
       <span><strong>${esc(text)}</strong><small>${new Date(notification.created_at).toLocaleString('fa-IR')}</small></span>
     </button>`;
@@ -435,6 +437,14 @@ export async function loadNotifications(holder) {
         const storyIndex = getUserStories(story.user_id).findIndex(item => item.id === story.id);
         if (storyIndex >= 0) openViewer(story.user_id, storyIndex);
       }
+    } else if (button.dataset.notificationType === 'new_message' && button.dataset.chat) {
+      window.dispatchEvent(new CustomEvent('hoviyat:open-conversation', {
+        detail: { kind: 'private', id: button.dataset.chat }
+      }));
+    } else if (button.dataset.notificationType === 'group_message' && button.dataset.group) {
+      window.dispatchEvent(new CustomEvent('hoviyat:open-conversation', {
+        detail: { kind: 'group', id: button.dataset.group }
+      }));
     }
   }));
 }
