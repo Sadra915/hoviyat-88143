@@ -25,6 +25,8 @@
 - The Service Worker handles background Web Push and notification-click navigation.
 - A server-to-server smoke request with a valid secret and a deliberately nonexistent notification ID returned the expected `NOTIFICATION_NOT_FOUND` 404. This verified the network queue, Edge Function, Vault configuration access and webhook authentication without sending a real user notification.
 - A real browser/PWA subscription and device delivery has not yet been end-to-end tested.
+- Economy notifications have a distinct user preference and quiet-hours use the stored IANA time zone.
+- Endpoint allowlist was directly exercised in SQL: FCM and Mozilla push endpoints passed; an arbitrary `evil.example` endpoint failed.
 - The APK explicitly reports that native push requires Firebase Cloud Messaging; browser/PWA Web Push is a separate path. No Firebase `google-services.json` or service-account credentials were present in the supplied project.
 
 ### Branding and licensing
@@ -50,10 +52,6 @@
 - `20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql`
 - `20261225220000_hoviyat_paid_post_refunds.sql`
 - `20261225221000_hoviyat_paid_post_refund_push_category.sql`
-- `20261225218000_hoviyat_paid_post_moderation_fix.sql`
-- `20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql`
-- `20261225220000_hoviyat_paid_post_refunds.sql`
-- `20261225221000_hoviyat_paid_post_refund_push_category.sql`
 
 These migrations have been applied to the linked HOVIYAT Supabase project.
 
@@ -67,7 +65,7 @@ These migrations have been applied to the linked HOVIYAT Supabase project.
 - GitHub Actions run `51823400279`: messenger static audits, JS syntax checks, web asset build, Capacitor sync and Android debug APK succeeded.
 - GitHub Actions run `51823595352`: admin web build and Android debug APK succeeded.
 - Current Android debug APKs were downloaded and their ZIP/package integrity verified. Application IDs: `ir.hoviyat.app` and `ir.hoviyat.admin`. The messenger APK package contains `js/push-notifications.js` and the Service Worker push handlers; its browser module contains no private VAPID or webhook credentials.
-- No live Stars, gift, paid-post purchase or Premium grant was performed during QA. No real enabled admin + second-user device E2E test has been completed.
+- No live customer Stars, gift, paid-post purchase or Premium grant was performed during QA. A full purchase → 80/20 split → moderator deactivation → full buyer refund scenario was executed inside one transaction using throwaway auth users, then rolled back; post-rollback checks confirmed zero test users, channels or refunds remained. No real enabled admin + second-user device E2E test has been completed.
 
 ## Major release blockers
 
