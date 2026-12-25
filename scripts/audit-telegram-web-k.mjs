@@ -64,8 +64,22 @@ const report = {
   note: "Counts are regex-based inventory, not completed port counts. A method is migrated only after its HOVIYAT implementation, authorization, data mapping and regression test pass."
 };
 
-const output = process.env.GITHUB_STEP_SUMMARY
-  ? process.env.GITHUB_STEP_SUMMARY
-  : path.join(process.cwd(), "TELEGRAM_WEBK_SOURCE_AUDIT.json");
-fs.writeFileSync(output, JSON.stringify(report, null, 2) + "\n");
+const jsonOutput = path.join(process.cwd(), "TELEGRAM_WEBK_SOURCE_AUDIT.json");
+fs.writeFileSync(jsonOutput, JSON.stringify(report, null, 2) + "\n");
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const summary = [
+    "# HOVIYAT Telegram Web K source inventory",
+    "",
+    `- Upstream: ${report.source}`,
+    `- Source files: ${report.sourceFiles}`,
+    `- Manager objects: ${report.managerObjectsInFactory}`,
+    `- Referenced manager-method pairs (regex inventory): ${report.referencedManagerMethodPairs}`,
+    `- apiManagerProxy source files: ${report.apiManagerProxyFiles}`,
+    `- MTProto reference files: ${report.mtprotoReferenceFiles}`,
+    "",
+    report.note,
+    ""
+  ].join("\\n");
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+}
 console.log(JSON.stringify(report, null, 2));
