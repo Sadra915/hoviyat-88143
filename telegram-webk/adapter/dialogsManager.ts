@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import type {Chat, Dialog, Peer, PeerNotifySettings} from '@layer';
+import type {Chat, Dialog, PeerNotifySettings} from '@layer';
 import {reconcilePeer} from '@stores/peers';
 import type {HoviyatUsersManager} from './usersManager';
 
@@ -24,7 +24,6 @@ export class HoviyatDialogsManager {
   private chats = new Map<number, Chat.chat|Chat.channel>();
   private loaded = false;
   private loading?: Promise<void>;
-  private currentUid?: string;
 
   constructor(
     private readonly supabase: SupabaseClient,
@@ -62,7 +61,6 @@ export class HoviyatDialogsManager {
     if(authError) throw authError;
     const uid = authData.user?.id;
     if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
-    this.currentUid = uid;
 
     const [chatResult,groupResult,channelResult] = await Promise.all([
       this.supabase.from('chats')
@@ -181,9 +179,7 @@ export class HoviyatDialogsManager {
 
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
   getChat(chatId:number):Chat.chat|Chat.channel|undefined {
-    const absolute=Math.abs(chatId);
-    const decoded=absolute>=1_000_000_000_000 ? absolute-1_000_000_000_000 : absolute;
-    return this.chats.get(absolute);
+    return this.chats.get(Math.abs(chatId));
   }
   getAllDialogs():Dialog.dialog[] {
     return [...this.dialogs.values()].sort((a,b)=>(b.index_0||0)-(a.index_0||0));
