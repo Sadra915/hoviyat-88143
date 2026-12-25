@@ -70,6 +70,10 @@ patch('src/lib/apiManagerProxy.ts', 'no Telegram worker/service-worker/crypto-wo
   if(!source.includes(workerBlock)) throw new Error('Worker registration anchor changed upstream.');
   source = source.replace(workerBlock, workerReplacement);
 
+  const urlsMapMarker = 'urls.map((url, member) => usableWorkerURL(';
+  if(!source.includes(urlsMapMarker)) throw new Error('Threaded worker URL mapping anchor changed upstream.');
+  source = source.replace(urlsMapMarker, 'urls.map((url: string, member: number) => usableWorkerURL(');
+
   const classMarker = 'class ApiManagerProxy extends MTProtoMessagePort {';
   if(!source.includes(classMarker)) throw new Error('ApiManagerProxy class anchor missing.');
   const isolationMethods = [
