@@ -1,6 +1,7 @@
 import {hoviyatSupabase} from './supabaseClient';
 import {HoviyatUsersManager} from './usersManager';
 import {HoviyatDialogsManager} from './dialogsManager';
+import {HoviyatMessagesManager} from './messagesManager';
 import {dispatchHoviyatStateManager} from './stateStore';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
@@ -20,7 +21,12 @@ export const HOVIYAT_USER_MANAGER_METHODS=[
 
 export const HOVIYAT_DIALOG_MANAGER_METHODS={
   dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','isDialogsLoaded','isDialogPinned','getDialogIndex'],
-  appMessagesManager:['fillConversations','getDialogOnly'],
+  appMessagesManager:[
+    'fillConversations','getDialogOnly','getHistory','getMessageByPeer','getMessageById',
+    'getConversationPreviews','loadConversationPreviews','sendText','editMessage','deleteMessages',
+    'readHistory','readMessages','getInboxReadMaxId','getReadMaxIdIfUnread',
+    'isDialogUnread','getDialogUnreadCount','canEditMessage','canDeleteMessage'
+  ],
   appChatsManager:['getChat'],
   appPeersManager:['getPeer','isUser','isChat','isChannel','isAnyChat','isBroadcast','isForum','getPeerID'],
   appNotificationsManager:['getNotifyPeerTypeSettings'],
@@ -29,6 +35,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
+const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
 const methodSets=new Map<string,Set<string>>(
   Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)])
 );
@@ -49,8 +56,9 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
   if(methodSets.get(managerName)?.has(methodName)){
     if(managerName==='dialogsStorage') return await (dialogsManager as any)[methodName](...args);
     if(managerName==='appMessagesManager'){
-      if(methodName==='fillConversations') return await dialogsManager.fillConversations();
-      if(methodName==='getDialogOnly') return dialogsManager.getDialogOnly(Number(args[0]));
+      const method=(messagesManager as any)[methodName];
+      if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+      return await method.apply(messagesManager,args);
     }
     if(managerName==='appChatsManager'){
       if(methodName==='getChat') return dialogsManager.getChat(Number(args[0]));
