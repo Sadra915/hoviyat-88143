@@ -210,4 +210,67 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
   return source;
 });
 
+
+patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from chat UI', (source) => {
+  source = source.replace("import createChatSponsoredPlate, {ChatSponsoredPlate} from '@components/chat/topbarSponsored';\\n", '');
+  source = source.replace('  sponsored: ChatSponsoredPlate,', '  sponsored: {setPeerId: (peerId: PeerId) => void},');
+  source = source.replace('  const sponsored = createChatSponsoredPlate(topbar, chat, managers);', '  const sponsored = {setPeerId: (_peerId: PeerId) => undefined};');
+  source = source.replace('const all = [requests, actions, automation, live, groupCall, translation, removeFee, sponsored].filter(Boolean);',
+    'const all = [requests, actions, automation, live, groupCall, translation, removeFee].filter(Boolean);');
+  if(source.includes('createChatSponsoredPlate') || source.includes('translation, removeFee, sponsored].filter')) {
+    throw new Error('Sponsored chat topbar could not be fully removed.');
+  }
+  return source;
+});
+
+patch('src/lib/appManagers/appMessagesManager.ts', 'hard-disable sponsored message retrieval in HOVIYAT mode', (source) => {
+  const marker = 'public async getSponsoredMessage(peerId: PeerId): Promise<MessagesSponsoredMessages> {';
+  if(!source.includes(marker)) throw new Error('Sponsored message manager method anchor changed upstream.');
+  source = source.replace(marker, marker + "\\n    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return {_:'messages.sponsoredMessagesEmpty'};");
+  source = source.replace("first_name: 'Telegram',\\n        phone: '42777'", "first_name: 'هویت',\\n        username: 'HOVIYAT',\\n        hoviyat_logo_url: '/assets/img/logo.svg'");
+  return source;
+});
+
+patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(): null {\\n  return null;\\n}\\n`);
+patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(): void {}\\n`);
+patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(): void {}\\n`);
+patch('src/components/popups/reportAd.tsx', 'remove sponsored advertisement reporting UI', () => `export function showAdReport(): void {}\\nexport default showAdReport;\\n`);
+
+patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (source) => {
+  source = source.replaceAll('{{title}}', 'هویت');
+  source = source.replaceAll('{{description}}', 'پیام‌رسان هویت؛ گفت‌وگو، گروه‌ها و کانال‌ها');
+  source = source.replaceAll('https://telegram.org/apps', '/');
+  source = source.replaceAll('Get the Telegram app', 'بازگشت به هویت');
+  source = source.replace('Please update your browser, or use the Telegram app.', 'لطفاً مرورگر را به‌روز کنید یا از نسخهٔ جدید هویت استفاده کنید.');
+  source = source.replace('needs JavaScript. Please turn it on, or use the Telegram app.', 'برای اجرای هویت، JavaScript را فعال کنید.');
+  source = source.replace('content="#2d89ef"', 'content="#f47721"');
+  source = source.replace('content="#ffffff"', 'content="#f47721"');
+  source = source.replace('href="assets/img/favicon-16x16.png?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
+  source = source.replace('href="assets/img/favicon-32x32.png?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
+  source = source.replace('href="assets/img/favicon.ico?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
+  source = source.replace('<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=jw3mK7G9Ry">', '<link rel="apple-touch-icon" sizes="180x180" href="assets/img/hoviyat-logo.svg">');
+  source = source.replace('</head>', '<style id="hoviyat-brand-theme">:root{--primary-color:#f47721;--primary-color-rgb:244,119,33;--link-color:#f47721;--brand-color:#f47721}</style>\\n  </head>');
+  return source;
+});
+
+const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9138"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
+  <rect width="512" height="512" rx="128" fill="url(#g)"/>
+  <circle cx="256" cy="256" r="190" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="8"/>
+  <text x="256" y="360" text-anchor="middle" font-family="Vazirmatn,Tahoma,Arial,sans-serif" font-size="300" font-weight="900" fill="#fff">ه</text>
+</svg>`;
+for(const file of [
+  'assets/icons/logo.svg',
+  'assets/icons/loginlogodesktop.svg',
+  'assets/icons/loginlogomobile.svg',
+  'public/assets/img/logo.svg',
+  'public/assets/img/hoviyat-logo.svg',
+  'public/assets/img/logo_512.svg'
+]) {
+  const full = path.join(sourceRoot,file);
+  fs.mkdirSync(path.dirname(full),{recursive:true});
+  fs.writeFileSync(full,hoviyatLogo,'utf8');
+}
+console.log('[HOVIYAT] HOVIYAT logo assets installed and Telegram sponsored UI removed.');
+
 console.log('[HOVIYAT] Adapter copied and worker/auth boundary patched.');
