@@ -34,6 +34,7 @@ function showAuth(note = '') {
         <div class="brand"><div class="brand-mark">ه</div><div>هویت <small>· مرکز مدیریت</small></div></div>
         <h1>ورود مدیران هویت</h1>
         <p class="muted">ورود با حساب مدیریتی مجازشده در سامانه</p>
+        <p class="security-credit">امنیت تأمین‌شده توسط تدافع سایبری هویت</p>
         <form id="login-form">
           <label>ایمیل<input name="email" type="email" autocomplete="username" required /></label>
           <label>رمز عبور<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label>
@@ -74,9 +75,11 @@ function renderShell() {
       <nav class="tabs">
         <button data-tab="reports" class="active">گزارش‌ها</button>
         <button data-tab="users">مدیریت کاربران</button>
+        ${['admin','superadmin'].includes(String(adminRole || '').trim().toLowerCase()) ? '<button data-tab="economy">استارز و پرمیوم</button>' : ''}
       </nav>
       <section class="section" id="main-panel"></section>
       <div id="notice" class="notice" style="margin-top:12px" role="status">پنل مدیریت هویت آماده است.</div>
+      <footer class="security-credit footer-credit">امنیت تأمین‌شده توسط تدافع سایبری هویت</footer>
     </main>`;
   root.querySelector('#logout').addEventListener('click', async () => {
     await supabase.auth.signOut();
@@ -256,16 +259,179 @@ async function renderUsers(panel) {
   });
 }
 
+
+async function renderEconomy(panel) {
+  if (!['admin','superadmin'].includes(String(adminRole || '').trim().toLowerCase())) {
+    panel.innerHTML = '<div class="notice error">این بخش فقط برای مدیران اصلی و مدیرکل فعال است.</div>';
+    return;
+  }
+  panel.innerHTML = `
+    <div class="section-head"><h2>مدیریت استارز و پرمیوم هویت</h2><span class="muted">فقط اعطای مدیریتی · بدون پرداخت خارجی</span></div>
+    <p class="muted">افزایش موجودی و فعال‌سازی اشتراک فقط در سرور ثبت می‌شود. تمام تغییرها شناسه عملیات و سابقه مدیریتی دارند.</p>
+    <form id="economy-search" class="row">
+      <input name="q" minlength="2" maxlength="40" placeholder="شناسه یا نام کاربری کاربر" required />
+      <button class="primary">جستجوی کاربر</button>
+    </form>
+    <div id="economy-results" class="list" style="margin-top:12px"><div class="empty">برای مدیریت استارز یا پرمیوم، ابتدا کاربر را جستجو کنید.</div></div>
+    <div id="economy-target" style="margin-top:14px"></div>`;
+  const searchForm = panel.querySelector('#economy-search');
+  const results = panel.querySelector('#economy-results');
+  const target = panel.querySelector('#economy-target');
+
+  async function loadTarget(userId) {
+    target.innerHTML = '<div class="empty">در حال دریافت اطلاعات حساب از سرور…</div>';
+    try {
+      const { data, error } = await supabase.rpc('admin_get_economy_user', { p_user_id: userId });
+      if (error) throw error;
+      const user = data || {};
+      target.innerHTML = `
+        <article class="item economy-target">
+          <div class="item-head">
+            <div><strong>${esc(user.display_name || user.username || 'کاربر')}</strong>
+              <div class="meta"><span dir="ltr">@${esc(user.username || '—')}</span><span class="pill" dir="ltr">${esc(user.user_id)}</span></div>
+            </div>
+            <button type="button" class="ghost" id="economy-refresh">بروزرسانی</button>
+          </div>
+          <div class="economy-stats">
+            <div class="stat"><span>موجودی استارز</span><strong id="economy-balance">${Number(user.stars_balance || 0).toLocaleString('fa-IR')}</strong></div>
+            <div class="stat"><span>وضعیت پرمیوم</span><strong>${user.premium_active ? 'فعال' : 'غیرفعال'}</strong></div>
+            <div class="stat"><span>طرح اشتراک</span><strong>${esc(user.premium_plan || '—')}</strong></div>
+            <div class="stat"><span>انقضای اشتراک</span><strong class="economy-date">${date(user.premium_until)}</strong></div>
+          </div>
+          <div class="economy-forms">
+            <form id="grant-stars-form" class="economy-form">
+              <h3>🎁 اعطای استارز</h3>
+              <label>تعداد استارز<input name="amount" type="number" min="1" max="1000000" step="1" required /></label>
+              <label>دلیل اعطا<input name="reason" type="text" minlength="3" maxlength="500" placeholder="هدیه، رویداد، جبران خدمات…" required /></label>
+              <button class="primary" type="submit">ثبت و واریز استارز</button>
+            </form>
+            <form id="grant-premium-form" class="economy-form">
+              <h3>⭐ فعال‌سازی پرمیوم</h3>
+              <label>نوع اشتراک
+                <select name="plan"><option value="premium">هویت پرمیوم</option><option value="premium_plus">هویت پرمیوم پلاس</option></select>
+              </label>
+              <label>مدت (روز)<input name="days" type="number" min="1" max="3650" value="30" step="1" required /></label>
+              <label>دلیل فعال‌سازی<input name="reason" type="text" minlength="3" maxlength="500" placeholder="هدیه مدیریتی یا ارتقای حساب…" required /></label>
+              <button class="primary" type="submit">فعال‌سازی اشتراک</button>
+            </form>
+          </div>
+          <button type="button" class="danger revoke-premium" id="revoke-premium" ${user.premium_active ? '' : 'disabled'}>لغو اشتراک پرمیوم</button>
+        </article>`;
+
+      target.querySelector('#economy-refresh')?.addEventListener('click', () => void loadTarget(userId));
+      target.querySelector('#grant-stars-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const amount = Number(values.get('amount'));
+        const reason = String(values.get('reason') || '').trim();
+        if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000 || reason.length < 3) {
+          notice('تعداد استارز یا دلیل اعطا معتبر نیست.', true);
+          return;
+        }
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+          const { data: result, error } = await supabase.rpc('admin_grant_stars', {
+            p_user_id: userId, p_amount: amount, p_reason: reason, p_operation_id: crypto.randomUUID()
+          });
+          if (error) throw error;
+          notice(`${amount.toLocaleString('fa-IR')} استارز به حساب کاربر اضافه شد. موجودی جدید: ${Number(result?.stars_balance || 0).toLocaleString('fa-IR')}`);
+          await loadTarget(userId);
+        } catch (error) {
+          notice(messageOf(error), true);
+          button.disabled = false;
+        }
+      });
+      target.querySelector('#grant-premium-form')?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const values = new FormData(form);
+        const plan = String(values.get('plan') || 'premium');
+        const days = Number(values.get('days'));
+        const reason = String(values.get('reason') || '').trim();
+        if (!['premium','premium_plus'].includes(plan) || !Number.isSafeInteger(days) || days < 1 || days > 3650 || reason.length < 3) {
+          notice('طرح، مدت یا دلیل فعال‌سازی معتبر نیست.', true);
+          return;
+        }
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+          const { data: result, error } = await supabase.rpc('admin_grant_premium', {
+            p_user_id: userId, p_days: days, p_plan: plan, p_reason: reason, p_operation_id: crypto.randomUUID()
+          });
+          if (error) throw error;
+          notice(`اشتراک هویت برای ${days.toLocaleString('fa-IR')} روز فعال شد؛ پایان: ${date(result?.premium_until)}`);
+          await loadTarget(userId);
+        } catch (error) {
+          notice(messageOf(error), true);
+          button.disabled = false;
+        }
+      });
+      target.querySelector('#revoke-premium')?.addEventListener('click', async (event) => {
+        if (!user.premium_active || !confirm('اشتراک پرمیوم این کاربر لغو شود؟')) return;
+        const reason = prompt('دلیل لغو اشتراک را وارد کنید:');
+        if (!reason?.trim() || reason.trim().length < 3) return;
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          const { error } = await supabase.rpc('admin_revoke_premium', {
+            p_user_id: userId, p_reason: reason.trim().slice(0,500), p_operation_id: crypto.randomUUID()
+          });
+          if (error) throw error;
+          notice('اشتراک پرمیوم لغو شد.');
+          await loadTarget(userId);
+        } catch (error) {
+          notice(messageOf(error), true);
+          button.disabled = false;
+        }
+      });
+    } catch (error) {
+      target.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`;
+    }
+  }
+
+  searchForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const q = String(new FormData(searchForm).get('q') || '').trim().replace(/^@/, '');
+    if (q.length < 2) return;
+    target.innerHTML = '';
+    results.innerHTML = '<div class="empty">در حال جستجو…</div>';
+    try {
+      const [byUsername, byName] = await Promise.all([
+        supabase.from('profiles').select('id,username,display_name')
+          .ilike('username', `%${q}%`).order('created_at', { ascending: false }).limit(25),
+        supabase.from('profiles').select('id,username,display_name')
+          .ilike('display_name', `%${q}%`).order('created_at', { ascending: false }).limit(25)
+      ]);
+      if (byUsername.error) throw byUsername.error;
+      if (byName.error) throw byName.error;
+      const users = [...new Map([...(byUsername.data || []), ...(byName.data || [])].map(user => [user.id, user])).values()].slice(0,30);
+      results.innerHTML = users.map(user => `
+        <button type="button" class="item economy-user" data-economy-user="${esc(user.id)}">
+          <strong>${esc(user.display_name || user.username)}</strong>
+          <span class="meta" dir="ltr">@${esc(user.username || '')} · ${esc(user.id.slice(0,8))}</span>
+        </button>`).join('') || '<div class="empty">کاربری پیدا نشد.</div>';
+      results.querySelectorAll('[data-economy-user]').forEach((button) => {
+        button.addEventListener('click', () => void loadTarget(button.dataset.economyUser));
+      });
+    } catch (error) {
+      results.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`;
+    }
+  });
+}
+
 async function renderActiveTab() {
   const panel = root.querySelector('#main-panel');
   if (!panel) return;
   if (activeTab === 'reports') {
     try { await loadReports(); await renderReports(panel); }
     catch (error) { panel.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`; }
-  } else {
+  } else if (activeTab === 'users') {
     await renderUsers(panel);
+  } else if (activeTab === 'economy') {
+    await renderEconomy(panel);
   }
-}
 
 async function boot() {
   try {
