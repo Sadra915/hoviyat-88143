@@ -1,0 +1,70 @@
+name: HOVIYAT Admin Android APK
+
+on:
+  push:
+    branches:
+      - hoviyat-admin-panel
+    paths:
+      - 'admin-panel/**'
+      - '.github/workflows/build-hoviyat-admin-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoviyat-admin-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install admin dependencies
+        working-directory: admin-panel
+        run: npm install --no-audit --no-fund
+
+      - name: Build admin web app
+        working-directory: admin-panel
+        run: npm run build
+
+      - name: Add Android platform and sync
+        working-directory: admin-panel
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Build admin debug APK
+        working-directory: admin-panel/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload admin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-admin-debug-apk
+          path: admin-panel/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload admin web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-admin-web
+          path: admin-panel/dist/
+          if-no-files-found: error
+          retention-days: 14
