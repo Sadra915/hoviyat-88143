@@ -392,6 +392,10 @@ export async function loadNotifications(holder) {
         icon = '⚠️';
         text = 'یکی از محتواهای ویژهٔ تو توسط مدیریت غیرفعال شد.';
         break;
+      case 'paid_post_refund':
+        icon = '💸';
+        text = `${Number(metadata.refund_stars || 0).toLocaleString('fa-IR')} استارز بابت محتوای ویژه به حسابت بازگشت.`;
+        break;
       case 'boost_activated':
         icon = '🚀';
         text = `ارتقای ${metadata.target_type === 'group' ? 'گروه' : 'کانال'} فعال شد: ${metadata.plan || 'Boost'}`;
