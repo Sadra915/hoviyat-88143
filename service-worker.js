@@ -14,7 +14,7 @@
  * کرده‌اند ممکن است نسخه کش‌شده قدیمی را (به‌خصوص در حالت آفلاین) ببینند.
  */
 
-const CACHE_VERSION = "hoviyat-premium-ui-v6";
+const CACHE_VERSION = "hoviyat-economy-notifications-v1";
 
 const SHELL_FILES = [
   "./",
@@ -41,6 +41,7 @@ const SHELL_FILES = [
   "./js/hoviyat-next.js",
   "./js/hoviyat-flow.js",
   "./js/hoviyat-motion.js",
+  "./js/stories.js",
   "./js/app.js",
   "./js/hoviyat-ai-chat.js",
   "./css/hoviyat-glass-final.css",
