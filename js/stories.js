@@ -261,7 +261,36 @@ function watchNotifications(holder) {
       schema: 'public',
       table: 'notifications',
       filter: `user_id=eq.${uid}`
-    }, () => {
+    }, (payload) => {
+      if (payload?.eventType === 'INSERT' && payload.new) {
+        const notification = payload.new;
+        const important = ['admin_stars_grant','admin_premium_grant','admin_premium_revoke'].includes(notification.type);
+        const uidAtEvent = uid;
+        const showToast = async () => {
+          if (important) return true;
+          const { data: prefs } = await supabase.from('hoviyat_app_preferences')
+            .select('notifications_enabled,quiet_hours_enabled,quiet_hours_start,quiet_hours_end')
+            .eq('uid', uidAtEvent).maybeSingle();
+          if (prefs?.notifications_enabled === false) return false;
+          if (prefs?.quiet_hours_enabled !== true) return true;
+          const toMinutes = (value, fallback) => {
+            const parts = String(value || fallback).slice(0,5).split(':').map(Number);
+            return Number.isFinite(parts[0]) && Number.isFinite(parts[1]) ? parts[0]*60+parts[1] : 0;
+          };
+          const now = new Date();
+          const current = now.getHours()*60+now.getMinutes();
+          const start = toMinutes(prefs.quiet_hours_start,'22:00');
+          const end = toMinutes(prefs.quiet_hours_end,'08:00');
+          return start === end ? false : start < end ? !(current >= start && current < end) : !(current >= start || current < end);
+        };
+        showToast().then(allowed => {
+          if (allowed && document.visibilityState === 'visible') {
+            window.dispatchEvent(new CustomEvent('hoviyat:notification', {
+              detail: { type: notification.type, metadata: notification.metadata || {} }
+            }));
+          }
+        }).catch(() => {});
+      }
       if (notificationRefreshTimer) clearTimeout(notificationRefreshTimer);
       notificationRefreshTimer = setTimeout(() => {
         notificationRefreshTimer = null;
