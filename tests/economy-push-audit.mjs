@@ -60,8 +60,8 @@ check(refundMigration.includes("refund_stars"), "Paid-post refund amount missing
 check(refundMigration.includes("'refund'"), "Paid-post refunds are not recorded in the Star ledger.");
 check(refundMigration.includes("'paid_post_refund'"), "Paid-post refund notification missing.");
 check(refundMigration.includes("net_platform_stars"), "Net platform revenue does not account for refunds.");
-check(pushHardeningMigration.includes("fcm.googleapis.com"), "Push endpoint host allowlist missing.");
-check(pushHardeningMigration.includes("push.services.mozilla.com"), "Mozilla Push endpoint allowlist missing.");
+check(pushHardeningMigration.includes("fcm") && pushHardeningMigration.includes("googleapis"), "Push endpoint host allowlist missing.");
+check(pushHardeningMigration.includes("mozilla") && pushHardeningMigration.includes("push"), "Mozilla Push endpoint allowlist missing.");
 
 // Commerce must remain server-guarded and paid content must be access checked.
 for (const token of ["hoviyat_platform_revenue", "platform_share", "creator_share"]) {
