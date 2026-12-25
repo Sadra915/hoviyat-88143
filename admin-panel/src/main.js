@@ -281,9 +281,14 @@ async function renderEconomy(panel) {
   async function loadTarget(userId) {
     target.innerHTML = '<div class="empty">در حال دریافت اطلاعات حساب از سرور…</div>';
     try {
-      const { data, error } = await supabase.rpc('admin_get_economy_user', { p_user_id: userId });
-      if (error) throw error;
-      const user = data || {};
+      const [economyResult, historyResult] = await Promise.all([
+        supabase.rpc('admin_get_economy_user', { p_user_id: userId }),
+        supabase.rpc('admin_get_economy_history', { p_user_id: userId, p_limit: 30 })
+      ]);
+      if (economyResult.error) throw economyResult.error;
+      if (historyResult.error) throw historyResult.error;
+      const user = economyResult.data || {};
+      const history = historyResult.data || { stars: [], entitlements: [] };
       target.innerHTML = `
         <article class="item economy-target">
           <div class="item-head">
@@ -316,6 +321,17 @@ async function renderEconomy(panel) {
             </form>
           </div>
           <button type="button" class="danger revoke-premium" id="revoke-premium" ${user.premium_active ? '' : 'disabled'}>لغو اشتراک پرمیوم</button>
+          <section class="economy-history">
+            <h3>سوابق ثبت‌شده حساب</h3>
+            <div class="history-columns">
+              <div><h4>تراکنش‌های استارز</h4>
+                ${(history.stars || []).map(entry => `<div class="history-row"><b>+${Number(entry.amount || 0).toLocaleString('fa-IR')} ⭐</b><span>${esc(entry.reason || 'بدون توضیح')}</span><small>${date(entry.created_at)} · موجودی پس از عملیات: ${Number(entry.balance_after || 0).toLocaleString('fa-IR')}</small></div>`).join('') || '<p class="empty">تراکنشی ثبت نشده است.</p>'}
+              </div>
+              <div><h4>رویدادهای اشتراک</h4>
+                ${(history.entitlements || []).map(entry => `<div class="history-row"><b>${entry.event_type === 'premium_grant' ? 'فعال‌سازی پرمیوم' : 'لغو پرمیوم'}</b><span>${esc(entry.reason || 'بدون توضیح')}</span><small>${date(entry.created_at)} · ${entry.duration_days ? Number(entry.duration_days).toLocaleString('fa-IR')+' روز' : '—'}</small></div>`).join('') || '<p class="empty">رویدادی ثبت نشده است.</p>'}
+              </div>
+            </div>
+          </section>
         </article>`;
 
       target.querySelector('#economy-refresh')?.addEventListener('click', () => void loadTarget(userId));
@@ -432,6 +448,7 @@ async function renderActiveTab() {
   } else if (activeTab === 'economy') {
     await renderEconomy(panel);
   }
+}
 
 async function boot() {
   try {
