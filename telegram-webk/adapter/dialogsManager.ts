@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Chat, Dialog, PeerNotifySettings} from '@layer';
 import {reconcilePeer} from '@stores/peers';
+import {SERVICE_PEER_ID} from '@appManagers/constants';
 import type {HoviyatUsersManager} from './usersManager';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
@@ -192,11 +193,36 @@ export class HoviyatDialogsManager {
       this.dialogs.set(peerId,dialog);
     }
 
+    const {data:systemUnread,error:systemUnreadError}=await this.supabase.rpc('get_hoviyat_system_unread_count');
+    if(systemUnreadError) throw systemUnreadError;
+    const serviceUser=await this.users.getUser(SERVICE_PEER_ID);
+    if(serviceUser) {
+      reconcilePeer(SERVICE_PEER_ID as any,serviceUser as any);
+      const systemDialog:Dialog.dialog={
+        _:'dialog',
+        pFlags:{},
+        peer:{_:'peerUser',user_id:SERVICE_PEER_ID},
+        peerId:SERVICE_PEER_ID as any,
+        top_message:0,
+        read_inbox_max_id:0,
+        read_outbox_max_id:0,
+        unread_count:Number(systemUnread||0),
+        unread_mentions_count:0,
+        unread_reactions_count:0,
+        unread_poll_votes_count:0,
+        notify_settings:EMPTY_NOTIFY,
+        folder_id:0,
+        index_0:Date.now()+1000
+      };
+      this.dialogs.set(SERVICE_PEER_ID,systemDialog);
+    }
+
     this.loaded=true;
   }
 
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
-  getConversationInfo(peerId:number):{kind:'user'|'group'|'channel';entityUuid:string}|undefined {
+  getConversationInfo(peerId:number):{kind:'user'|'group'|'channel'|'system';entityUuid:string}|undefined {
+    if(peerId===SERVICE_PEER_ID) return {kind:'system',entityUuid:'hoviyat-system'};
     const absolute=Math.abs(peerId);
     const entityUuid=this.entityUuidByPeerId.get(absolute);
     if(!entityUuid) return undefined;
