@@ -265,8 +265,20 @@ async function renderEconomy(panel) {
     panel.innerHTML = '<div class="notice error">این بخش فقط برای مدیران اصلی و مدیرکل فعال است.</div>';
     return;
   }
+  const revenueWindowEnd = new Date();
+  const revenueWindowStart = new Date(revenueWindowEnd.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const { data: revenue, error: revenueError } = await supabase.rpc('admin_get_platform_revenue', {
+    p_from: revenueWindowStart.toISOString(), p_to: revenueWindowEnd.toISOString()
+  });
+  if (revenueError) throw revenueError;
   panel.innerHTML = `
-    <div class="section-head"><h2>مدیریت استارز و پرمیوم هویت</h2><span class="muted">فقط اعطای مدیریتی · بدون پرداخت خارجی</span></div>
+    <div class="section-head"><h2>مدیریت اقتصاد هویت</h2><span class="muted">گزارش ۳۰ روز گذشته</span></div>
+    <div class="economy-stats">
+      <div class="stat"><span>تعداد تراکنش‌ها</span><strong>${Number(revenue?.transactions||0).toLocaleString('fa-IR')}</strong></div>
+      <div class="stat"><span>گردش ناخالص</span><strong>${Number(revenue?.gross_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
+      <div class="stat"><span>درآمد هویت</span><strong>${Number(revenue?.platform_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
+      <div class="stat"><span>سهم سازندگان</span><strong>${Number(revenue?.creator_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
+    </div>
     <p class="muted">استارز، اشتراک، هدیه، محتوای ویژه و Boost با مجوز سمت سرور و تاریخچهٔ مالی مدیریت می‌شوند.</p>
     <div class="economy-forms catalog-management">
       <form id="catalog-gift-form" class="economy-form">
@@ -359,10 +371,18 @@ async function renderEconomy(panel) {
             <h3>سوابق ثبت‌شده حساب</h3>
             <div class="history-columns">
               <div><h4>تراکنش‌های استارز</h4>
-                ${(history.stars || []).map(entry => `<div class="history-row"><b>+${Number(entry.amount || 0).toLocaleString('fa-IR')} ⭐</b><span>${esc(entry.reason || 'بدون توضیح')}</span><small>${date(entry.created_at)} · موجودی پس از عملیات: ${Number(entry.balance_after || 0).toLocaleString('fa-IR')}</small></div>`).join('') || '<p class="empty">تراکنشی ثبت نشده است.</p>'}
+                ${(history.stars || []).map(entry => `<div class="history-row"><b>${['admin_grant','refund','paid_post_sale'].includes(entry.entry_type) ? '+' : '−'}${Number(entry.amount || 0).toLocaleString('fa-IR')} ⭐</b><span>${esc(entry.reason || 'بدون توضیح')}</span><small>${date(entry.created_at)} · موجودی پس از عملیات: ${Number(entry.balance_after || 0).toLocaleString('fa-IR')}</small></div>`).join('') || '<p class="empty">تراکنشی ثبت نشده است.</p>'}
               </div>
               <div><h4>رویدادهای اشتراک</h4>
                 ${(history.entitlements || []).map(entry => `<div class="history-row"><b>${entry.event_type === 'premium_grant' ? 'فعال‌سازی پرمیوم' : 'لغو پرمیوم'}</b><span>${esc(entry.reason || 'بدون توضیح')}</span><small>${date(entry.created_at)} · ${entry.duration_days ? Number(entry.duration_days).toLocaleString('fa-IR')+' روز' : '—'}</small></div>`).join('') || '<p class="empty">رویدادی ثبت نشده است.</p>'}
+              </div>
+              <div><h4>هدایا</h4>
+                ${[...(history.gifts_sent||[]).map(g=>({...g,direction:'ارسال'})),...(history.gifts_received||[]).map(g=>({...g,direction:'دریافت'}))].map(g=>`<div class="history-row"><b>🎁 ${esc(g.direction)} · ${esc(g.gift_key)}</b><span>${esc(g.note||'—')}</span><small>${date(g.created_at)} · ${Number(g.stars_spent||0).toLocaleString('fa-IR')} ⭐</small></div>`).join('') || '<p class="empty">هدیه‌ای ثبت نشده است.</p>'}
+              </div>
+              <div><h4>خرید محتوا و Boost</h4>
+                ${(history.paid_posts||[]).map(p=>`<div class="history-row"><b>🔒 محتوای ویژه</b><span>${Number(p.stars_paid||0).toLocaleString('fa-IR')} ⭐</span><small>${date(p.created_at)}</small></div>`).join('')}
+                ${(history.boosts||[]).map(b=>`<div class="history-row"><b>🚀 ${esc(b.plan_key)}</b><span>${Number(b.stars_spent||0).toLocaleString('fa-IR')} ⭐</span><small>${date(b.created_at)} · پایان ${date(b.expires_at)}</small></div>`).join('')}
+                ${!(history.paid_posts||[]).length && !(history.boosts||[]).length ? '<p class="empty">خریدی ثبت نشده است.</p>' : ''}
               </div>
             </div>
           </section>
