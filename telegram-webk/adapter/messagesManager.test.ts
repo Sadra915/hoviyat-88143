@@ -21,7 +21,7 @@ function makeBackend() {
           entity_uuid:id===17?SELF_UUID:OTHER_UUID,
           username:id===17?'self_test':'other_test',
           display_name:id===17?'Self Test':'Other Test',
-          photo_url:null,bio:null,verified:false,online:false,last_seen_at:null,
+          photo_url:null as string|null,bio:null as string|null,verified:false,online:false,last_seen_at:null as string|null,
           is_contact:id===42,is_self:id===17
         } as any)),error:null};
       case 'get_hoviyat_system_messages':
