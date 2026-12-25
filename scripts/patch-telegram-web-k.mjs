@@ -212,12 +212,20 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
 
 
 patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from chat UI', (source) => {
-  source = source.replace(/^import createChatSponsoredPlate, \\{ChatSponsoredPlate\\} from '@components\\/chat\\/topbarSponsored';\\r?\\n/m, '');
-  source = source.replace(/^  sponsored: ChatSponsoredPlate,\\r?\\n/m, '  sponsored: {setPeerId: (peerId: PeerId) => void},\\n');
-  source = source.replace(/^  const sponsored = createChatSponsoredPlate\\(topbar, chat, managers\\);\\r?\\n/m,
-    '  const sponsored = {setPeerId: (_peerId: PeerId) => undefined};\\n');
-  source = source.replace(/^  const all = \\[requests, actions, automation, live, groupCall, translation, removeFee, sponsored\\]\\.filter\\(Boolean\\);/m,
-    '  const all = [requests, actions, automation, live, groupCall, translation, removeFee].filter(Boolean);');
+  const lines = source.split('\\n');
+  const filtered = lines.filter(line =>
+    !line.includes("import createChatSponsoredPlate, {ChatSponsoredPlate} from '@components/chat/topbarSponsored';")
+  );
+  const updated = filtered.map(line => {
+    const trimmed = line.trim();
+    if(trimmed === 'sponsored: ChatSponsoredPlate,') return '  sponsored: {setPeerId: (peerId: PeerId) => void},';
+    if(trimmed === 'const sponsored = createChatSponsoredPlate(topbar, chat, managers);') return '  const sponsored = {setPeerId: (_peerId: PeerId) => undefined};';
+    if(trimmed === 'const all = [requests, actions, automation, live, groupCall, translation, removeFee, sponsored].filter(Boolean);') {
+      return '  const all = [requests, actions, automation, live, groupCall, translation, removeFee].filter(Boolean);';
+    }
+    return line;
+  });
+  source = updated.join('\\n');
   if(source.includes('createChatSponsoredPlate') || source.includes('translation, removeFee, sponsored].filter')) {
     throw new Error('Sponsored chat topbar could not be fully removed.');
   }
@@ -232,7 +240,7 @@ patch('src/lib/appManagers/appMessagesManager.ts', 'hard-disable sponsored messa
   return source;
 });
 
-patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props?: unknown): null {\\n  return null;\\n}\\n`);
+patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props: {managers?: unknown}): null {\\n  return null;\\n}\\n`);
 patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(): void {}\\n`);
 patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(): void {}\\n`);
 patch('src/components/popups/reportAd.tsx', 'remove sponsored advertisement reporting UI', () => `export function showAdReport(..._args: any[]): void {}\\nexport default showAdReport;\\n`);
