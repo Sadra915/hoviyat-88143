@@ -1462,7 +1462,38 @@ async function renderSettingsDetail(key){
           <span class="economy-status ${active?"active":"inactive"}">${active?"فعال":"غیرفعال"}</span>
         </div>
         <p>پایان اشتراک: ${settingsEsc(expiry)}</p>
-        <small>استارز و اشتراک پرمیوم هویت توسط مدیریت هویت اختصاص داده می‌شوند. برای دریافت هدیه با پشتیبانی رسمی هویت تماس بگیر.</small>
+        <small>استارز و اشتراک پرمیوم هویت توسط مدیریت هویت تخصیص داده می‌شوند. هدایا، محتوای ویژه و Boost با استارز و تراکنش امن انجام می‌شوند.</small>
+      </section>
+      <section class="economy-account-card">
+        <h3>🎁 ارسال هدیه</h3>
+        <form id="member-gift-form" class="economy-member-form">
+          <label>مخاطب<select name="recipient_id" id="member-gift-recipient" required><option value="">در حال دریافت مخاطبان…</option></select></label>
+          <label>هدیه<select name="gift_key" id="member-gift-catalog" required><option value="">در حال دریافت هدایا…</option></select></label>
+          <label>پیام همراه<input name="note" maxlength="240" placeholder="یک پیام کوتاه برای مخاطب"></label>
+          <button class="btn-primary full" type="submit">ارسال هدیه با استارز</button>
+        </form>
+        <div id="member-gift-history" class="economy-mini-list"><small>هدیه‌های دریافت‌شده در حال بارگذاری…</small></div>
+      </section>
+      <section class="economy-account-card">
+        <h3>🚀 ارتقای گروه یا کانال</h3>
+        <form id="member-boost-form" class="economy-member-form">
+          <label>مقصد<select name="target" id="member-boost-target" required><option value="">انتخاب گروه یا کانال…</option></select></label>
+          <label>طرح ارتقا<select name="plan_key" id="member-boost-plan" required><option value="">در حال دریافت طرح‌ها…</option></select></label>
+          <button class="btn-primary full" type="submit">فعال‌سازی Boost</button>
+        </form>
+        <div id="member-boost-history" class="economy-mini-list"></div>
+      </section>
+      <section class="economy-account-card">
+        <h3>🔒 محتوای ویژهٔ کانال</h3>
+        <p class="settings-info">مدیران کانال می‌توانند پیش‌نمایش عمومی و متن ویژه با قیمت استارز منتشر کنند. خریدار فقط پس از تراکنش موفق متن کامل را دریافت می‌کند.</p>
+        <form id="member-paid-post-form" class="economy-member-form">
+          <label>کانال تحت مدیریت<select name="channel_id" id="member-paid-channel" required><option value="">در حال دریافت کانال‌ها…</option></select></label>
+          <label>پیش‌نمایش عمومی<textarea name="preview" maxlength="500" rows="2" required></textarea></label>
+          <label>محتوای ویژه<textarea name="paid_body" maxlength="20000" rows="4" required></textarea></label>
+          <label>قیمت (استارز)<input name="price" type="number" min="1" max="1000000" required></label>
+          <button class="btn-primary full" type="submit">انتشار محتوای پولی</button>
+        </form>
+        <div id="member-paid-posts" class="economy-mini-list"><small>محتواهای ویژهٔ قابل دسترس در حال بارگذاری…</small></div>
       </section>`;
     } else if(key==="privacy"){
       const p=await loadPrivacyPrefs();
@@ -1521,6 +1552,122 @@ function settingToggle(id,label,on){return `<label class="settings-item toggle-i
 function settingSelect(id,label,value,options){return `<div class="settings-item"><label>${settingsEsc(label)}</label><select id="detail_${settingsEsc(id)}">${options.map(([v,l])=>`<option value="${v}" ${v===value?'selected':''}>${settingsEsc(l)}</option>`).join("")}</select></div>`}
 async function bindSettingsDetail(key){
   document.querySelectorAll("[data-detail-toggle]").forEach(btn=>btn.addEventListener("click",()=>btn.setAttribute("aria-pressed",String(btn.getAttribute("aria-pressed")!=="true"))));
+  if(key==="economy"){
+    const uid=auth.currentUser?.uid;
+    const giftRecipient=$("#member-gift-recipient");
+    const giftCatalog=$("#member-gift-catalog");
+    const boostTarget=$("#member-boost-target");
+    const boostPlan=$("#member-boost-plan");
+    const paidChannel=$("#member-paid-channel");
+    const setOptions=(element,items,placeholder,labelFn,valueFn)=>{
+      if(!element)return;
+      element.innerHTML=`<option value="">${settingsEsc(placeholder)}</option>`+items.map(item=>`<option value="${settingsEsc(valueFn(item))}">${settingsEsc(labelFn(item))}</option>`).join("");
+    };
+    const [contactsResult,giftsResult,groupsResult,channelsResult,adminChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]=await Promise.all([
+      supabase.from("hoviyat_contacts").select("contact_id,nickname").eq("owner_id",uid).limit(200),
+      supabase.from("hoviyat_gift_catalog").select("gift_key,title,emoji,price_stars").eq("active",true).order("price_stars"),
+      supabase.from("groups").select("id,name").contains("members",[uid]).eq("is_blocked",false).limit(200),
+      supabase.from("channels").select("id,name").contains("subscribers",[uid]).limit(200),
+      Promise.all([
+        supabase.from("channels").select("id,name").eq("owner_id",uid).limit(100),
+        supabase.from("channels").select("id,name").contains("admins",[uid]).limit(100)
+      ]),
+      supabase.from("hoviyat_boost_catalog").select("plan_key,title,price_stars,duration_days,target_type").eq("active",true).order("price_stars"),
+      supabase.from("hoviyat_user_gifts").select("id,gift_key,note,source,created_at").eq("recipient_id",uid).order("created_at",{ascending:false}).limit(12),
+      supabase.from("hoviyat_boosts").select("id,plan_key,target_type,target_id,stars_spent,expires_at").eq("purchaser_id",uid).order("created_at",{ascending:false}).limit(10),
+      supabase.from("hoviyat_paid_posts").select("id,channel_id,preview,price_stars,created_at,active").eq("creator_id",uid).order("created_at",{ascending:false}).limit(20),
+      supabase.from("hoviyat_paid_posts").select("id,channel_id,creator_id,preview,price_stars,created_at").eq("active",true).order("created_at",{ascending:false}).limit(40)
+    ]);
+    for(const result of [contactsResult,giftsResult,groupsResult,channelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]){
+      if(result.error) throw result.error;
+    }
+    const contactIds=(contactsResult.data||[]).map(x=>x.contact_id);
+    const contactProfiles=contactIds.length?(await supabase.from("profiles").select("id,username,display_name").in("id",contactIds)):{data:[]};
+    if(contactProfiles.error) throw contactProfiles.error;
+    const contactNick=Object.fromEntries((contactsResult.data||[]).map(x=>[x.contact_id,x.nickname]));
+    setOptions(giftRecipient,contactProfiles.data||[],"ابتدا مخاطب را انتخاب کن",p=>contactNick[p.id]||p.display_name||p.username,p=>p.id);
+    setOptions(giftCatalog,giftsResult.data||[],"هدیه را انتخاب کن",g=>`${g.emoji} ${g.title} · ${Number(g.price_stars).toLocaleString("fa-IR")} ⭐`,g=>g.gift_key);
+    const ownedChannels=[...(adminChannelsResult[0].data||[]),...(adminChannelsResult[1].data||[])];
+    const uniqueChannels=[...new Map(ownedChannels.map(c=>[c.id,c])).values()];
+    setOptions(paidChannel,uniqueChannels,"کانال را انتخاب کن",c=>c.name,c=>c.id);
+
+    const groups=(groupsResult.data||[]).map(g=>({id:g.id,type:"group",name:g.name}));
+    const channels=(channelsResult.data||[]).map(c=>({id:c.id,type:"channel",name:c.name}));
+    const targets=[...groups,...channels];
+    setOptions(boostTarget,targets,"گروه یا کانال را انتخاب کن",t=>`${t.type==="group"?"گروه":"کانال"} · ${t.name}`,t=>`${t.type}:${t.id}`);
+    const renderBoostPlans=(targetType)=>{
+      const filtered=(boostsResult.data||[]).filter(p=>p.target_type===targetType);
+      setOptions(boostPlan,filtered,"طرح ارتقا را انتخاب کن",p=>`${p.title} · ${p.duration_days} روز · ${Number(p.price_stars).toLocaleString("fa-IR")} ⭐`,p=>p.plan_key);
+    };
+    boostTarget?.addEventListener("change",()=>renderBoostPlans(boostTarget.value.split(":")[0]));
+    renderBoostPlans("group");
+
+    const giftsHolder=$("#member-gift-history");
+    if(giftsHolder) giftsHolder.innerHTML=(receivedResult.data||[]).map(g=>`<div class="economy-mini-row"><b>🎁 ${settingsEsc(g.gift_key)}</b><span>${settingsEsc(g.note||"هدیه هویت")}</span><small>${new Date(g.created_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>هنوز هدیه‌ای دریافت نکرده‌ای.</small>";
+    const boostsHolder=$("#member-boost-history");
+    if(boostsHolder) boostsHolder.innerHTML=(boostHistoryResult.data||[]).map(b=>`<div class="economy-mini-row"><b>🚀 ${settingsEsc(b.plan_key)}</b><span>${b.target_type==="group"?"گروه":"کانال"}</span><small>پایان: ${new Date(b.expires_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>Boost فعالی در سوابق خرید تو ثبت نشده است.</small>";
+    const postsHolder=$("#member-paid-posts");
+    const ownPosts=ownPostsResult.data||[];
+    const accessiblePosts=(publicPaidResult.data||[]).filter(p=>p.creator_id!==uid).slice(0,12);
+    const unlockedResult=accessiblePosts.length?await supabase.from("hoviyat_paid_post_unlocks").select("post_id").eq("buyer_id",uid).in("post_id",accessiblePosts.map(p=>p.id)):{data:[]};
+    if(unlockedResult.error) throw unlockedResult.error;
+    const unlocked=new Set((unlockedResult.data||[]).map(x=>x.post_id));
+    if(postsHolder) postsHolder.innerHTML=[
+      ...ownPosts.map(p=>`<div class="economy-mini-row"><b>محتوای تو</b><span>${settingsEsc(p.preview)}</span><small>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐ · ${p.active?"فعال":"غیرفعال"}</small></div>`),
+      ...accessiblePosts.map(p=>`<div class="economy-mini-row"><b>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐</b><span>${settingsEsc(p.preview)}</span><button type="button" class="btn-outline small" data-unlock-paid-post="${settingsEsc(p.id)}" ${unlocked.has(p.id)?"disabled":""}>${unlocked.has(p.id)?"خریداری شده":"بازکردن محتوا"}</button></div>`)
+    ].join("")||"<small>هنوز محتوای ویژه‌ای در دسترس نیست.</small>";
+
+    $("#member-gift-form")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget, values=new FormData(form), button=form.querySelector("button[type=submit]");
+      const recipient=String(values.get("recipient_id")||""), gift=String(values.get("gift_key")||"");
+      if(!recipient||!gift)return;
+      button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("send_hoviyat_gift",{p_recipient_id:recipient,p_gift_key:gift,p_note:String(values.get("note")||"").trim().slice(0,240),p_operation_id:crypto.randomUUID()});
+        if(error)throw error;
+        toast("هدیه ارسال شد. موجودی جدید: "+Number(data?.stars_balance||0).toLocaleString("fa-IR")+" استارز","success");
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"ارسال هدیه ناموفق بود.","error");button.disabled=false;}
+    });
+    $("#member-boost-form")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget,values=new FormData(form),button=form.querySelector("button[type=submit]");
+      const target=String(values.get("target")||""),plan=String(values.get("plan_key")||"");
+      if(!target||!plan)return;
+      const [targetType,targetId]=target.split(":");
+      button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("boost_hoviyat_target",{p_plan_key:plan,p_target_id:targetId,p_operation_id:crypto.randomUUID()});
+        if(error)throw error;
+        toast("Boost فعال شد؛ پایان: "+new Date(data.expires_at).toLocaleString("fa-IR"),"success");
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"فعال‌سازی Boost ناموفق بود.","error");button.disabled=false;}
+    });
+    $("#member-paid-post-form")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget,values=new FormData(form),button=form.querySelector("button[type=submit]");
+      const channel=String(values.get("channel_id")||""),preview=String(values.get("preview")||"").trim(),body=String(values.get("paid_body")||"").trim(),price=Number(values.get("price"));
+      if(!channel||!preview||!body||!Number.isSafeInteger(price)||price<1||price>1000000)return;
+      button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("create_hoviyat_paid_post",{p_channel_id:channel,p_preview:preview,p_paid_body:body,p_price_stars:price,p_operation_id:crypto.randomUUID()});
+        if(error)throw error;
+        toast("محتوای ویژه منتشر شد.","success");
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"انتشار محتوای ویژه ناموفق بود.","error");button.disabled=false;}
+    });
+    postsHolder?.querySelectorAll("[data-unlock-paid-post]").forEach(button=>button.addEventListener("click",async()=>{
+      if(!confirm("با پرداخت استارز، محتوای ویژه باز شود؟"))return;
+      button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("unlock_hoviyat_paid_post",{p_post_id:button.dataset.unlockPaidPost,p_operation_id:crypto.randomUUID()});
+        if(error)throw error;
+        alert(data?.body||"محتوا باز شد.");
+        await renderSettingsDetail("economy");
+      }catch(error){toast(error.message||"بازکردن محتوا ناموفق بود.","error");button.disabled=false;}
+    }));
+  }
   if(key==="account") $("#saveAccountDetail")?.addEventListener("click",async()=>{const uid=auth.currentUser?.uid;const {error}=await supabase.from("profiles").update({display_name:$("#detailDisplayName").value.trim(),bio:$("#detailBio").value.trim()}).eq("id",uid);if(error)throw error;toast("حساب ذخیره شد","success");});
   if(key==="privacy") $("#savePrivacyDetail")?.addEventListener("click",async()=>{const patch={};["online_status","read_receipts","typing_indicator","story_replies","ai_data_usage"].forEach(id=>patch[id]=$("[data-detail-toggle='"+id+"']").getAttribute("aria-pressed")==="true");["profile_visibility","message_permission","call_permission","story_visibility","last_seen_visibility"].forEach(id=>patch[id]=$("#detail_"+id).value);await savePrivacyPrefs(patch);toast("حریم خصوصی ذخیره شد","success");});
   if(key==="devices"){const sessions=await security.listMySessions();const h=$("#settingsDevicesHolder");h.innerHTML=sessions.length?sessions.map(s=>`<div class="security-row"><div><strong>${settingsEsc(s.device_label)}</strong>${s.isCurrent?' <span class="verified-badge">دستگاه فعلی</span>':''}<br><small>${new Date(s.last_active_at).toLocaleString("fa-IR")}</small></div>${s.isCurrent?'':`<button class="btn-outline small danger" data-revoke="${settingsEsc(s.device_id)}">خروج</button>`}</div>`).join(""):`<p class="empty-hint">نشستی ثبت نشده.</p>`;h.querySelectorAll("[data-revoke]").forEach(b=>b.addEventListener("click",async()=>{await security.revokeSession(b.dataset.revoke);await renderSettingsDetail("devices");}));$("#logoutOtherDevicesBtn")?.addEventListener("click",async()=>{for(const s of sessions.filter(x=>!x.isCurrent))await security.revokeSession(s.device_id);toast("از دستگاه‌های دیگر خارج شدی","success");await renderSettingsDetail("devices");});}
