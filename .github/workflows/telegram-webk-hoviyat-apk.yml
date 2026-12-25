@@ -1,0 +1,124 @@
+name: HOVIYAT Original Web K Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [hoviyat-economy-notifications]
+    paths:
+      - "telegram-webk/adapter/**"
+      - "scripts/fetch-telegram-web-k.sh"
+      - "scripts/patch-telegram-web-k.mjs"
+      - "scripts/verify-hoviyat-webk-dist.mjs"
+      - "capacitor.config.json"
+      - "scripts/patch-android-branding.mjs"
+      - "scripts/patch-android-deeplink.mjs"
+      - ".github/workflows/telegram-webk-hoviyat-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  webk-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout HOVIYAT
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11.16.0"
+          run_install: false
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Fetch pinned original Web K source
+        run: bash scripts/fetch-telegram-web-k.sh "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Apply HOVIYAT Supabase integration
+        run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify isolation and HOVIYAT branding
+        run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Install original Web K dependencies
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Test HOVIYAT Supabase adapters
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_ANON_KEY: "SUPABASE_PUBLIC_ANON_KEY"
+        run: pnpm exec vitest run src/hoviyat/usersManager.test.ts src/hoviyat/messagesManager.test.ts
+
+      - name: TypeScript validation
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_ANON_KEY: "SUPABASE_PUBLIC_ANON_KEY"
+        run: pnpm exec tsc --noEmit
+
+      - name: Build original Web K UI
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_ANON_KEY: "SUPABASE_PUBLIC_ANON_KEY"
+        run: pnpm exec vite build
+
+      - name: Verify built UI assets
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: node "$GITHUB_WORKSPACE/scripts/verify-hoviyat-webk-dist.mjs" dist
+
+      - name: Install Capacitor shell dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Package original Web K in the HOVIYAT Android shell
+        run: |
+          rm -rf dist-app
+          mkdir -p dist-app
+          cp -a "$RUNNER_TEMP/telegram-web-k/dist/." dist-app/
+          test -f dist-app/index.html
+          grep -q '<title>هویت</title>' dist-app/index.html
+          npx cap add android
+
+      - name: Configure HOVIYAT Android deep links
+        run: node scripts/patch-android-deeplink.mjs
+
+      - name: Patch Android launcher branding
+        run: node scripts/patch-android-branding.mjs
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build HOVIYAT Web K Debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Verify APK package
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK" >/dev/null
+          file "$APK"
+
+      - name: Upload original Web K HOVIYAT APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-original-webk-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
