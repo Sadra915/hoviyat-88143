@@ -28,6 +28,12 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'isDialogUnread','getDialogUnreadCount','canEditMessage','canDeleteMessage'
   ],
   appChatsManager:['getChat','isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights','canManageDirectMessages'],
+  appReactionsManager:[
+    'sendReaction','getAvailableReactions','getActiveAvailableReactions','getAvailableReactionsForPeer',
+    'getAvailableReactionsByMessage','getQuickReaction','getReactionCached','getReaction',
+    'getTopReactions','getRecentReactions','getTagReactions','getMessagesReactions',
+    'isPaidReactionAvailable','resetAvailableReactions','clearRecentReactions'
+  ],
   appPeersManager:[
     'getPeer','getPeerId','getPeerString','getPeerActiveUsernames','getPeerSearchText','getPeerUsername',
     'getPeerPhoto','getPeerRestrictions','isAnyGroup','isBot','isBroadcast','isBroadcastGroup',
@@ -62,6 +68,11 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
   if(methodSets.get(managerName)?.has(methodName)){
     if(managerName==='dialogsStorage') return await (dialogsManager as any)[methodName](...args);
     if(managerName==='appMessagesManager'){
+      const method=(messagesManager as any)[methodName];
+      if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+      return await method.apply(messagesManager,args);
+    }
+    if(managerName==='appReactionsManager'){
       const method=(messagesManager as any)[methodName];
       if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
       return await method.apply(messagesManager,args);
