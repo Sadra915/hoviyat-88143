@@ -9,7 +9,7 @@ const MESSAGE_UUID='00000000-0000-4000-8000-000000000101';
 
 function makeBackend() {
   let sentMessage=false;
-  const rpc=vi.fn(async(name:string,args:any)=>{
+  const rpc=vi.fn(async(name:string,args:any):Promise<any>=>{
     switch(name) {
       case 'resolve_hoviyat_peer_ids':
         return {data:(args.p_entity_ids as string[]).map((id:string)=>({entity_uuid:id,peer_id:id===SELF_UUID?17:42})),error:null};
