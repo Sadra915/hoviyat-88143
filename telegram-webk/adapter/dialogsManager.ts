@@ -97,7 +97,7 @@ export class HoviyatDialogsManager {
     const chats=(chatResult.data||[]) as ChatRow[];
     const groups=(groupResult.data||[]) as GroupRow[];
     const channels=(channelResult.data||[]) as ChannelRow[];
-    const otherUserUuids=chats.flatMap(row=>row.members.filter(member=>member!==uid));
+    const otherUserUuids=[...chats.flatMap(row=>row.members.filter(member=>member!==uid)),...groups.flatMap(row=>row.members||[])];
     const [userIds,groupIds,channelIds]=await Promise.all([
       this.resolveIds('user',[uid,...otherUserUuids]),
       this.resolveIds('group',groups.map(row=>row.id)),
