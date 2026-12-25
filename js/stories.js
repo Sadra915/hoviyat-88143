@@ -376,6 +376,26 @@ export async function loadNotifications(holder) {
         icon = 'ℹ️';
         text = 'اشتراک پرمیوم هویت توسط مدیریت لغو شد.';
         break;
+      case 'gift_received':
+        icon = metadata.emoji || '🎁';
+        text = `${actorName} برایت هدیه فرستاد: ${metadata.title || 'هدیه هویت'}${metadata.note ? ' · '+metadata.note : ''}`;
+        break;
+      case 'admin_gift_grant':
+        icon = metadata.emoji || '🎁';
+        text = `هدیه‌ای از طرف مدیریت هویت دریافت کردی: ${metadata.title || 'هدیه هویت'}`;
+        break;
+      case 'paid_post_sale':
+        icon = '💠';
+        text = `محتوای ویژه‌ات خریداری شد؛ سهم تو ${Number(metadata.creator_share || 0).toLocaleString('fa-IR')} استارز است.`;
+        break;
+      case 'paid_post_deactivated':
+        icon = '⚠️';
+        text = 'یکی از محتواهای ویژهٔ تو توسط مدیریت غیرفعال شد.';
+        break;
+      case 'boost_activated':
+        icon = '🚀';
+        text = `ارتقای ${metadata.target_type === 'group' ? 'گروه' : 'کانال'} فعال شد: ${metadata.plan || 'Boost'}`;
+        break;
       default:
         break;
     }
