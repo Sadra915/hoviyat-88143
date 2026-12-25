@@ -270,18 +270,27 @@ patch('src/lib/appManagers/appMessagesManager.ts', 'disable Telegram sponsored a
 patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props: any): null { return null; }`);
 patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(..._args: any[]): void {}`);
 patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(..._args: any[]): void {}`);
-patch('src/components/popups/reportAd.tsx', 'remove Telegram report ad UI while preserving import contracts', () => `
-export default function showReportAdPopup(..._args: any[]): void {}
-export function showAdReport(..._args: any[]): void {}
-export function showMessageReport(..._args: any[]): void {}
-export function showPeerReport(..._args: any[]): void {}
-export function showSelectedMessagesReport(..._args: any[]): void {}
-export function showStoryReport(..._args: any[]): void {}
-export function createProfilePhotoReport(..._args: any[]): (..._reportArgs: any[]) => Promise<any> {
-  return async(..._reportArgs: any[]) => ({_: 'reportResultReported'} as any);
-}
-export function showProfilePhotoReport(..._args: any[]): void {}
-`);
+patch('src/components/popups/reportAd.tsx', 'remove only sponsored-ad reporting and preserve user/content reports', (source) => {
+  const adStart = source.indexOf('export function showAdReport(');
+  const nextExport = source.indexOf('export function showMessageReport(', adStart);
+  if(adStart < 0 || nextExport < 0) {
+    throw new Error('Could not isolate only the sponsored-ad report entry point.');
+  }
+  source = source.slice(0, adStart)
+    + 'export function showAdReport(..._args: any[]): void {}' + String.fromCharCode(10) + String.fromCharCode(10)
+    + source.slice(nextExport);
+
+  if(!source.includes('export default function showReportAdPopup(')
+    || !source.includes('reportMessages(peerId, mids')
+    || !source.includes('appStoriesManager.report(')
+    || !source.includes('reportProfilePhoto(')) {
+    throw new Error('Non-ad message, peer, story or profile-photo reports were not preserved.');
+  }
+  if(source.includes('reportSponsoredMessage(')) {
+    throw new Error('Sponsored-ad report transport remains enabled.');
+  }
+  return source;
+});
 
 patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (source) => {
   source = source.replaceAll('{{title}}', 'هویت');
