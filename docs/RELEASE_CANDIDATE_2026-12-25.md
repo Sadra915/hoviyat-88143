@@ -12,7 +12,7 @@
 - Platform gross / platform share / creator share reporting.
 - Paid-post deactivation refunds every buyer's full Stars purchase in the same DB transaction. Refunds are immutable ledger entries and counted against net platform revenue; the platform absorbs the refund cost rather than debiting creator balances.
 - Per-account admin history includes Stars, Premium, gifts, paid-post purchases/sales and Boosts.
-- Admin can deactivate paid posts and sees refunds in revenue reporting.
+- Admin can deactivate paid posts; all prior buyers receive a full Stars refund in an atomic transaction, a refund ledger entry and a notification. Refunds reduce net platform revenue; the platform absorbs the refund amount rather than debiting creator wallets.
 - Direct authenticated client INSERT/UPDATE/DELETE on economy tables is not granted. Server RPCs own mutations and enforce admin/ownership/access checks.
 - No external payment processor or Telegram payment action is used; Stars/Premium distribution is an internal HOVIYAT economy.
 
@@ -25,7 +25,7 @@
 - The Service Worker handles background Web Push and notification-click navigation.
 - A server-to-server smoke request with a valid secret and a deliberately nonexistent notification ID returned the expected `NOTIFICATION_NOT_FOUND` 404. This verified the network queue, Edge Function, Vault configuration access and webhook authentication without sending a real user notification.
 - A real browser/PWA subscription and device delivery has not yet been end-to-end tested.
-- Native Android FCM is not yet configured. The APK explicitly reports that native push requires Firebase Cloud Messaging; browser/PWA Web Push is a separate path. No Firebase `google-services.json` or service-account credentials were present in the supplied project.
+- The APK explicitly reports that native push requires Firebase Cloud Messaging; browser/PWA Web Push is a separate path. No Firebase `google-services.json` or service-account credentials were present in the supplied project.
 
 ### Branding and licensing
 - Active HOVIYAT interface uses HOVIYAT name, logo/icon assets and orange identity.
@@ -50,6 +50,10 @@
 - `20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql`
 - `20261225220000_hoviyat_paid_post_refunds.sql`
 - `20261225221000_hoviyat_paid_post_refund_push_category.sql`
+- `20261225218000_hoviyat_paid_post_moderation_fix.sql`
+- `20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql`
+- `20261225220000_hoviyat_paid_post_refunds.sql`
+- `20261225221000_hoviyat_paid_post_refund_push_category.sql`
 
 These migrations have been applied to the linked HOVIYAT Supabase project.
 
@@ -62,7 +66,7 @@ These migrations have been applied to the linked HOVIYAT Supabase project.
 - Browser Push server-path smoke test reached the Edge Function and got the expected 404 for a nonexistent notification ID after webhook authentication.
 - GitHub Actions run `51823400279`: messenger static audits, JS syntax checks, web asset build, Capacitor sync and Android debug APK succeeded.
 - GitHub Actions run `51823595352`: admin web build and Android debug APK succeeded.
-- Current Android debug APKs were downloaded and their ZIP/package integrity verified. Application IDs: `ir.hoviyat.app` and `ir.hoviyat.admin`.
+- Current Android debug APKs were downloaded and their ZIP/package integrity verified. Application IDs: `ir.hoviyat.app` and `ir.hoviyat.admin`. The messenger APK package contains `js/push-notifications.js` and the Service Worker push handlers; its browser module contains no private VAPID or webhook credentials.
 - No live Stars, gift, paid-post purchase or Premium grant was performed during QA. No real enabled admin + second-user device E2E test has been completed.
 
 ## Major release blockers
