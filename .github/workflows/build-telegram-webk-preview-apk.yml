@@ -1,0 +1,153 @@
+name: HOVIYAT Telegram Web K Preview APK
+
+on:
+  push:
+    branches:
+      - telegram-webk-preview-apk
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoviyat-telegram-webk-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout HOVIYAT packaging assets
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Fetch official Telegram Web K prebuilt UI
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --filter=blob:none --sparse --branch master https://github.com/TelegramOrg/Telegram-web-k.git "$RUNNER_TEMP/telegram-web-k"
+          cd "$RUNNER_TEMP/telegram-web-k"
+          git sparse-checkout set public LICENSE
+          test -s public/index.html
+          echo "TELEGRAM_WEB_K_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          mkdir -p "$GITHUB_WORKSPACE/android-preview/www"
+          cp -a public/. "$GITHUB_WORKSPACE/android-preview/www/"
+          cp LICENSE "$GITHUB_WORKSPACE/android-preview/www/TELEGRAM-WEB-K-LICENSE.txt"
+
+      - name: Apply HOVIYAT preview branding
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p android-preview/www/assets/hoviyat
+          if [ -f assets/icons/icon-192.png ]; then
+            cp assets/icons/icon-192.png android-preview/www/assets/hoviyat/icon-192.png
+          fi
+          if [ -f assets/icons/favicon-64.png ]; then
+            cp assets/icons/favicon-64.png android-preview/www/assets/hoviyat/favicon-64.png
+          fi
+          cat > android-preview/brand-preview.mjs <<'EOF'
+          import fs from 'node:fs';
+          const file = 'android-preview/www/index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          html = html.replace('<html lang="en">', '<html lang="fa" dir="rtl">');
+          html = html.replaceAll('<title>Telegram Web</title>', '<title>هویت | پیش‌نمایش رابط Telegram Web K</title>');
+          html = html.replaceAll('content="Telegram Web"', 'content="هویت"');
+          html = html.replaceAll('content="Telegram is a cloud-based mobile and desktop messaging app with a focus on security and speed."', 'content="پیش‌نمایش رابط کاربری Telegram Web K برای پیام‌رسان هویت"');
+          html = html.replace('content="#ffffff"', 'content="#F47721"');
+          html = html.replace('assets/img/android-chrome-192x192.png?v=jw3mK7G9Ry', 'assets/hoviyat/icon-192.png');
+          html = html.replace('assets/img/favicon-32x32.png?v=jw3mK7G9Ry', 'assets/hoviyat/favicon-64.png');
+          const brandStyle = `
+          <style id="hoviyat-preview-brand">
+            :root, body {
+              --primary-color: #F47721 !important;
+              --primary-color-rgb: 244, 119, 33 !important;
+              --link-color: #E96D16 !important;
+              --message-primary-color: #F47721 !important;
+              --message-primary-color-rgb: 244, 119, 33 !important;
+              --message-out-background-color: #F47721 !important;
+              --message-out-background-color-rgb: 244, 119, 33 !important;
+              --primary-button-color: #F47721 !important;
+            }
+            html, body { overscroll-behavior: none; }
+          </style>`;
+          html = html.replace('</head>', brandStyle + '\\n</head>');
+          fs.writeFileSync(file, html);
+          EOF
+          node android-preview/brand-preview.mjs
+          cat > android-preview/www/BUILD_INFO.txt <<EOF
+          HOVIYAT — Telegram Web K visual preview
+          Upstream: https://github.com/TelegramOrg/Telegram-web-k
+          Upstream commit: $TELEGRAM_WEB_K_COMMIT
+          Build type: visual preview only
+          Backend: NOT CONNECTED TO HOVIYAT SUPABASE
+          Accounts/messages: this preview uses the upstream Telegram Web K client flow, not HOVIYAT identity.
+          License: see TELEGRAM-WEB-K-LICENSE.txt
+          EOF
+
+      - name: Configure Capacitor preview shell
+        working-directory: android-preview
+        shell: bash
+        run: |
+          cat > package.json <<'EOF'
+          {
+            "name": "hoviyat-telegram-webk-preview",
+            "version": "0.1.0",
+            "private": true,
+            "scripts": {
+              "android:add": "cap add android",
+              "android:sync": "cap sync android"
+            },
+            "dependencies": {
+              "@capacitor/android": "6.1.2",
+              "@capacitor/core": "6.1.2"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "6.1.2"
+            }
+          }
+          EOF
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "ir.hoviyat.app.preview",
+            "appName": "هویت پیش‌نمایش",
+            "webDir": "www",
+            "server": { "androidScheme": "https" }
+          }
+          EOF
+          npm install --no-audit --no-fund
+          npx cap add android
+          npx cap sync android
+
+      - name: Build debug APK
+        working-directory: android-preview/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-telegram-webk-preview-apk
+          path: android-preview/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload preview web assets and build metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-telegram-webk-preview-web
+          path: |
+            android-preview/www/
+            android-preview/BUILD_INFO.txt
+          if-no-files-found: error
+          retention-days: 14
