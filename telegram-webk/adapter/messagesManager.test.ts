@@ -40,6 +40,12 @@ function makeBackend() {
         })),error:null};
       case 'get_hoviyat_message_identity':
         return {data:[],error:null};
+      case 'toggle_chat_reaction':
+        return {data:{reactions:{[SELF_UUID]:args.p_emoji}},error:null};
+      case 'toggle_group_reaction':
+        return {data:{reactions:{[SELF_UUID]:args.p_emoji}},error:null};
+      case 'toggle_channel_reaction':
+        return {data:{reactions:{[SELF_UUID]:args.p_emoji}},error:null};
       case 'post_channel_message':
         sentMessage=true;
         return {data:{id:CHANNEL_POST_UUID,sender_id:SELF_UUID,type:'text',body:args.p_body,media_url:null,reactions:{},created_at:'2026-12-25T10:02:00.000Z',edited_at:null},error:null};
@@ -103,6 +109,27 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{
       p_peer_id:42,p_message_ids:[MESSAGE_UUID]
     });
+  });
+
+  it('saves and toggles an emoji reaction through the Supabase chat RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    await manager.getHistory({peerId:42,limit:20});
+    const message=manager.getMessageByPeer(42,100)!;
+
+    const reactions=await manager.sendReaction({
+      message,
+      reaction:{_:'reactionEmoji',emoticon:'👍'}
+    });
+
+    expect(rpc).toHaveBeenCalledWith('toggle_chat_reaction',{
+      p_chat_id:'chat-uuid-1',p_message_id:MESSAGE_UUID,p_emoji:'👍'
+    });
+    expect(reactions.results).toEqual([{
+      _:'reactionCount',count:1,reaction:{_:'reactionEmoji',emoticon:'👍'},chosen_order:0
+    }]);
+    expect(message.reactions.results[0].count).toBe(1);
   });
 
   it('sends text through the server-authorized HOVIYAT chat RPC',async()=>{
