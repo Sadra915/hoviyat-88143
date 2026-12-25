@@ -239,7 +239,7 @@ patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from cha
   const updated = filtered.map(line => {
     const trimmed = line.trim();
     if(trimmed === 'sponsored: ChatSponsoredPlate,') return '  sponsored: {setPeerId: (peerId: PeerId) => void},';
-    if(trimmed === 'const sponsored = createChatSponsoredPlate(topbar, chat, managers);') return '  const sponsored = {setPeerId: (_peerId: PeerId) => undefined};';
+    if(trimmed === 'const sponsored = createChatSponsoredPlate(topbar, chat, managers);') return '  const sponsored = {setPeerId: (_peerId: PeerId): void => {}}';
     if(trimmed === 'const all = [requests, actions, automation, live, groupCall, translation, removeFee, sponsored].filter(Boolean);') {
       return '  const all = [requests, actions, automation, live, groupCall, translation, removeFee].filter(Boolean);';
     }
