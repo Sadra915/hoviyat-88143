@@ -14,7 +14,7 @@
  * کرده‌اند ممکن است نسخه کش‌شده قدیمی را (به‌خصوص در حالت آفلاین) ببینند.
  */
 
-const CACHE_VERSION = "hoviyat-economy-notifications-v1";
+const CACHE_VERSION = "hoviyat-economy-push-v2";
 
 const SHELL_FILES = [
   "./",
@@ -42,6 +42,7 @@ const SHELL_FILES = [
   "./js/hoviyat-flow.js",
   "./js/hoviyat-motion.js",
   "./js/stories.js",
+  "./js/push-notifications.js",
   "./js/app.js",
   "./js/hoviyat-ai-chat.js",
   "./css/hoviyat-glass-final.css",
@@ -137,4 +138,54 @@ self.addEventListener("fetch", event => {
   } catch (err) {
     console.error("Service Worker error:", err);
   }
+});
+
+// Background Web Push (browser / installed PWA). Native Capacitor APKs use FCM
+// and are intentionally not advertised as push-enabled until Firebase is configured.
+self.addEventListener("push", event => {
+  event.waitUntil((async () => {
+    let payload = {};
+    try {
+      payload = event.data ? event.data.json() : {};
+    } catch {
+      payload = { title: "اعلان هویت", body: event.data?.text?.() || "یک اعلان جدید داری." };
+    }
+
+    const title = String(payload.title || "اعلان هویت").slice(0, 100);
+    const options = {
+      body: String(payload.body || "یک اعلان جدید داری.").slice(0, 240),
+      icon: payload.icon || "./assets/icons/icon-192.png",
+      badge: payload.badge || "./assets/icons/favicon-64.png",
+      tag: String(payload.tag || "hoviyat-notification").slice(0, 120),
+      renotify: false,
+      data: payload.data || { url: "./index.html?open=notifications" },
+      timestamp: Date.now(),
+    };
+    await self.registration.showNotification(title, options);
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const rawUrl = event.notification?.data?.url || "./index.html?open=notifications";
+    let target;
+    try {
+      target = new URL(rawUrl, self.registration.scope);
+      if (target.origin !== self.location.origin) target = new URL("./index.html?open=notifications", self.registration.scope);
+    } catch {
+      target = new URL("./index.html?open=notifications", self.registration.scope);
+    }
+
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        try {
+          await client.navigate(target.href);
+        } catch {}
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target.href);
+  })());
 });
