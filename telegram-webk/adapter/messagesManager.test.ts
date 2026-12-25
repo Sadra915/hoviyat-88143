@@ -1,0 +1,120 @@
+import {describe,expect,it,vi} from 'vitest';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {HoviyatUsersManager} from '../hoviyat/usersManager';
+import {HoviyatMessagesManager} from '../hoviyat/messagesManager';
+
+const SELF_UUID='00000000-0000-4000-8000-000000000001';
+const OTHER_UUID='00000000-0000-4000-8000-000000000002';
+const MESSAGE_UUID='00000000-0000-4000-8000-000000000101';
+
+function makeBackend() {
+  let sentMessage=false;
+  const rpc=vi.fn(async(name:string,args:any)=>{
+    switch(name) {
+      case 'resolve_hoviyat_peer_ids':
+        return {data:(args.p_entity_ids as string[]).map((id:string)=>({entity_uuid:id,peer_id:id===SELF_UUID?17:42})),error:null};
+      case 'get_hoviyat_peer_users':
+        return {data:(args.p_peer_ids as number[]).map((id:number)=>({
+          peer_id:id,
+          entity_uuid:id===17?SELF_UUID:OTHER_UUID,
+          username:id===17?'self_test':'other_test',
+          display_name:id===17?'Self Test':'Other Test',
+          photo_url:null,bio:null,verified:false,online:false,last_seen_at:null,
+          is_contact:id===42,is_self:id===17
+        })),error:null};
+      case 'get_hoviyat_messages':
+        return {data:[{
+          id:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:'Supabase message',
+          media_url:null,duration:null,waveform:[],reactions:{},
+          created_at:'2026-12-25T10:00:00.000Z',reply_to:null,edited_at:null
+        }],error:null};
+      case 'resolve_hoviyat_message_ids':
+        return {data:(args.p_message_ids as string[]).map((id:string)=>({
+          message_id:sentMessage?101:100,message_uuid:id,message_type:'chat'
+        })),error:null};
+      case 'get_hoviyat_message_identity':
+        return {data:[],error:null};
+      case 'send_chat_message':
+        sentMessage=true;
+        return {data:{
+          id:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_body,
+          media_url:null,duration:null,waveform:[],reactions:{},
+          created_at:'2026-12-25T10:01:00.000Z',reply_to:args.p_reply_to||null
+        },error:null};
+      case 'mark_chat_read':
+        return {data:null,error:null};
+      default:
+        return {data:null,error:{message:'Unexpected RPC: '+name}};
+    }
+  });
+
+  const from=vi.fn((table:string)=>{
+    const chain:any={
+      select:vi.fn(()=>chain),
+      contains:vi.fn(()=>chain),
+      limit:vi.fn(async()=>table==='chats'
+        ? {data:[{id:'chat-uuid-1',members:[SELF_UUID,OTHER_UUID]}],error:null}
+        : {data:[],error:null}),
+      eq:vi.fn(()=>chain),
+      maybeSingle:vi.fn(async()=>({data:null,error:null}))
+    };
+    return chain;
+  });
+
+  const client:any={
+    auth:{getUser:vi.fn(async()=>({data:{user:{id:SELF_UUID}},error:null}))},
+    rpc,
+    from
+  };
+  return {client:client as SupabaseClient,rpc,from};
+}
+
+function makeDialogs() {
+  return {
+    fillConversations:vi.fn(async()=>undefined),
+    getDialogOnly:vi.fn(()=>undefined),
+    getConversationInfo:vi.fn((peerId:number)=>peerId===42
+      ? {kind:'user' as const,entityUuid:OTHER_UUID}
+      : undefined)
+  } as any;
+}
+
+describe('HOVIYAT Supabase messages manager',()=>{
+  it('loads private message history using the stable message identity RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const result=await manager.getHistory({peerId:42,limit:20});
+
+    expect(result.history).toEqual([100]);
+    expect(manager.getMessageByPeer(42,100)?.message).toBe('Supabase message');
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_messages',{
+      p_peer_id:42,p_limit:20,p_before:null
+    });
+    expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{
+      p_peer_id:42,p_message_ids:[MESSAGE_UUID]
+    });
+  });
+
+  it('sends text through the server-authorized HOVIYAT chat RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    await manager.sendText({peerId:42,text:'Hello Hoviyat'});
+
+    expect(rpc).toHaveBeenCalledWith('send_chat_message',{
+      p_chat_id:'chat-uuid-1',p_type:'text',p_body:'Hello Hoviyat',
+      p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:null
+    });
+  });
+
+  it('rejects unsupported channel message history without a Telegram fallback',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn(()=>({kind:'channel',entityUuid:OTHER_UUID}))};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+
+    await expect(manager.getHistory({peerId:-42,limit:20})).rejects.toThrow('HOVIYAT_CHANNEL_POST_MANAGER_NOT_PORTED');
+    expect(rpc).not.toHaveBeenCalledWith('get_hoviyat_messages',expect.anything());
+  });
+});
