@@ -23,7 +23,7 @@ function makeBackend() {
           display_name:id===17?'Self Test':'Other Test',
           photo_url:null,bio:null,verified:false,online:false,last_seen_at:null,
           is_contact:id===42,is_self:id===17
-        })),error:null};
+        } as any)),error:null};
       case 'get_hoviyat_system_messages':
         return {data:[{message_id:777,event_id:'00000000-0000-4000-8000-000000000777',title:'ورود جدید به حساب هویت',body:'نشست جدید ثبت شد.',created_at:'2026-12-25T10:00:00.000Z',read_at:null,event_type:'login'}],error:null};
       case 'mark_hoviyat_system_messages_read':
