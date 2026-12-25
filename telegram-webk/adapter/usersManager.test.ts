@@ -31,7 +31,7 @@ function makeClient() {
         last_seen_at:id === 42 ? new Date().toISOString() : null,
         is_contact:id === 42,
         is_self:id === 17
-      })), error:null};
+      } as any)), error:null};
     }
     return {data:null,error:{message:'Unexpected RPC: '+name}};
   });
