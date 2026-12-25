@@ -212,11 +212,12 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
 
 
 patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from chat UI', (source) => {
-  source = source.replace("import createChatSponsoredPlate, {ChatSponsoredPlate} from '@components/chat/topbarSponsored';\\n", '');
-  source = source.replace('  sponsored: ChatSponsoredPlate,', '  sponsored: {setPeerId: (peerId: PeerId) => void},');
-  source = source.replace('  const sponsored = createChatSponsoredPlate(topbar, chat, managers);', '  const sponsored = {setPeerId: (_peerId: PeerId) => undefined};');
-  source = source.replace('const all = [requests, actions, automation, live, groupCall, translation, removeFee, sponsored].filter(Boolean);',
-    'const all = [requests, actions, automation, live, groupCall, translation, removeFee].filter(Boolean);');
+  source = source.replace(/^import createChatSponsoredPlate, \\{ChatSponsoredPlate\\} from '@components\\/chat\\/topbarSponsored';\\r?\\n/m, '');
+  source = source.replace(/^  sponsored: ChatSponsoredPlate,\\r?\\n/m, '  sponsored: {setPeerId: (peerId: PeerId) => void},\\n');
+  source = source.replace(/^  const sponsored = createChatSponsoredPlate\\(topbar, chat, managers\\);\\r?\\n/m,
+    '  const sponsored = {setPeerId: (_peerId: PeerId) => undefined};\\n');
+  source = source.replace(/^  const all = \\[requests, actions, automation, live, groupCall, translation, removeFee, sponsored\\]\\.filter\\(Boolean\\);/m,
+    '  const all = [requests, actions, automation, live, groupCall, translation, removeFee].filter(Boolean);');
   if(source.includes('createChatSponsoredPlate') || source.includes('translation, removeFee, sponsored].filter')) {
     throw new Error('Sponsored chat topbar could not be fully removed.');
   }
