@@ -2,8 +2,10 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Message,Peer} from '@layer';
 import type {HoviyatUsersManager} from './usersManager';
 import type {HoviyatDialogsManager} from './dialogsManager';
+import {SERVICE_PEER_ID} from '@appManagers/constants';
 
-type ConversationInfo={kind:'user'|'group'|'channel';entityUuid:string};
+type ConversationInfo={kind:'user'|'group'|'channel'|'system';entityUuid:string};
+type SystemMessageRow={message_id:number|string;event_id:string;title:string;body:string;created_at:string;read_at:string|null;event_type:string};
 type PrivateChatRow={id:string;members:string[]};
 type ChatMessageRow={
   id:string;chat_id:string;sender_id:string;type:string;body:string|null;
@@ -76,6 +78,14 @@ export class HoviyatMessagesManager {
 
   private async getRows(peerId:number,limit:number,before?:string):Promise<{kind:'chat'|'group';conversationKey:string;rows:Array<ChatMessageRow|GroupMessageRow>}> {
     const info=this.requireConversation(peerId);
+    if(info.kind==='system') {
+      const {error}=await this.supabase.rpc('mark_hoviyat_system_messages_read');
+      if(error) throw error;
+      const dialog=this.dialogs.getDialogOnly(SERVICE_PEER_ID);
+      if(dialog) dialog.unread_count=0;
+      for(const message of this.messagesByPeer.get(SERVICE_PEER_ID)?.values()||[]) delete message.pFlags.unread;
+      return;
+    }
     if(info.kind==='user') {
       const chatId=await this.getPrivateChatId(info.entityUuid);
       const {data,error}=await this.supabase.rpc('get_hoviyat_messages',{
@@ -205,9 +215,53 @@ export class HoviyatMessagesManager {
     await this.dialogs.fillConversations();
   }
 
+  private async getSystemHistory(options:any):Promise<any> {
+    const limit=Math.max(1,Math.min(200,Number(options?.limit)||50));
+    const offsetId=Number(options?.offsetId)||0;
+    const cached=offsetId?this.messagesByPeer.get(SERVICE_PEER_ID)?.get(offsetId):undefined;
+    const before=cached?.date?new Date(cached.date*1000).toISOString():undefined;
+    const {data,error}=await this.supabase.rpc('get_hoviyat_system_messages',{
+      p_limit:limit,p_before:before||null
+    });
+    if(error) throw error;
+    const rows=(data||[]) as SystemMessageRow[];
+    const history:number[]=[];
+    for(const row of rows) {
+      const messageId=Number(row.message_id);
+      if(!Number.isSafeInteger(messageId)||messageId<=0) continue;
+      const peer:Peer={_:'peerUser',user_id:SERVICE_PEER_ID};
+      const message={
+        _:'message',
+        id:messageId,
+        mid:messageId,
+        peer_id:peer,
+        from_id:peer,
+        peerId:SERVICE_PEER_ID as any,
+        fromId:SERVICE_PEER_ID as any,
+        date:unixDate(row.created_at),
+        message:row.body,
+        pFlags:{unread:!row.read_at},
+        entities:[],
+        hoviyat_uuid:row.event_id,
+        hoviyat_title:row.title,
+        hoviyat_type:'security'
+      } as Message.message & {hoviyat_uuid:string;hoviyat_title:string;hoviyat_type:string};
+      this.cache(SERVICE_PEER_ID,message,row.event_id);
+      history.push(messageId);
+    }
+    const olderPage=Boolean(before);
+    return {
+      count:rows.length,
+      history,
+      isEnd:{top:rows.length<limit,bottom:!olderPage,both:rows.length<limit},
+      offsetIdOffset:0
+    };
+  }
+
   async getHistory(options:any):Promise<any> {
     const peerId=Number(options?.peerId);
     if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
+    if(peerId===SERVICE_PEER_ID) return this.getSystemHistory(options);
     const limit=Math.max(1,Math.min(200,Number(options?.limit)||50));
     const {uuid:selfUuid}=await this.getSelf();
     const before=Number(options?.offsetId)>0 && Number(options?.addOffset)<=0
@@ -277,6 +331,7 @@ export class HoviyatMessagesManager {
     if(!text.trim()) return;
     const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
     const info=this.requireConversation(peerId);
+    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
     let replyUuid:string|undefined;
     const replyToMid=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
     if(replyToMid) replyUuid=this.uuidByPeerAndMid.get(peerId)?.get(replyToMid);
@@ -311,6 +366,7 @@ export class HoviyatMessagesManager {
     const uuid=(message as any).hoviyat_uuid||this.uuidByPeerAndMid.get(peerId)?.get(message.mid);
     if(!uuid) throw new Error('HOVIYAT_MESSAGE_IDENTITY_MISSING');
     const info=this.requireConversation(peerId);
+    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
     const {error}=await this.supabase.rpc(info.kind==='user'?'edit_chat_message':'edit_group_message',{
       p_message_id:uuid,p_body:text
     });
@@ -324,6 +380,7 @@ export class HoviyatMessagesManager {
 
   async deleteMessages(peerId:number,messageIds:number[]):Promise<void> {
     const info=this.requireConversation(peerId);
+    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
     const uuids=(messageIds||[]).map(id=>this.uuidByPeerAndMid.get(peerId)?.get(id)).filter(Boolean) as string[];
     if(!uuids.length) return;
     const table=info.kind==='user'?'chat_messages':'group_messages';
