@@ -2068,6 +2068,10 @@ window.addEventListener("hoviyat:notification", (event) => {
   if (item.type === "admin_stars_grant") message = `🎁 ${Number(item.metadata?.amount||0).toLocaleString("fa-IR")} استارز جدید دریافت کردی.`;
   else if (item.type === "admin_premium_grant") message = "💎 اشتراک پرمیوم هویت برایت فعال شد.";
   else if (item.type === "admin_premium_revoke") message = "اشتراک پرمیوم هویت تغییر کرد.";
+  else if (item.type === "gift_received" || item.type === "admin_gift_grant") message = `🎁 هدیهٔ جدید هویت: ${item.metadata?.title||"هدیه"}`;
+  else if (item.type === "paid_post_sale") message = "💠 محتوای ویژه‌ات خریداری شد.";
+  else if (item.type === "boost_activated") message = "🚀 ارتقای هویت فعال شد.";
+  else if (item.type === "paid_post_deactivated") message = "یکی از محتواهای ویژه‌ات غیرفعال شد.";
   else if (item.type === "group_message") message = `پیام جدید در گروه ${item.metadata?.group_name||"هویت"}`;
   else if (item.type === "new_message") message = "پیام جدید دریافت کردی.";
   else if (item.type === "story_like") message = "استوری‌ات پسندیده شد.";
