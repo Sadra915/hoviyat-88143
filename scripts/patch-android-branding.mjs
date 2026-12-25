@@ -2,58 +2,102 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const root = process.cwd();
-const androidRoot = path.join(root, "android", "app", "src", "main");
+const androidRoot = path.resolve("android/app/src/main");
+const res = path.join(androidRoot, "res");
 const manifestPath = path.join(androidRoot, "AndroidManifest.xml");
-const drawableDir = path.join(androidRoot, "res", "drawable");
-const vectorPath = path.join(drawableDir, "hoviyat_launcher.xml");
-
 if (!fs.existsSync(manifestPath)) {
   throw new Error(`AndroidManifest.xml not found: ${manifestPath}`);
 }
-fs.mkdirSync(drawableDir, { recursive: true });
 
-const vector = `<?xml version="1.0" encoding="utf-8"?>
+const legacyDir = path.join(res, "mipmap-anydpi");
+const adaptiveDir = path.join(res, "mipmap-anydpi-v26");
+const drawableDir = path.join(res, "drawable");
+const valuesDir = path.join(res, "values");
+for (const dir of [legacyDir, adaptiveDir, drawableDir, valuesDir]) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+// Legacy VectorDrawable used on Android versions before adaptive icons.
+const legacyVector = `<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="512dp"
     android:height="512dp"
     android:viewportWidth="512"
     android:viewportHeight="512">
-    <path
-        android:fillColor="#F45A00"
+    <path android:fillColor="#F45A00"
         android:pathData="M112,0 H400 C462,0 512,50 512,112 V400 C512,462 462,512 400,512 H112 C50,512 0,462 0,400 V112 C0,50 50,0 112,0 Z" />
-    <path
-        android:fillColor="#FFFFFF"
+    <path android:fillColor="#FFFFFF"
         android:pathData="M256,70 C157,70 77,146 77,240 C77,297 107,348 154,379 L137,428 C133,440 146,450 157,444 L221,406 C233,409 244,410 256,410 C355,410 435,334 435,240 C435,146 355,70 256,70 Z" />
-    <path
-        android:fillColor="#F45A00"
+    <path android:fillColor="#F45A00"
         android:pathData="M202,228 V198 C202,168 226,144 256,144 C286,144 310,168 310,198 V228 H282 V198 C282,183 271,172 256,172 C241,172 230,183 230,198 V228 Z" />
-    <path
-        android:fillColor="#F45A00"
+    <path android:fillColor="#F45A00"
         android:pathData="M202,215 H310 C326,215 338,227 338,243 V325 C338,341 326,353 310,353 H202 C186,353 174,341 174,325 V243 C174,227 186,215 202,215 Z" />
-    <path
-        android:fillColor="#FFFFFF"
+    <path android:fillColor="#FFFFFF"
         android:pathData="M256,254 C244,254 234,264 234,276 C234,285 239,292 247,296 V316 H265 V296 C273,292 278,285 278,276 C278,264 268,254 256,254 Z" />
 </vector>
 `;
-fs.writeFileSync(vectorPath, vector, "utf8");
+
+// Adaptive foreground contains only the white chat mark and orange lock;
+// the launcher paints the orange background as a separate adaptive layer.
+const foregroundVector = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <group android:pivotX="256" android:pivotY="256" android:scaleX="0.88" android:scaleY="0.88">
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M256,70 C157,70 77,146 77,240 C77,297 107,348 154,379 L137,428 C133,440 146,450 157,444 L221,406 C233,409 244,410 256,410 C355,410 435,334 435,240 C435,146 355,70 256,70 Z" />
+        <path android:fillColor="#F45A00"
+            android:pathData="M202,228 V198 C202,168 226,144 256,144 C286,144 310,168 310,198 V228 H282 V198 C282,183 271,172 256,172 C241,172 230,183 230,198 V228 Z" />
+        <path android:fillColor="#F45A00"
+            android:pathData="M202,215 H310 C326,215 338,227 338,243 V325 C338,341 326,353 310,353 H202 C186,353 174,341 174,325 V243 C174,227 186,215 202,215 Z" />
+        <path android:fillColor="#FFFFFF"
+            android:pathData="M256,254 C244,254 234,264 234,276 C234,285 239,292 247,296 V316 H265 V296 C273,292 278,285 278,276 C278,264 268,254 256,254 Z" />
+    </group>
+</vector>
+`;
+
+const adaptiveIcon = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/hoviyat_launcher_background" />
+    <foreground android:drawable="@drawable/hoviyat_launcher_foreground" />
+</adaptive-icon>
+`;
+const colors = `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hoviyat_launcher_background">#F45A00</color>
+</resources>
+`;
+
+for (const name of ["ic_launcher.xml", "ic_launcher_round.xml"]) {
+  fs.writeFileSync(path.join(legacyDir, name), legacyVector, "utf8");
+  fs.writeFileSync(path.join(adaptiveDir, name), adaptiveIcon, "utf8");
+}
+fs.writeFileSync(path.join(drawableDir, "hoviyat_launcher_foreground.xml"), foregroundVector, "utf8");
+fs.writeFileSync(path.join(valuesDir, "hoviyat_launcher_colors.xml"), colors, "utf8");
 
 let manifest = fs.readFileSync(manifestPath, "utf8");
-const before = manifest;
-manifest = manifest.replace(/android:icon="@mipmap\/ic_launcher"/, 'android:icon="@drawable/hoviyat_launcher"');
-manifest = manifest.replace(/android:roundIcon="@mipmap\/ic_launcher_round"/, 'android:roundIcon="@drawable/hoviyat_launcher"');
-if (!manifest.includes('android:icon="@drawable/hoviyat_launcher"')) {
-  throw new Error("Could not set the Android application launcher icon.");
+manifest = manifest.replace(/android:icon="[^"]+"/, 'android:icon="@mipmap/ic_launcher"');
+manifest = manifest.replace(/android:roundIcon="[^"]+"/, 'android:roundIcon="@mipmap/ic_launcher_round"');
+if (!manifest.includes('android:icon="@mipmap/ic_launcher"')) {
+  throw new Error("Could not configure the Android launcher icon resource.");
 }
-if (!manifest.includes('android:roundIcon="@drawable/hoviyat_launcher"')) {
-  // Some Capacitor templates omit roundIcon. Add it to the application element.
+if (!manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"')) {
   manifest = manifest.replace(/<application\b([^>]*)>/, (whole, attrs) =>
-    `<application${attrs} android:roundIcon="@drawable/hoviyat_launcher">`
+    `<application${attrs} android:roundIcon="@mipmap/ic_launcher_round">`
   );
 }
-if (manifest !== before) fs.writeFileSync(manifestPath, manifest, "utf8");
-if (!manifest.includes('android:icon="@drawable/hoviyat_launcher"') ||
-    !manifest.includes('android:roundIcon="@drawable/hoviyat_launcher"')) {
-  throw new Error("Android launcher icon verification failed.");
+fs.writeFileSync(manifestPath, manifest, "utf8");
+
+for (const resource of [
+  path.join(legacyDir, "ic_launcher.xml"),
+  path.join(legacyDir, "ic_launcher_round.xml"),
+  path.join(adaptiveDir, "ic_launcher.xml"),
+  path.join(adaptiveDir, "ic_launcher_round.xml"),
+  path.join(drawableDir, "hoviyat_launcher_foreground.xml"),
+  path.join(valuesDir, "hoviyat_launcher_colors.xml")
+]) {
+  if (!fs.existsSync(resource)) throw new Error(`Missing generated launcher resource: ${resource}`);
 }
-console.log("✅ Android launcher and round icon use HOVIYAT official lock/chat vector.");
+console.log("✅ HOVIYAT legacy and adaptive Android launcher icons generated.");
