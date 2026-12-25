@@ -30,7 +30,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22.18.0'
 
       - name: Fetch official Telegram Web K prebuilt UI
         shell: bash
@@ -38,12 +38,12 @@ jobs:
           set -euo pipefail
           git clone --depth 1 --filter=blob:none --sparse --branch master https://github.com/TelegramOrg/Telegram-web-k.git "$RUNNER_TEMP/telegram-web-k"
           cd "$RUNNER_TEMP/telegram-web-k"
-          git sparse-checkout set public LICENSE
+          git sparse-checkout set public
           test -s public/index.html
           echo "TELEGRAM_WEB_K_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           mkdir -p "$GITHUB_WORKSPACE/android-preview/www"
           cp -a public/. "$GITHUB_WORKSPACE/android-preview/www/"
-          cp LICENSE "$GITHUB_WORKSPACE/android-preview/www/TELEGRAM-WEB-K-LICENSE.txt"
+          git show HEAD:LICENSE > "$GITHUB_WORKSPACE/android-preview/www/TELEGRAM-WEB-K-LICENSE.txt"
 
       - name: Apply HOVIYAT preview branding
         shell: bash
