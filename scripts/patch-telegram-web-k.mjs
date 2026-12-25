@@ -251,11 +251,15 @@ patch('src/components/chat/topbarPlates.ts', 'remove sponsored-ad plate from cha
   return source;
 });
 
-patch('src/lib/appManagers/appMessagesManager.ts', 'hard-disable sponsored message retrieval in HOVIYAT mode', (source) => {
-  const marker = 'public async getSponsoredMessage(peerId: PeerId): Promise<MessagesSponsoredMessages> {';
-  if(!source.includes(marker)) throw new Error('Sponsored message manager method anchor changed upstream.');
-  source = source.replace(marker, marker + "\\n    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return {_:'messages.sponsoredMessagesEmpty'};");
-  source = source.replace("first_name: 'Telegram',\\n        phone: '42777'", "first_name: 'هویت',\\n        username: 'HOVIYAT',\\n        hoviyat_logo_url: '/assets/img/logo.svg'");
+patch('src/lib/appManagers/appMessagesManager.ts', 'disable Telegram sponsored and system messages in HOVIYAT mode', (source) => {
+  const sponsoredMarker = 'public async getSponsoredMessage(peerId: PeerId): Promise<MessagesSponsoredMessages> {';
+  if(!source.includes(sponsoredMarker)) throw new Error('Sponsored message manager method anchor changed upstream.');
+  source = source.replace(sponsoredMarker, sponsoredMarker + "\\n    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return {_:'messages.sponsoredMessagesEmpty'};");
+
+  const serviceMarker = 'private onUpdateServiceNotification = (update: Update.updateServiceNotification) => {';
+  if(!source.includes(serviceMarker)) throw new Error('Telegram service notification handler anchor changed upstream.');
+  source = source.replace(serviceMarker, serviceMarker + "\\n    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;");
+
   return source;
 });
 
