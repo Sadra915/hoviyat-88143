@@ -23,4 +23,18 @@ assert.ok(index.includes("if(!isHoviyatMode) await checkLastActiveAccountFromTMe
 assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported manager methods must reject');
 assert.ok(users.includes('resolve_hoviyat_peer_ids')&&users.includes('get_hoviyat_peer_users'),'user identity reads must use Supabase RPCs');
 assert.ok(dialogs.includes(".from('chats')")&&dialogs.includes(".from('groups')")&&dialogs.includes(".from('channels')"),'dialog list must read all HOVIYAT conversation tables');
+
+const topbar=read('src/components/chat/topbarPlates.ts');
+const messages=read('src/lib/appManagers/appMessagesManager.ts');
+const adsToggle=read('src/components/premium/sponsoredToggle.tsx');
+const aboutAd=read('src/components/popups/aboutAd.tsx');
+const html=read('index.html');
+const logo=read('public/assets/img/hoviyat-logo.svg');
+assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
+assert.ok(messages.includes("messages.sponsoredMessagesEmpty"),'sponsored message retrieval must return empty in HOVIYAT mode');
+assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be removed');
+assert.ok(aboutAd.includes('function showAboutAdPopup'),'ads explainer must be removed');
+assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYAT');
+assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange logo asset must be installed');
+
 console.log('HOVIYAT Web K source patch audit PASS');
