@@ -51,7 +51,7 @@ jobs:
         env:
           VITE_HOVIYAT_MODE: "true"
           VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
-          VITE_SUPABASE_ANON_KEY: "SUPABASE_PUBLIC_ANON_KEY_FROM_EXISTING_HOVIYAT_CLIENT"
+          VITE_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqZnRnenJyanR0bnRic2Fwamd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNjU5NjYsImV4cCI6MjEwMDg0MTk2Nn0.NA6WRZskB9cfSqNkAWCsAdqF-iofEHAEE-YsY3lYuUM"
         run: pnpm exec tsc --noEmit
 
       - name: Build original Web K UI in HOVIYAT mode
@@ -59,7 +59,7 @@ jobs:
         env:
           VITE_HOVIYAT_MODE: "true"
           VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
-          VITE_SUPABASE_ANON_KEY: "SUPABASE_PUBLIC_ANON_KEY_FROM_EXISTING_HOVIYAT_CLIENT"
+          VITE_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqZnRnenJyanR0bnRic2Fwamd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNjU5NjYsImV4cCI6MjEwMDg0MTk2Nn0.NA6WRZskB9cfSqNkAWCsAdqF-iofEHAEE-YsY3lYuUM"
         run: pnpm exec vite build
 
       - name: Upload HOVIYAT-mode original UI build
