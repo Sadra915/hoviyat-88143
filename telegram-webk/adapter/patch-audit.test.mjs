@@ -30,6 +30,7 @@ const adsToggle=read('src/components/premium/sponsoredToggle.tsx');
 const aboutAd=read('src/components/popups/aboutAd.tsx');
 const html=read('index.html');
 const logo=read('public/assets/img/hoviyat-logo.svg');
+const bundledLogo=read('src/hoviyat/assets/hoviyat-logo.svg');
 const avatar=read('src/components/avatarNew.tsx');
 const authGate=read('src/hoviyat/authGate.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
@@ -46,7 +47,8 @@ assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be
 assert.ok(aboutAd.includes('function showAboutAdPopup'),'ads explainer must be removed');
 assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYAT');
 assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange logo asset must be installed');
-assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID'),'service avatar must render the HOVIYAT logo');
+assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID')&&avatar.includes('HOVIYAT_SERVICE_LOGO'),'service avatar must render the bundled HOVIYAT logo');
+assert.ok(bundledLogo.includes('#f47721')&&bundledLogo.includes('>ه</text>'),'bundled HOVIYAT logo SVG must exist inside the Vite source graph');
 assert.ok(authGate.includes('record_hoviyat_login_event'),'login must create the HOVIYAT system event');
 assert.ok(dialogsAdapter.includes('get_hoviyat_system_unread_count'),'service conversation unread state must come from Supabase');
 assert.ok(messageAdapter.includes('get_hoviyat_system_messages')&&messageAdapter.includes('mark_hoviyat_system_messages_read'),'service history and read state must use Supabase');
