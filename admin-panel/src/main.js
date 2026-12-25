@@ -276,8 +276,9 @@ async function renderEconomy(panel) {
     <div class="economy-stats">
       <div class="stat"><span>تعداد تراکنش‌ها</span><strong>${Number(revenue?.transactions||0).toLocaleString('fa-IR')}</strong></div>
       <div class="stat"><span>گردش ناخالص</span><strong>${Number(revenue?.gross_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
-      <div class="stat"><span>درآمد هویت</span><strong>${Number(revenue?.platform_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
+      <div class="stat"><span>درآمد خالص هویت</span><strong>${Number(revenue?.platform_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
       <div class="stat"><span>سهم سازندگان</span><strong>${Number(revenue?.creator_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
+      <div class="stat"><span>بازپرداخت محتوا</span><strong>${Number(revenue?.refund_stars||0).toLocaleString('fa-IR')} ⭐</strong></div>
     </div>
     <p class="muted">استارز، اشتراک، هدیه، محتوای ویژه و Boost با مجوز سمت سرور و تاریخچهٔ مالی مدیریت می‌شوند.</p>
     <div class="economy-forms catalog-management">
