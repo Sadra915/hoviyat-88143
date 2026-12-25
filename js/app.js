@@ -1415,7 +1415,7 @@ $("#googleSignupBtn")?.addEventListener("click",handleGoogleAuth);
 /* ==================== تنظیمات نسل جدید ==================== */
 
 const SETTINGS_INDEX = [
-  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
+  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
 ];
 
 function settingsEsc(v){ return escapeHtml(String(v ?? "")); }
@@ -1498,7 +1498,7 @@ async function renderSettingsDetail(key){
         <div class="settings-item"><label for="quietHoursStart">شروع ساعات سکوت</label><input id="quietHoursStart" type="time" value="${settingsEsc(String(p.quiet_hours_start||"22:00").slice(0,5))}"></div>
         <div class="settings-item"><label for="quietHoursEnd">پایان ساعات سکوت</label><input id="quietHoursEnd" type="time" value="${settingsEsc(String(p.quiet_hours_end||"08:00").slice(0,5))}"></div>
       </div>
-      <p class="settings-info">اعلان‌های جدید در مرکز اعلان هویت به‌صورت زنده به‌روزرسانی می‌شوند؛ ساعات سکوت برای جلوگیری از مزاحمت اعلان‌های فوری در لایهٔ تحویل سیستم در نظر گرفته می‌شود.</p>
+      <p class="settings-info">مرکز اعلان هویت به‌صورت زنده به‌روزرسانی می‌شود؛ ساعات سکوت اعلان‌های فوری روی صفحه را بی‌صدا می‌کند. اعلان push پس‌زمینه هنوز فعال نشده است.</p>
       <button class="btn-primary full" id="saveNotificationsDetail">ذخیره اعلان‌ها</button>`;
     } else if(key==="appearance"){
       const p=await getAppPrefs();
