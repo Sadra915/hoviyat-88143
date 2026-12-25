@@ -1,0 +1,37 @@
+name: Hoviyat Defense Connectivity Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_host:
+        description: "HTTPS host you own or are authorized to test (for example https://staging.example.com)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoviyat-defense-connectivity-check
+  cancel-in-progress: false
+
+jobs:
+  connectivity-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependency
+        run: python -m pip install --disable-pip-version-check aiohttp
+
+      - name: Run bounded connectivity check
+        env:
+          TARGET_HOST: ${{ inputs.target_host }}
+        run: python tools/defense-testing/multi_port_check.py
