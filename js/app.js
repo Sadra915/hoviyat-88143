@@ -2259,6 +2259,25 @@ $("#secretComposerForm").addEventListener("submit", async e => {
 
 
 /* ==================== اعلان‌های اجتماعی ==================== */
+window.addEventListener("hoviyat:open-conversation", async (event) => {
+  const { kind, id } = event.detail || {};
+  if (!id) return;
+  try {
+    switchView("home");
+    if (kind === "group") {
+      await openGroupById(id);
+    } else if (kind === "private") {
+      const { data, error } = await supabase.from("chats").select("members").eq("id", id).maybeSingle();
+      if (error) throw error;
+      const myUid = auth.currentUser?.uid;
+      const otherUid = (data?.members || []).find(memberId => memberId !== myUid);
+      if (!otherUid) throw new Error("مخاطب این گفتگو پیدا نشد.");
+      await openChatById(id, otherUid);
+    }
+  } catch (error) {
+    toast(error.message || "بازکردن گفتگو از اعلان ناموفق بود.", "error");
+  }
+});
 window.addEventListener("hoviyat:notification", (event) => {
   const item = event.detail || {};
   let message = "اعلان جدید از هویت";
