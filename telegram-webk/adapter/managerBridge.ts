@@ -81,7 +81,7 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
       const value=args[0] as any;
       const peerId = (input:unknown):number|undefined => {
         if(typeof input==='number' && Number.isSafeInteger(input) && input!==0) return input;
-        if(typeof input==='string' && /^-?\\d+$/.test(input)) {
+        if(typeof input==='string' && /^-?\d+$/.test(input)) {
           const n=Number(input); return Number.isSafeInteger(n)&&n!==0?n:undefined;
         }
         if(input && typeof input==='object') {
