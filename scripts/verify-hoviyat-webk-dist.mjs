@@ -6,35 +6,59 @@ const dist=path.resolve(process.argv[2]||'');
 if(!dist||!fs.existsSync(path.join(dist,'index.html'))) {
   throw new Error('Vite dist folder or index.html is missing.');
 }
-const files=[];
-function walk(dir) {
-  for(const entry of fs.readdirSync(dir,{withFileTypes:true})) {
-    const full=path.join(dir,entry.name);
-    if(entry.isDirectory()) walk(full);
-    else files.push(full);
-  }
-}
-walk(dist);
 const html=fs.readFileSync(path.join(dist,'index.html'),'utf8');
 if(!html.includes('<title>هویت</title>')) throw new Error('HOVIYAT page title is missing.');
 if(!html.includes('data:image/svg+xml')) throw new Error('The HOVIYAT favicon must be embedded and self-contained.');
 if(html.includes('assets/img/hoviyat-logo.svg')) throw new Error('Index still references a public logo path that is not copied by Vite.');
-const bundles=files.filter(file=>/\.(?:js|css)$/.test(file)).map(file=>fs.readFileSync(file,'utf8'));
-const joined=bundles.join('\n');
-if(!joined.includes('data:image/svg+xml')&&!joined.includes('hoviyat-logo')) {
-  throw new Error('Bundled HOVIYAT service avatar logo is missing from emitted assets.');
+
+const entryMatches=[...html.matchAll(/<script[^>]+src=["']([^"']+\.js)["']/g)];
+if(!entryMatches.length) throw new Error('No JavaScript entry was found in the Vite index.html.');
+
+const visited=new Set();
+const activeBundles=[];
+function visitJs(reference) {
+  const clean=reference.split('?')[0].replace(/^\.\//,'');
+  const full=path.resolve(dist,clean);
+  if(!full.startsWith(dist+path.sep)||!fs.existsSync(full)||visited.has(full)) return;
+  visited.add(full);
+  const source=fs.readFileSync(full,'utf8');
+  activeBundles.push({file:path.basename(full),source});
+  // Follow static and dynamic relative imports/preload dependency arrays emitted by Vite.
+  for(const match of source.matchAll(/["'`](\.\/[A-Za-z0-9_@.+-]+\.js)["'`]/g)) {
+    visitJs(match[1]);
+  }
 }
-if(joined.includes('createChatSponsoredPlate')) throw new Error('Sponsored chat plate code remains in the output.');
-if(!joined.includes('sponsoredMessagesEmpty')) throw new Error('Sponsored message suppression is missing from the output.');
+for(const match of entryMatches) visitJs(match[1]);
+if(!activeBundles.length) throw new Error('The active JavaScript entry graph could not be read.');
+
+const joined=activeBundles.map(item=>item.source).join('\n');
+if(joined.includes('/assets/img/hoviyat-logo.svg')) {
+  throw new Error('The active UI graph still references a missing public HOVIYAT logo URL.');
+}
+if(joined.includes('createChatSponsoredPlate')) throw new Error('Sponsored chat plate code remains in the active UI graph.');
+if(!joined.includes('sponsoredMessagesEmpty')) throw new Error('Sponsored message suppression is missing from the active UI graph.');
 if(!joined.includes('record_hoviyat_login_event')||!joined.includes('get_hoviyat_system_messages')) {
-  throw new Error('HOVIYAT system login messages are missing from the output.');
+  throw new Error('HOVIYAT system login messages are missing from the active UI graph.');
 }
+
+const avatarChunk=activeBundles.find(item=>item.source.includes('hoviyat-service-avatar'));
+if(!avatarChunk) throw new Error('HOVIYAT service avatar is not reachable from the active app entry.');
+const base64Candidates=[...avatarChunk.source.matchAll(/data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)/g)].map(match=>match[1]);
+const hasHoviyatSvg=base64Candidates.some(candidate=>{
+  try {
+    const svg=Buffer.from(candidate,'base64').toString('utf8');
+    return svg.includes('#f47721')&&svg.includes('ه');
+  } catch { return false; }
+});
+if(!hasHoviyatSvg) {
+  throw new Error('The active HOVIYAT service avatar does not contain the bundled orange HOVIYAT SVG.');
+}
+
 console.log(JSON.stringify({
-  files:files.length,
-  jsCssBundles:bundles.length,
+  activeJavaScriptChunks:activeBundles.length,
   title:'هویت',
   favicon:'embedded',
-  hoviyatLogo:'bundled',
-  sponsoredAds:'removed',
-  systemLoginMessages:'connected'
+  serviceAvatar:'bundled orange HOVIYAT SVG',
+  sponsoredAds:'removed from active entry graph',
+  systemLoginMessages:'connected through Supabase'
 },null,2));
