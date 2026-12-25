@@ -74,21 +74,49 @@ export class HoviyatMessagesManager {
     return chat.id;
   }
 
-  private async getRows(peerId:number,limit:number):Promise<{kind:'chat'|'group';conversationKey:string;rows:Array<ChatMessageRow|GroupMessageRow>}> {
+  private async getRows(peerId:number,limit:number,before?:string):Promise<{kind:'chat'|'group';conversationKey:string;rows:Array<ChatMessageRow|GroupMessageRow>}> {
     const info=this.requireConversation(peerId);
     if(info.kind==='user') {
       const chatId=await this.getPrivateChatId(info.entityUuid);
-      const {data,error}=await this.supabase.rpc('get_chat_messages',{p_chat_id:chatId});
+      const {data,error}=await this.supabase.rpc('get_hoviyat_messages',{
+        p_peer_id:peerId,
+        p_limit:limit,
+        p_before:before||null
+      });
       if(error) throw error;
-      return {kind:'chat',conversationKey:chatId,rows:((data||[]) as ChatMessageRow[]).slice(-limit)};
+      return {kind:'chat',conversationKey:chatId,rows:(data||[]) as ChatMessageRow[]};
     }
-    const {data,error}=await this.supabase.from('group_messages')
-      .select('id,group_id,sender_id,sender_name,type,body,media_url,duration,waveform,reactions,created_at,reply_to,edited_at,deleted_at')
-      .eq('group_id',info.entityUuid)
-      .order('created_at',{ascending:false})
-      .limit(limit);
+    const {data,error}=await this.supabase.rpc('get_hoviyat_messages',{
+      p_peer_id:peerId,
+      p_limit:limit,
+      p_before:before||null
+    });
     if(error) throw error;
-    return {kind:'group',conversationKey:info.entityUuid,rows:((data||[]) as GroupMessageRow[]).reverse()};
+    return {kind:'group',conversationKey:info.entityUuid,rows:(data||[]) as GroupMessageRow[]};
+  }
+
+  private async getBeforeTimestamp(peerId:number,messageId:number):Promise<string|undefined> {
+    const knownUuid=this.uuidByPeerAndMid.get(peerId)?.get(messageId);
+    let messageUuid=knownUuid;
+    if(!messageUuid) {
+      const {data,error}=await this.supabase.rpc('get_hoviyat_message_identity',{
+        p_peer_id:peerId,
+        p_message_ids:[messageId]
+      });
+      if(error) throw error;
+      messageUuid=(data||[])[0]?.message_uuid;
+    }
+    if(!messageUuid) return undefined;
+    const info=this.requireConversation(peerId);
+    if(info.kind==='user') {
+      const chatId=await this.getPrivateChatId(info.entityUuid);
+      const {data,error}=await this.supabase.from('chat_messages').select('created_at').eq('id',messageUuid).eq('chat_id',chatId).maybeSingle();
+      if(error) throw error;
+      return data?.created_at;
+    }
+    const {data,error}=await this.supabase.from('group_messages').select('created_at').eq('id',messageUuid).eq('group_id',info.entityUuid).maybeSingle();
+    if(error) throw error;
+    return data?.created_at;
   }
 
   private async resolveMessageIds(peerId:number,rows:Array<ChatMessageRow|GroupMessageRow>):Promise<Map<string,number>> {
@@ -182,7 +210,10 @@ export class HoviyatMessagesManager {
     if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
     const limit=Math.max(1,Math.min(200,Number(options?.limit)||50));
     const {uuid:selfUuid}=await this.getSelf();
-    const {rows}=await this.getRows(peerId,limit);
+    const before=Number(options?.offsetId)>0 && Number(options?.addOffset)<=0
+      ? await this.getBeforeTimestamp(peerId,Number(options.offsetId))
+      : undefined;
+    const {rows}=await this.getRows(peerId,limit,before);
     const [messageIds,senderIds]=await Promise.all([
       this.resolveMessageIds(peerId,rows),
       this.resolveSenderPeerIds(rows)
@@ -197,14 +228,11 @@ export class HoviyatMessagesManager {
       this.cache(peerId,message,row.id);
       result.push(messageId);
     }
-    const offsetId=Number(options?.offsetId)||0;
-    const filtered=offsetId
-      ? result.filter(id=>options?.addOffset<0?id<offsetId:id>offsetId)
-      : result;
-    const history=filtered.slice(options?.addOffset&&options.addOffset<0?Math.max(0,filtered.length+options.addOffset):0);
+    const isOlderPage=Boolean(before);
+    const history=result;
     const isEnd={
-      top:true,
-      bottom:rows.length<limit,
+      top:rows.length<limit,
+      bottom:!isOlderPage,
       both:rows.length<limit
     };
     this.loadedHistory.set(peerId,{count:rows.length,isEnd:isEnd.bottom});
