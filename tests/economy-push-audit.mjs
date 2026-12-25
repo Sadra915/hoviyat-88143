@@ -13,6 +13,8 @@ const admin = read("admin-panel/src/main.js");
 const economyMigration = read("supabase/migrations/20261225210000_hoviyat_gifts_paid_posts_boosts.sql");
 const pushMigration = read("supabase/migrations/20261225214000_hoviyat_web_push.sql");
 const accountingMigration = read("supabase/migrations/20261225216000_hoviyat_commerce_accounting_access_fixes.sql");
+const refundMigration = read("supabase/migrations/20261225220000_hoviyat_paid_post_refunds.sql");
+const pushHardeningMigration = read("supabase/migrations/20261225219000_hoviyat_push_endpoint_and_private_channel_rls.sql");
 
 const check = (condition, message) => assert.ok(condition, message);
 
@@ -38,6 +40,7 @@ for (const rpc of [
   "admin_deactivate_paid_post", "admin_get_platform_revenue",
   "admin_get_economy_history"
 ]) check(admin.includes(rpc), `Admin economy RPC missing: ${rpc}`);
+check(admin.includes("paid_post_sales"), "Admin account history omits creator sales.");
 
 // Background Push uses authenticated server registration, never exposes private VAPID material.
 check(push.includes("save_hoviyat_push_subscription"), "Push subscription is not saved server-side.");
@@ -52,6 +55,13 @@ check(stories.includes("notification_preferences?.[category] === false"), "Foreg
 check(stories.includes("paid_post_refund"), "Paid-post refunds are not displayed in notifications.");
 check(accountingMigration.includes("get_hoviyat_target_boost_status"), "Boost target status RPC missing.");
 check(accountingMigration.includes("v_share := floor"), "Paid-post creator share calculation missing.");
+check(refundMigration.includes("paid_post_refunds"), "Paid-post refund ledger missing.");
+check(refundMigration.includes("refund_stars"), "Paid-post refund amount missing.");
+check(refundMigration.includes("'refund'"), "Paid-post refunds are not recorded in the Star ledger.");
+check(refundMigration.includes("'paid_post_refund'"), "Paid-post refund notification missing.");
+check(refundMigration.includes("net_platform_stars"), "Net platform revenue does not account for refunds.");
+check(pushHardeningMigration.includes("fcm.googleapis.com"), "Push endpoint host allowlist missing.");
+check(pushHardeningMigration.includes("push.services.mozilla.com"), "Mozilla Push endpoint allowlist missing.");
 
 // Commerce must remain server-guarded and paid content must be access checked.
 for (const token of ["hoviyat_platform_revenue", "platform_share", "creator_share"]) {
