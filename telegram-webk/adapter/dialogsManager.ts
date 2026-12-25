@@ -22,6 +22,7 @@ function dateIndex(value:string|undefined):number {
 export class HoviyatDialogsManager {
   private dialogs = new Map<number, Dialog.dialog>();
   private chats = new Map<number, Chat.chat|Chat.channel>();
+  private entityUuidByPeerId = new Map<number,string>();
   private loaded = false;
   private loading?: Promise<void>;
 
@@ -50,7 +51,10 @@ export class HoviyatDialogsManager {
       if(error) throw error;
       for(const row of (data || []) as IdentityRow[]) {
         const numeric = Number(row.peer_id);
-        if(Number.isSafeInteger(numeric) && numeric>0) out.set(row.entity_uuid,numeric);
+        if(Number.isSafeInteger(numeric) && numeric>0) {
+          out.set(row.entity_uuid,numeric);
+          this.entityUuidByPeerId.set(numeric,row.entity_uuid);
+        }
       }
     }
     return out;
@@ -178,6 +182,16 @@ export class HoviyatDialogsManager {
   }
 
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
+  getConversationInfo(peerId:number):{kind:'user'|'group'|'channel';entityUuid:string}|undefined {
+    const absolute=Math.abs(peerId);
+    const entityUuid=this.entityUuidByPeerId.get(absolute);
+    if(!entityUuid) return undefined;
+    if(peerId>0) return {kind:'user',entityUuid};
+    const chat=this.chats.get(absolute);
+    if(chat?._==='channel') return {kind:'channel',entityUuid};
+    if(chat?._==='chat') return {kind:'group',entityUuid};
+    return undefined;
+  }
   getChat(chatId:number):Chat.chat|Chat.channel|undefined {
     return this.chats.get(Math.abs(chatId));
   }
