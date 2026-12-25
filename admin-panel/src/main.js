@@ -247,7 +247,7 @@ async function renderUsers(panel) {
           const { error } = await supabase.rpc('admin_unsuspend_user', { p_uid: button.dataset.unsuspend });
           if (error) throw error;
           notice('تعلیق کاربر برداشته شد.');
-          event.currentTarget.requestSubmit();
+          searchForm.requestSubmit();
         } catch (error) { notice(messageOf(error), true); button.disabled = false; }
       }));
     } catch (error) {
