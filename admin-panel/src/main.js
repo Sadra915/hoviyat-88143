@@ -75,6 +75,8 @@ function renderShell() {
       <nav class="tabs">
         <button data-tab="reports" class="active">گزارش‌ها</button>
         <button data-tab="users">مدیریت کاربران</button>
+        <button data-tab="moderation">تأیید هویت و نظارت</button>
+        <button data-tab="security">امنیت و ممیزی</button>
         ${['admin','superadmin'].includes(String(adminRole || '').trim().toLowerCase()) ? '<button data-tab="economy">استارز و پرمیوم</button>' : ''}
       </nav>
       <section class="section" id="main-panel"></section>
@@ -602,6 +604,273 @@ async function renderEconomy(panel) {
   });
 }
 
+async function renderModeration(panel) {
+  const role = String(adminRole || '').trim().toLowerCase();
+  const canModerate = ['admin','superadmin','moderator'].includes(role);
+  if (!canModerate) {
+    panel.innerHTML = '<div class="notice error">این حساب مجوز صفحه نظارت را ندارد.</div>';
+    return;
+  }
+  panel.innerHTML = `
+    <div class="section-head"><h2>تأیید هویت و نظارت</h2><span class="muted">درخواست‌های نشان تأیید، کنترل گروه‌ها و محدودیت حساب</span></div>
+    <section class="admin-subsection">
+      <h3>درخواست‌های تأیید هویت</h3>
+      <div id="verification-list" class="list"><div class="empty">در حال بارگذاری…</div></div>
+    </section>
+    <section class="admin-subsection">
+      <h3>نظارت بر گروه‌ها</h3>
+      <form id="group-moderation-search" class="row">
+        <input name="q" minlength="2" maxlength="60" placeholder="نام یا شناسه گروه" required />
+        <button class="primary">جستجو</button>
+      </form>
+      <div id="group-moderation-results" class="list"><div class="empty">برای نمایش گروه‌ها جستجو کنید.</div></div>
+    </section>
+    <section class="admin-subsection">
+      <h3>تنظیم محدودیت‌های حساب</h3>
+      <form id="restriction-search" class="row">
+        <input name="q" minlength="2" maxlength="40" placeholder="نام کاربری یا شناسه کاربر" required />
+        <button class="primary">جستجوی کاربر</button>
+      </form>
+      <div id="restriction-results" class="list"><div class="empty">کاربری را جستجو کنید تا وضعیت محدودیت و یادداشت مدیر باز شود.</div></div>
+    </section>`;
+
+  const verificationList = panel.querySelector('#verification-list');
+  const groupResults = panel.querySelector('#group-moderation-results');
+  try {
+    const { data, error } = await supabase.from('verification_requests')
+      .select('id,requester_id,target_type,target_id,message,status,admin_note,created_at')
+      .eq('status','pending').order('created_at',{ascending:false}).limit(50);
+    if (error) throw error;
+    verificationList.innerHTML = (data || []).map(item => `
+      <article class="item">
+        <div class="item-head"><strong>${item.target_type === 'channel' ? 'درخواست تأیید کانال' : 'درخواست تأیید حساب'}</strong><span class="pill">${date(item.created_at)}</span></div>
+        <div class="meta"><span>درخواست‌دهنده</span><code dir="ltr">${esc(item.requester_id)}</code></div>
+        <div class="meta"><span>شناسه هدف</span><code dir="ltr">${esc(item.target_id)}</code></div>
+        <p>${esc(item.message)}</p>
+        <div class="row">
+          <button type="button" class="primary" data-review-verification="approve" data-id="${esc(item.id)}">تأیید درخواست</button>
+          <button type="button" class="danger" data-review-verification="reject" data-id="${esc(item.id)}">رد درخواست</button>
+        </div>
+      </article>`).join('') || '<div class="empty">درخواست معلقی وجود ندارد.</div>';
+    verificationList.querySelectorAll('[data-review-verification]').forEach(button => button.addEventListener('click', async () => {
+      const approve = button.dataset.reviewVerification === 'approve';
+      const note = prompt(approve ? 'یادداشت مدیر (اختیاری):' : 'دلیل رد درخواست:');
+      if (!approve && !note?.trim()) return;
+      button.disabled = true;
+      try {
+        const { error } = await supabase.rpc('admin_review_verification_request', {
+          p_request_id: button.dataset.id,
+          p_approve: approve,
+          p_admin_note: String(note || '').trim().slice(0,1000) || null
+        });
+        if (error) throw error;
+        notice(approve ? 'درخواست تأیید هویت تأیید شد.' : 'درخواست تأیید هویت رد شد.');
+        button.closest('.item')?.remove();
+      } catch (error) {
+        notice(messageOf(error), true);
+        button.disabled = false;
+      }
+    }));
+  } catch (error) {
+    verificationList.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`;
+  }
+
+  panel.querySelector('#group-moderation-search').addEventListener('submit', async event => {
+    event.preventDefault();
+    const q = String(new FormData(event.currentTarget).get('q') || '').trim();
+    if (q.length < 2) return;
+    groupResults.innerHTML = '<div class="empty">در حال جستجو…</div>';
+    try {
+      const byName = await supabase.from('groups')
+        .select('id,name,owner_id,is_public,is_blocked,blocked_reason,created_at')
+        .ilike('name', `%${q}%`).order('created_at',{ascending:false}).limit(30);
+      if (byName.error) throw byName.error;
+      let rows = byName.data || [];
+      if (/^[0-9a-f-]{36}$/i.test(q)) {
+        const exact = await supabase.from('groups')
+          .select('id,name,owner_id,is_public,is_blocked,blocked_reason,created_at')
+          .eq('id',q).limit(1);
+        if (exact.error) throw exact.error;
+        rows = [...new Map([...rows,...(exact.data||[])].map(item=>[item.id,item])).values()];
+      }
+      groupResults.innerHTML = rows.map(group => `
+        <article class="item">
+          <div class="item-head"><strong>${esc(group.name)}</strong><span class="pill">${group.is_blocked ? 'مسدود' : 'فعال'}</span></div>
+          <div class="meta"><code dir="ltr">${esc(group.id)}</code><span>${group.is_public ? 'عمومی' : 'خصوصی'}</span><span>${date(group.created_at)}</span></div>
+          <p class="muted">مالک: <code dir="ltr">${esc(group.owner_id)}</code></p>
+          ${group.blocked_reason ? `<p>دلیل مسدودی: ${esc(group.blocked_reason)}</p>` : ''}
+          <div class="row">
+            <button type="button" class="${group.is_blocked ? 'primary' : 'danger'}" data-toggle-group-block="${esc(group.id)}" data-blocked="${group.is_blocked ? 'true':'false'}">${group.is_blocked ? 'رفع مسدودی' : 'مسدودکردن گروه'}</button>
+          </div>
+        </article>`).join('') || '<div class="empty">گروهی پیدا نشد.</div>';
+      groupResults.querySelectorAll('[data-toggle-group-block]').forEach(button => button.addEventListener('click', async () => {
+        const blocked = button.dataset.blocked !== 'true';
+        const reason = blocked ? prompt('دلیل مسدودکردن گروه:') : '';
+        if (blocked && !reason?.trim()) return;
+        button.disabled = true;
+        try {
+          const { error } = await supabase.rpc('admin_set_group_blocked', {
+            p_group_id: button.dataset.toggleGroupBlock,
+            p_blocked: blocked,
+            p_reason: String(reason || '').trim().slice(0,500) || null
+          });
+          if (error) throw error;
+          notice(blocked ? 'گروه مسدود شد.' : 'مسدودی گروه برداشته شد.');
+          panel.querySelector('#group-moderation-search').requestSubmit();
+        } catch (error) {
+          notice(messageOf(error), true);
+          button.disabled = false;
+        }
+      }));
+    } catch (error) {
+      groupResults.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`;
+    }
+  });
+
+  const restrictionResults = panel.querySelector('#restriction-results');
+  panel.querySelector('#restriction-search').addEventListener('submit', async event => {
+    event.preventDefault();
+    const q = String(new FormData(event.currentTarget).get('q') || '').trim().replace(/^@/,'');
+    if (q.length < 2) return;
+    restrictionResults.innerHTML = '<div class="empty">در حال جستجو…</div>';
+    try {
+      const [byUsername,byName] = await Promise.all([
+        supabase.from('profiles').select('id,username,display_name').ilike('username',`%${q}%`).limit(20),
+        supabase.from('profiles').select('id,username,display_name').ilike('display_name',`%${q}%`).limit(20)
+      ]);
+      if (byUsername.error) throw byUsername.error;
+      if (byName.error) throw byName.error;
+      const users=[...new Map([...(byUsername.data||[]),...(byName.data||[])].map(u=>[u.id,u])).values()].slice(0,20);
+      restrictionResults.innerHTML = users.map(user => `
+        <article class="item">
+          <div class="item-head"><strong>${esc(user.display_name||user.username)}</strong><code dir="ltr">${esc(user.id)}</code></div>
+          <div class="meta"><span dir="ltr">@${esc(user.username||'—')}</span></div>
+          <div class="restriction-editor" data-restriction-editor="${esc(user.id)}">
+            <div class="empty">در حال دریافت محدودیت‌ها…</div>
+          </div>
+        </article>`).join('') || '<div class="empty">کاربری پیدا نشد.</div>';
+      for (const user of users) {
+        const holder=restrictionResults.querySelector(`[data-restriction-editor="${CSS.escape(user.id)}"]`);
+        if (!holder) continue;
+        const [restrictionResult,noteResult] = await Promise.all([
+          supabase.from('user_restrictions').select('preset,restrictions,reason,expires_at,updated_at').eq('user_id',user.id).maybeSingle(),
+          supabase.from('admin_user_notes').select('note,updated_at').eq('user_id',user.id).maybeSingle()
+        ]);
+        if (restrictionResult.error) throw restrictionResult.error;
+        if (noteResult.error) throw noteResult.error;
+        const current = restrictionResult.data;
+        const currentFlags = current?.restrictions || {};
+        const flags = [
+          ['send_messages','ارسال پیام'],['send_media','ارسال رسانه'],['send_voice','پیام صوتی'],
+          ['react','واکنش'],['call','تماس صوتی'],['video_call','تماس تصویری'],
+          ['create_group','ساخت گروه'],['create_channel','ساخت کانال'],['story','استوری'],
+          ['forward','بازارسال'],['edit_messages','ویرایش پیام'],['delete_messages','حذف پیام'],
+          ['secret_chat','گفتگوی محرمانه'],['ai','ابزارهای هوش مصنوعی'],['add_users','افزودن کاربر'],
+          ['profile_edit','ویرایش پروفایل'],['save_messages','ذخیره پیام'],['notifications','اعلان‌ها']
+        ];
+        holder.innerHTML = `
+          <form class="restriction-form" data-restriction-form="${esc(user.id)}">
+            <h4>محدودیت‌های حساب</h4>
+            <label>پروفایل محدودیت
+              <select name="preset">
+                ${[['custom','دستی'],['full_lock','قفل کامل'],['read_only','فقط خواندن'],['no_media','بدون رسانه'],['no_calls','بدون تماس'],['no_ai','بدون هوش مصنوعی'],['no_story','بدون استوری'],['social_limited','محدودیت اجتماعی']].map(([value,label])=>`<option value="${value}" ${(current?.preset||'custom')===value?'selected':''}>${label}</option>`).join('')}
+              </select>
+            </label>
+            <div class="restriction-grid">
+              ${flags.map(([key,label])=>`<label class="inline-check"><input type="checkbox" name="${key}" ${currentFlags[key]!==false?'checked':''}> ${label}</label>`).join('')}
+            </div>
+            <label>انقضا (اختیاری)<input type="datetime-local" name="expires_at" value="${current?.expires_at ? new Date(current.expires_at).toISOString().slice(0,16) : ''}"></label>
+            <label>دلیل محدودیت<textarea name="reason" rows="2" maxlength="1000">${esc(current?.reason||'')}</textarea></label>
+            <div class="row"><button class="danger" type="submit">ذخیره محدودیت‌ها</button><button class="ghost" type="button" data-clear-restrictions="${esc(user.id)}">پاک‌کردن محدودیت</button></div>
+          </form>
+          <form class="note-form" data-note-form="${esc(user.id)}">
+            <h4>یادداشت داخلی مدیر</h4>
+            <textarea name="note" rows="2" maxlength="2000" placeholder="یادداشت فقط برای تیم مدیریت…">${esc(noteResult.data?.note||'')}</textarea>
+            <button class="ghost" type="submit">ذخیره یادداشت</button>
+          </form>
+          <p class="meta">آخرین بروزرسانی محدودیت: ${date(current?.updated_at)}</p>`;
+        holder.querySelector('[data-restriction-form]')?.addEventListener('submit',async e=>{
+          e.preventDefault();
+          const form=e.currentTarget, values=new FormData(form);
+          const restrictions=Object.fromEntries(flags.map(([key])=>[key,form.elements[key].checked]));
+          const localExpiry=String(values.get('expires_at')||'');
+          const expiresAt=localExpiry?new Date(localExpiry).toISOString():null;
+          const reason=String(values.get('reason')||'').trim();
+          try{
+            const {error}=await supabase.rpc('admin_set_user_restrictions',{
+              p_uid:user.id,p_preset:String(values.get('preset')),p_restrictions:restrictions,
+              p_expires_at:expiresAt,p_reason:reason
+            });
+            if(error) throw error;
+            notice('محدودیت‌های کاربر ذخیره شد.');
+          }catch(error){notice(messageOf(error),true);}
+        });
+        holder.querySelector('[data-clear-restrictions]')?.addEventListener('click',async()=>{
+          if(!confirm('تمام محدودیت‌های این کاربر پاک شود؟')) return;
+          try{
+            const {error}=await supabase.rpc('admin_clear_user_restrictions',{p_uid:user.id});
+            if(error) throw error;
+            notice('محدودیت‌های کاربر پاک شد.');
+            panel.querySelector('#restriction-search').requestSubmit();
+          }catch(error){notice(messageOf(error),true);}
+        });
+        holder.querySelector('[data-note-form]')?.addEventListener('submit',async e=>{
+          e.preventDefault();
+          const note=String(new FormData(e.currentTarget).get('note')||'').trim();
+          try{
+            const {error}=await supabase.rpc('admin_set_user_note',{p_uid:user.id,p_note:note});
+            if(error) throw error;
+            notice('یادداشت داخلی ذخیره شد.');
+          }catch(error){notice(messageOf(error),true);}
+        });
+      }
+    } catch (error) {
+      restrictionResults.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`;
+    }
+  });
+}
+
+async function renderSecurity(panel) {
+  panel.innerHTML = `
+    <div class="section-head"><h2>امنیت و ممیزی</h2><span class="muted">آخرین نشست‌ها و رویدادهای ثبت‌شده</span></div>
+    <section class="admin-subsection"><h3>نشست‌های فعال حساب‌ها</h3><div id="admin-sessions" class="list"><div class="empty">در حال بارگذاری…</div></div></section>
+    <section class="admin-subsection"><h3>رویدادهای امنیتی</h3><div id="security-audit" class="list"><div class="empty">در حال بارگذاری…</div></div></section>
+    <section class="admin-subsection"><h3>تاریخچه اقدامات مدیران</h3><div id="admin-audit" class="list"><div class="empty">در حال بارگذاری…</div></div></section>`;
+  const holders = [
+    ['#admin-sessions','user_sessions','id,uid,device_id,device_label,user_agent,created_at,last_active_at,revoked_at','last_active_at'],
+    ['#security-audit','security_audit_log','id,uid,action,target_type,target_id,success,metadata,created_at','created_at'],
+    ['#admin-audit','admin_action_log','id,actor_id,action,target_type,target_id,context_id,details,created_at','created_at']
+  ];
+  for (const [selector,table,columns,orderField] of holders) {
+    const holder=panel.querySelector(selector);
+    try {
+      let query=supabase.from(table).select(columns).order(orderField,{ascending:false}).limit(60);
+      if(table==='user_sessions') query=query.is('revoked_at',null);
+      const {data,error}=await query;
+      if(error) throw error;
+      holder.innerHTML=(data||[]).map(row=>{
+        if(table==='user_sessions') return `
+          <article class="item">
+            <div class="item-head"><strong>${esc(row.device_label||'دستگاه ناشناس')}</strong><span class="pill">فعال</span></div>
+            <div class="meta"><code dir="ltr">${esc(row.uid)}</code><span>آخرین فعالیت: ${date(row.last_active_at)}</span></div>
+            <div class="meta"><span>شناسه دستگاه: ${esc(row.device_id)}</span><span>شروع: ${date(row.created_at)}</span></div>
+            <small>${esc(row.user_agent||'')}</small>
+          </article>`;
+        const details=row.metadata||row.details||{};
+        return `
+          <article class="item">
+            <div class="item-head"><strong>${esc(row.action||'رویداد')}</strong><span class="pill">${row.success===false?'ناموفق':'ثبت‌شده'}</span></div>
+            <div class="meta"><code dir="ltr">${esc(row.uid||row.actor_id||'—')}</code><span>${date(row.created_at)}</span></div>
+            <p>${esc(row.target_type||'')} · ${esc(row.target_id||'')}</p>
+            <pre class="audit-json">${esc(JSON.stringify(details,null,2))}</pre>
+          </article>`;
+      }).join('')||'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
+    } catch (error) {
+      holder.innerHTML=`<div class="notice error">${esc(messageOf(error))}</div>`;
+    }
+  }
+}
+
 async function renderActiveTab() {
   const panel = root.querySelector('#main-panel');
   if (!panel) return;
@@ -610,6 +879,10 @@ async function renderActiveTab() {
     catch (error) { panel.innerHTML = `<div class="notice error">${esc(messageOf(error))}</div>`; }
   } else if (activeTab === 'users') {
     await renderUsers(panel);
+  } else if (activeTab === 'moderation') {
+    await renderModeration(panel);
+  } else if (activeTab === 'security') {
+    await renderSecurity(panel);
   } else if (activeTab === 'economy') {
     await renderEconomy(panel);
   }
