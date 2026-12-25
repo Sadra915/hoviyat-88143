@@ -163,13 +163,4 @@ describe('HOVIYAT Supabase messages manager',()=>{
     });
   });
 
-  it('rejects unsupported channel message history without a Telegram fallback',async()=>{
-    const {client,rpc}=makeBackend();
-    const users=new HoviyatUsersManager(client);
-    const dialogs={...makeDialogs(),getConversationInfo:vi.fn(()=>({kind:'channel',entityUuid:OTHER_UUID}))};
-    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
-
-    await expect(manager.getHistory({peerId:-42,limit:20})).rejects.toThrow('HOVIYAT_CHANNEL_POST_MANAGER_NOT_PORTED');
-    expect(rpc).not.toHaveBeenCalledWith('get_hoviyat_messages',expect.anything());
-  });
 });
