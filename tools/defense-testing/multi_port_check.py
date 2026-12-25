@@ -1,9 +1,10 @@
 import asyncio
 import aiohttp
+import os
 import time
 
 # Server configuration
-HOST = "https://your-domain.com"
+HOST = os.environ.get("TARGET_HOST", "https://your-domain.com").rstrip("/")
 
 PORTS = [
     443,
