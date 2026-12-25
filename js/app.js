@@ -755,7 +755,7 @@ function openContactProfile() {
       if (navigator.share) navigator.share({ title: "هویت", url: shareUrl }).catch(() => {});
       else { await navigator.clipboard.writeText(shareUrl); toast("لینک کپی شد", "success"); }
     },
-    onSoon: () => toast("در حال تکمیل و توسعه این بخش هستیم"),
+    onSoon: () => toast("این گزینه هنوز در نسخه فعلی هویت فعال نیست.", "info"),
     onCall: () => startOutgoingCall(false),
     onVideoCall: () => startOutgoingCall(true),
     onSecretChat: async () => {
