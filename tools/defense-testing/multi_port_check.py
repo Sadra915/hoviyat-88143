@@ -15,7 +15,8 @@ PORTS = [
 REQUESTS_PER_PORT = 2
 MAX_CONCURRENT = 2
 HOLD_TIME = 1
-TIMEOUT = 10
+TIMEOUT = 8
+MAX_TEST_RUNTIME = 90
 
 semaphore = asyncio.Semaphore(MAX_CONCURRENT)
 
@@ -26,6 +27,8 @@ async def test_port(session, port, number):
         start = time.perf_counter()
 
         try:
+            print(f"Checking PORT={port} REQUEST={number}", flush=True)
+
             async with session.get(
                 url,
                 allow_redirects=False
@@ -41,13 +44,14 @@ async def test_port(session, port, number):
                     f"PORT={port} "
                     f"REQUEST={number} "
                     f"STATUS={status} "
-                    f"TIME={elapsed:.3f}s"
+                    f"TIME={elapsed:.3f}s",
+                    flush=True
                 )
 
                 await asyncio.sleep(HOLD_TIME)
 
         except Exception as error:
-            print(f"PORT={port} ERROR={error}")
+            print(f"PORT={port} ERROR={type(error).__name__}: {error}", flush=True)
 
 async def main():
     connector = aiohttp.TCPConnector(
@@ -55,7 +59,10 @@ async def main():
     )
 
     timeout = aiohttp.ClientTimeout(
-        total=TIMEOUT
+        total=TIMEOUT,
+        connect=4,
+        sock_connect=4,
+        sock_read=6
     )
 
     async with aiohttp.ClientSession(
@@ -73,10 +80,16 @@ async def main():
                     test_port(session, port, number)
                 )
 
-        print(f"Starting {len(tasks)} test tasks")
+        print(f"Starting {len(tasks)} test tasks; hard runtime cap={MAX_TEST_RUNTIME}s", flush=True)
 
-        await asyncio.gather(*tasks)
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(*tasks),
+                timeout=MAX_TEST_RUNTIME
+            )
+        except asyncio.TimeoutError:
+            print(f"Test stopped after {MAX_TEST_RUNTIME}s safety limit.", flush=True)
 
-    print("All tests completed.")
+    print("All tests completed.", flush=True)
 
 asyncio.run(main())
