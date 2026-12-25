@@ -1,0 +1,216 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import type {Chat, Dialog, Peer, PeerNotifySettings} from '@layer';
+import {reconcilePeer} from '@stores/peers';
+import type {HoviyatUsersManager} from './usersManager';
+
+type IdentityRow = {entity_uuid:string; peer_id:string|number};
+type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
+type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; members:string[]; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean};
+type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; subscribers:string[]; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean};
+
+const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, show_previews:true, silent:false};
+
+function peerIdForUser(id:number): number { return id; }
+function peerIdForGroup(id:number): number { return -id; }
+function peerIdForChannel(id:number): number { return -(1_000_000_000_000 + id); }
+
+function dateIndex(value:string|undefined):number {
+  const ms = value ? Date.parse(value) : Date.now();
+  return Number.isFinite(ms) ? ms : Date.now();
+}
+
+export class HoviyatDialogsManager {
+  private dialogs = new Map<number, Dialog.dialog>();
+  private chats = new Map<number, Chat.chat|Chat.channel>();
+  private loaded = false;
+  private loading?: Promise<void>;
+  private currentUid?: string;
+
+  constructor(
+    private readonly supabase: SupabaseClient,
+    private readonly users: HoviyatUsersManager
+  ) {}
+
+  async fillConversations(): Promise<void> {
+    if(this.loaded) return;
+    if(this.loading) return this.loading;
+    this.loading = this.loadFromSupabase().finally(() => { this.loading = undefined; });
+    await this.loading;
+  }
+
+  private async resolveIds(kind:'group'|'channel'|'user', uuids:string[]):Promise<Map<string,number>> {
+    const out = new Map<string,number>();
+    const distinct = [...new Set(uuids.filter(Boolean))];
+    for(let i=0;i<distinct.length;i+=100) {
+      const chunk = distinct.slice(i,i+100);
+      if(!chunk.length) continue;
+      const {data,error} = await this.supabase.rpc('resolve_hoviyat_peer_ids', {
+        p_entity_type:kind,
+        p_entity_ids:chunk
+      });
+      if(error) throw error;
+      for(const row of (data || []) as IdentityRow[]) {
+        const numeric = Number(row.peer_id);
+        if(Number.isSafeInteger(numeric) && numeric>0) out.set(row.entity_uuid,numeric);
+      }
+    }
+    return out;
+  }
+
+  private async loadFromSupabase():Promise<void> {
+    const {data:authData,error:authError} = await this.supabase.auth.getUser();
+    if(authError) throw authError;
+    const uid = authData.user?.id;
+    if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    this.currentUid = uid;
+
+    const [chatResult,groupResult,channelResult] = await Promise.all([
+      this.supabase.from('chats')
+        .select('id,members,member_info,last_message,last_message_at,unread_counts,last_read')
+        .contains('members',[uid])
+        .order('last_message_at',{ascending:false})
+        .limit(300),
+      this.supabase.from('groups')
+        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked')
+        .contains('members',[uid])
+        .eq('is_blocked',false)
+        .order('last_message_at',{ascending:false})
+        .limit(300),
+      this.supabase.from('channels')
+        .select('id,name,description,photo_url,owner_id,admins,subscribers,last_message,last_message_at,verified,username,is_public')
+        .contains('subscribers',[uid])
+        .order('last_message_at',{ascending:false})
+        .limit(300)
+    ]);
+    if(chatResult.error) throw chatResult.error;
+    if(groupResult.error) throw groupResult.error;
+    if(channelResult.error) throw channelResult.error;
+
+    const chats=(chatResult.data||[]) as ChatRow[];
+    const groups=(groupResult.data||[]) as GroupRow[];
+    const channels=(channelResult.data||[]) as ChannelRow[];
+    const otherUserUuids=chats.flatMap(row=>row.members.filter(member=>member!==uid));
+    const [userIds,groupIds,channelIds]=await Promise.all([
+      this.resolveIds('user',[uid,...otherUserUuids]),
+      this.resolveIds('group',groups.map(row=>row.id)),
+      this.resolveIds('channel',channels.map(row=>row.id))
+    ]);
+    const userPeerIds=[...new Set([...userIds.values()])];
+    if(userPeerIds.length) await this.users.getApiUsers(userPeerIds);
+
+    const now=Math.floor(Date.now()/1000);
+    for(const row of chats) {
+      const otherUuid=row.members.find(member=>member!==uid);
+      const numeric=otherUuid ? userIds.get(otherUuid) : undefined;
+      if(!numeric) continue;
+      const peerId=peerIdForUser(numeric);
+      const dialog:Dialog.dialog={
+        _:'dialog',
+        pFlags:{},
+        peer:{_:'peerUser',user_id:numeric},
+        peerId:peerId as any,
+        top_message:0,
+        topMessage:undefined,
+        read_inbox_max_id:0,
+        read_outbox_max_id:0,
+        unread_count:Number(row.unread_counts?.[uid]||0),
+        unread_mentions_count:0,
+        unread_reactions_count:0,
+        unread_poll_votes_count:0,
+        notify_settings:EMPTY_NOTIFY,
+        folder_id:0,
+        index_0:dateIndex(row.last_message_at)
+      };
+      this.dialogs.set(peerId,dialog);
+    }
+
+    for(const row of groups) {
+      const numeric=groupIds.get(row.id);
+      if(!numeric) continue;
+      const peerId=peerIdForGroup(numeric);
+      const chat={
+        _:'chat',
+        id:numeric,
+        title:row.name||'گروه',
+        pFlags:{},
+        photo:{_:'chatPhotoEmpty'},
+        participants_count:row.members?.length||0,
+        date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
+        version:1
+      } as Chat.chat;
+      this.chats.set(numeric,chat);
+      reconcilePeer(peerId as any,chat as any);
+      const dialog:Dialog.dialog={
+        _:'dialog', pFlags:{}, peer:{_:'peerChat',chat_id:numeric}, peerId:peerId as any,
+        top_message:0, read_inbox_max_id:0, read_outbox_max_id:0,
+        unread_count:Number(row.unread_counts?.[uid]||0), unread_mentions_count:0,
+        unread_reactions_count:0, unread_poll_votes_count:0, notify_settings:EMPTY_NOTIFY,
+        folder_id:0, index_0:dateIndex(row.last_message_at)
+      };
+      this.dialogs.set(peerId,dialog);
+    }
+
+    for(const row of channels) {
+      const numeric=channelIds.get(row.id);
+      if(!numeric) continue;
+      const peerId=peerIdForChannel(numeric);
+      const chat={
+        _:'channel',
+        id:numeric,
+        title:row.name||'کانال',
+        username:row.username||undefined,
+        pFlags:{broadcast:true,verified:row.verified||undefined},
+        photo:{_:'chatPhotoEmpty'},
+        date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
+        participants_count:row.subscribers?.length||0
+      } as Chat.channel;
+      this.chats.set(numeric,chat);
+      reconcilePeer(peerId as any,chat as any);
+      const dialog:Dialog.dialog={
+        _:'dialog', pFlags:{}, peer:{_:'peerChannel',channel_id:numeric}, peerId:peerId as any,
+        top_message:0, read_inbox_max_id:0, read_outbox_max_id:0,
+        unread_count:0, unread_mentions_count:0, unread_reactions_count:0,
+        unread_poll_votes_count:0, notify_settings:EMPTY_NOTIFY, folder_id:0,
+        index_0:dateIndex(row.last_message_at)
+      };
+      this.dialogs.set(peerId,dialog);
+    }
+
+    this.loaded=true;
+  }
+
+  getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
+  getChat(chatId:number):Chat.chat|Chat.channel|undefined { return this.chats.get(Math.abs(chatId)); }
+  getAllDialogs():Dialog.dialog[] {
+    return [...this.dialogs.values()].sort((a,b)=>(b.index_0||0)-(a.index_0||0));
+  }
+  async getDialogs(options:{offsetIndex?:number;limit?:number;filterId?:number;skipMigrated?:boolean}):Promise<{dialogs:Dialog.dialog[];count:number;isTopEnd:boolean;isEnd:boolean}>{
+    await this.fillConversations();
+    const limit=Math.max(1,Math.min(100,options.limit||20));
+    if(options.filterId===1 || (options.filterId!==undefined && options.filterId!==0)) {
+      return {dialogs:[],count:0,isTopEnd:true,isEnd:true};
+    }
+    const all=this.getAllDialogs();
+    const offsetIndex=options.offsetIndex||0;
+    const offset=offsetIndex>0?Math.max(0,all.findIndex(item=>(item.index_0||0)<offsetIndex)) : 0;
+    const dialogs=all.slice(offset,offset+limit);
+    return {dialogs,count:all.length,isTopEnd:offset===0,isEnd:offset+dialogs.length>=all.length};
+  }
+  getFolderDialogs(filterId=0):Dialog.dialog[] {
+    if(filterId===1) return [];
+    return this.getAllDialogs();
+  }
+  getFolder(filterId=0) {
+    const dialogs=this.getFolderDialogs(filterId);
+    const unreadPeerIds=new Set(dialogs.filter(d=>d.unread_count>0).map(d=>d.peerId as number));
+    return {dialogs,id:filterId,count:dialogs.length,unreadMessagesCount:dialogs.reduce((n,d)=>n+d.unread_count,0),unreadPeerIds,unreadUnmutedPeerIds:new Set(unreadPeerIds),unreadMentionsPeerIds:new Set<number>()};
+  }
+  getFolderUnreadCount(filterId=0) {
+    const folder=this.getFolder(filterId);
+    return {unreadUnmutedCount:folder.unreadUnmutedPeerIds.size,unreadCount:folder.unreadPeerIds.size,unreadMentionsCount:0};
+  }
+  getPinnedOrderForFilter():number[] { return []; }
+  isDialogsLoaded():boolean { return true; }
+  isDialogPinned():boolean { return false; }
+  getDialogIndex(dialog:Dialog.dialog):number { return dialog.index_0||0; }
+}
