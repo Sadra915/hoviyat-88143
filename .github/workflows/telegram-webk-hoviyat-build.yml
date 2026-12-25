@@ -8,6 +8,7 @@ on:
       - "telegram-webk/adapter/**"
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
+      - "scripts/verify-hoviyat-webk-dist.mjs"
       - ".github/workflows/telegram-webk-hoviyat-build.yml"
       - "supabase/migrations/*hoviyat_webk*"
 
