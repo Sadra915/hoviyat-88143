@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<title id="title">HOVIYAT — Secure Messenger</title>
+<rect width="512" height="512" rx="112" fill="#F45A00"/>
+<path fill="#fff" d="M256 70c-99 0-179 76-179 170 0 57 30 108 77 139l-17 49c-4 12 9 22 20 16l64-38c12 3 23 4 35 4 99 0 179-76 179-170S355 70 256 70Z"/>
+<g fill="none" stroke="#F45A00" stroke-width="17" stroke-linecap="round" stroke-linejoin="round">
+<path d="M202 228v-30c0-31 24-56 54-56s54 25 54 56v30"/>
+</g>
+<rect x="174" y="215" width="164" height="137" rx="27" fill="#F45A00"/>
+<circle cx="256" cy="275" r="18" fill="#fff"/>
+<path d="M256 289v23" stroke="#fff" stroke-width="15" stroke-linecap="round"/>
+</svg>
