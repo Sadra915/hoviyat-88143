@@ -22,7 +22,7 @@ assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase
 assert.ok(index.includes("if(!isHoviyatMode) await checkLastActiveAccountFromTMe()"),'Telegram t.me account restore must be disabled');
 assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported manager methods must reject');
 assert.ok(users.includes('resolve_hoviyat_peer_ids')&&users.includes('get_hoviyat_peer_users'),'user identity reads must use Supabase RPCs');
-assert.ok(dialogs.includes(".from('chats')")&&dialogs.includes(".from('groups')")&&dialogs.includes(".from('channels')"),'dialog list must read all HOVIYAT conversation tables');
+assert.ok(dialogsAdapter.includes(".from('chats')")&&dialogsAdapter.includes(".from('groups')")&&dialogsAdapter.includes(".from('channels')"),'dialog list must read all HOVIYAT conversation tables');
 
 const topbar=read('src/components/chat/topbarPlates.ts');
 const messages=read('src/lib/appManagers/appMessagesManager.ts');
