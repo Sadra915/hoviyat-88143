@@ -36,6 +36,7 @@ const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
 assert.ok(messages.includes("messages.sponsoredMessagesEmpty"),'sponsored message retrieval must return empty in HOVIYAT mode');
+assert.ok(messages.includes("VITE_HOVIYAT_MODE === 'true') return;"),'Telegram service notification updates must be ignored in HOVIYAT mode');
 assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be removed');
 assert.ok(aboutAd.includes('function showAboutAdPopup'),'ads explainer must be removed');
 assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYAT');
