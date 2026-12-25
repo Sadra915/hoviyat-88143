@@ -48,9 +48,10 @@ check(sw.includes('addEventListener("notificationclick"'), "Service Worker notif
 check(sw.includes("hoviyat-economy-push-v2"), "Service Worker cache was not refreshed.");
 
 // Commerce must remain server-guarded and paid content must be access checked.
-for (const token of ["hoviyat_platform_revenue", "platform_share", "creator_share", "get_hoviyat_paid_post_content"]) {
+for (const token of ["hoviyat_platform_revenue", "platform_share", "creator_share"]) {
   check(accountingMigration.includes(token), `Commerce accounting/security fix missing: ${token}`);
 }
+check(economyMigration.includes("get_hoviyat_paid_post_content"), "Paid content access RPC is missing.");
 check(economyMigration.includes("enable row level security"), "Commerce RLS is missing.");
 check(economyMigration.includes("admin_set_gift_catalog"), "Admin gift catalogue RPC is missing.");
 check(pushMigration.includes("service_role"), "Push Vault configuration is not service-role protected.");
