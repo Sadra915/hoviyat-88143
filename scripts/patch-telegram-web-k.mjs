@@ -214,13 +214,13 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
 patch('src/components/avatarNew.tsx', 'render the HOVIYAT logo for the official service identity', (source) => {
   const importLine = "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID} from '@appManagers/constants';";
   if(!source.includes(importLine)) throw new Error('AvatarNew peer constants import anchor changed upstream.');
-  source = source.replace(importLine, "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID, SERVICE_PEER_ID} from '@appManagers/constants';");
+  source = source.replace(importLine, "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID, SERVICE_PEER_ID} from '@appManagers/constants';\\nimport HOVIYAT_SERVICE_LOGO from '../hoviyat/assets/hoviyat-logo.svg?url';");
   const avatarMarker = '{[media(), abbreviature()].find(Boolean)}';
   if(!source.includes(avatarMarker)) throw new Error('AvatarNew media/initials slot changed upstream.');
   source = source.replace(avatarMarker, `{props.peerId === SERVICE_PEER_ID ? (
         <img
           class="avatar-photo hoviyat-service-avatar"
-          src="/assets/img/hoviyat-logo.svg"
+          src={HOVIYAT_SERVICE_LOGO}
           alt=""
           aria-hidden="true"
           loading="lazy"
@@ -312,12 +312,21 @@ for(const file of [
   'assets/icons/loginlogomobile.svg',
   'public/assets/img/logo.svg',
   'public/assets/img/hoviyat-logo.svg',
-  'public/assets/img/logo_512.svg'
+  'public/assets/img/logo_512.svg',
+  'src/hoviyat/assets/hoviyat-logo.svg'
 ]) {
   const full = path.join(sourceRoot,file);
   fs.mkdirSync(path.dirname(full),{recursive:true});
   fs.writeFileSync(full,hoviyatLogo,'utf8');
 }
-console.log('[HOVIYAT] HOVIYAT logo assets installed and Telegram sponsored UI removed.');
+
+// Vite's Web K production configuration disables publicDir copying. Use a bundled URL for
+// the avatar image and an inline data URL for browser/Apple favicons so no external logo path is broken.
+const logoDataUrl = 'data:image/svg+xml,' + encodeURIComponent(hoviyatLogo);
+const indexPath = path.join(sourceRoot,'index.html');
+let brandedIndex = fs.readFileSync(indexPath,'utf8');
+brandedIndex = brandedIndex.replaceAll('href="assets/img/hoviyat-logo.svg"', 'href="' + logoDataUrl + '"');
+fs.writeFileSync(indexPath,brandedIndex,'utf8');
+console.log('[HOVIYAT] HOVIYAT SVG is bundled and favicon paths are self-contained.');
 
 console.log('[HOVIYAT] Adapter copied and worker/auth boundary patched.');
