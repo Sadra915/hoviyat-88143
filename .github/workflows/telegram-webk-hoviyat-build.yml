@@ -70,6 +70,10 @@ jobs:
           VITE_SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVqZnRnenJyanR0bnRic2Fwamd6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNjU5NjYsImV4cCI6MjEwMDg0MTk2Nn0.NA6WRZskB9cfSqNkAWCsAdqF-iofEHAEE-YsY3lYuUM"
         run: pnpm exec vite build
 
+      - name: Verify the emitted HOVIYAT logo, favicon, ads removal and system chat
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: node "$GITHUB_WORKSPACE/scripts/verify-hoviyat-webk-dist.mjs" dist
+
       - name: Upload HOVIYAT-mode original UI build
         uses: actions/upload-artifact@v4
         with:
