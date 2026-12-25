@@ -1415,7 +1415,7 @@ $("#googleSignupBtn")?.addEventListener("click",handleGoogleAuth);
 /* ==================== تنظیمات نسل جدید ==================== */
 
 const SETTINGS_INDEX = [
-  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
+  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
 ];
 
 function settingsEsc(v){ return escapeHtml(String(v ?? "")); }
@@ -1483,7 +1483,23 @@ async function renderSettingsDetail(key){
       html+=`<div class="settings-detail-grid">${settingToggle("ai_chat_enabled","AI Chat",p.ai_chat_enabled!==false)}${settingToggle("ai_voice_enabled","Voice Assistant",p.ai_voice_enabled!==false)}${settingToggle("ai_summaries_enabled","AI Summaries",p.ai_summaries_enabled!==false)}${settingToggle("ai_suggestions_enabled","AI Suggestions",p.ai_suggestions_enabled!==false)}</div><div class="settings-api-status"><b>API</b><span id="aiApiStatus">در حال بررسی…</span></div><button class="btn-primary full" id="saveAiDetail">ذخیره تنظیمات AI</button>`;
     } else if(key==="notifications"){
       const p=await getAppPrefs(); const n=p.notification_preferences||{};
-      html+=`<div class="settings-detail-grid">${settingToggle("n_messages","پیام‌ها",n.messages!==false)}${settingToggle("n_calls","تماس‌ها",n.calls!==false)}${settingToggle("n_stories","Stories",n.stories!==false)}${settingToggle("n_reactions","واکنش‌ها",n.reactions!==false)}${settingToggle("n_mentions","Mentions",n.mentions!==false)}${settingToggle("n_ai","AI",n.ai!==false)}${settingToggle("n_security","اعلان‌های امنیتی",n.security!==false)}${settingToggle("quiet_hours_enabled","Quiet Hours",p.quiet_hours_enabled===true)}</div><button class="btn-primary full" id="saveNotificationsDetail">ذخیره اعلان‌ها</button>`;
+      html+=`<div class="settings-detail-grid">
+        ${settingToggle("notifications_enabled","فعال‌بودن همه اعلان‌ها",p.notifications_enabled!==false)}
+        ${settingToggle("n_messages","پیام‌ها",n.messages!==false)}
+        ${settingToggle("n_calls","تماس‌ها",n.calls!==false)}
+        ${settingToggle("n_stories","استوری‌ها",n.stories!==false)}
+        ${settingToggle("n_reactions","واکنش‌ها",n.reactions!==false)}
+        ${settingToggle("n_mentions","منشن‌ها",n.mentions!==false)}
+        ${settingToggle("n_ai","هوش مصنوعی",n.ai!==false)}
+        ${settingToggle("n_security","اعلان‌های امنیتی",n.security!==false)}
+        ${settingToggle("quiet_hours_enabled","ساعات سکوت",p.quiet_hours_enabled===true)}
+      </div>
+      <div class="settings-form-grid">
+        <div class="settings-item"><label for="quietHoursStart">شروع ساعات سکوت</label><input id="quietHoursStart" type="time" value="${settingsEsc(String(p.quiet_hours_start||"22:00").slice(0,5))}"></div>
+        <div class="settings-item"><label for="quietHoursEnd">پایان ساعات سکوت</label><input id="quietHoursEnd" type="time" value="${settingsEsc(String(p.quiet_hours_end||"08:00").slice(0,5))}"></div>
+      </div>
+      <p class="settings-info">اعلان‌های جدید در مرکز اعلان هویت به‌صورت زنده به‌روزرسانی می‌شوند؛ ساعات سکوت برای جلوگیری از مزاحمت اعلان‌های فوری در لایهٔ تحویل سیستم در نظر گرفته می‌شود.</p>
+      <button class="btn-primary full" id="saveNotificationsDetail">ذخیره اعلان‌ها</button>`;
     } else if(key==="appearance"){
       const p=await getAppPrefs();
       html+=`${settingSelect("theme","تم برنامه",document.documentElement.dataset.theme||"system",[["light","روشن"],["dark","تیره"],["system","سیستم"]])}${settingSelect("font_scale","اندازه متن",p.font_scale||"normal",[["small","کوچک"],["normal","عادی"],["large","بزرگ"],["xlarge","خیلی بزرگ"]])}${settingSelect("motion","حرکت",p.animation_pack||"mega",[["mega","کامل"],["reduced","کاهش‌یافته"],["off","خاموش"]])}<button class="btn-primary full" id="saveAppearanceDetail">ذخیره ظاهر</button>`;
@@ -1510,7 +1526,21 @@ async function bindSettingsDetail(key){
   if(key==="devices"){const sessions=await security.listMySessions();const h=$("#settingsDevicesHolder");h.innerHTML=sessions.length?sessions.map(s=>`<div class="security-row"><div><strong>${settingsEsc(s.device_label)}</strong>${s.isCurrent?' <span class="verified-badge">دستگاه فعلی</span>':''}<br><small>${new Date(s.last_active_at).toLocaleString("fa-IR")}</small></div>${s.isCurrent?'':`<button class="btn-outline small danger" data-revoke="${settingsEsc(s.device_id)}">خروج</button>`}</div>`).join(""):`<p class="empty-hint">نشستی ثبت نشده.</p>`;h.querySelectorAll("[data-revoke]").forEach(b=>b.addEventListener("click",async()=>{await security.revokeSession(b.dataset.revoke);await renderSettingsDetail("devices");}));$("#logoutOtherDevicesBtn")?.addEventListener("click",async()=>{for(const s of sessions.filter(x=>!x.isCurrent))await security.revokeSession(s.device_id);toast("از دستگاه‌های دیگر خارج شدی","success");await renderSettingsDetail("devices");});}
   if(key==="storage"){const {data,error}=await supabase.rpc("get_my_storage_usage");const h=$("#storageSummary");if(error)h.innerHTML=`<p class="settings-info">${settingsEsc(error.message)}</p>`;else{const fmt=n=>{n=Number(n||0);if(n<1024*1024)return `${Math.round(n/1024)} KB`;if(n<1024**3)return `${(n/1024**2).toFixed(1)} MB`;return `${(n/1024**3).toFixed(2)} GB`};h.innerHTML=`<div class="storage-total"><b>${fmt(data?.total_bytes)}</b><span>${data?.items||0} فایل/رسانه</span></div><div class="storage-bars"><span>تصویر ${fmt(data?.images_bytes)}</span><span>ویدئو ${fmt(data?.videos_bytes)}</span><span>صدا ${fmt(data?.audio_bytes)}</span><span>فایل ${fmt(data?.files_bytes)}</span></div>`;}$("#clearCacheBtn")?.addEventListener("click",async()=>{try{const keys=Object.keys(localStorage).filter(k=>!k.startsWith("sb-"));keys.forEach(k=>localStorage.removeItem(k));if("caches" in window){for(const k of await caches.keys())await caches.delete(k);}toast("Cache محلی پاک شد","success");}catch{toast("پاک‌سازی Cache کامل نشد","error");}});}
   if(key==="ai"){const status=$("#aiApiStatus");try{const {data}=await supabase.functions.invoke("hoviyat-ai",{body:{mode:"last",messages:[]}});status.textContent=data?.configured===false?"API Secret تنظیم نشده، fallback فعال است":"متصل";}catch{status.textContent="در دسترس نیست"}$("#saveAiDetail")?.addEventListener("click",async()=>{const p={};["ai_chat_enabled","ai_voice_enabled","ai_summaries_enabled","ai_suggestions_enabled"].forEach(id=>p[id]=$("[data-detail-toggle='"+id+"']").getAttribute("aria-pressed")==="true");await saveAppPrefs(p);toast("تنظیمات AI ذخیره شد","success");});}
-  if(key==="notifications")$("#saveNotificationsDetail")?.addEventListener("click",async()=>{const n={};["messages","calls","stories","reactions","mentions","ai","security"].forEach(k=>n[k]=$("[data-detail-toggle='n_"+k+"']").getAttribute("aria-pressed")==="true");const p={notification_preferences:n,quiet_hours_enabled:$("[data-detail-toggle='quiet_hours_enabled']").getAttribute("aria-pressed")==="true"};await saveAppPrefs(p);toast("اعلان‌ها ذخیره شد","success");});
+  if(key==="notifications")$("#saveNotificationsDetail")?.addEventListener("click",async()=>{
+    const n={};
+    ["messages","calls","stories","reactions","mentions","ai","security"].forEach(k=>n[k]=$("[data-detail-toggle='n_"+k+"']").getAttribute("aria-pressed")==="true");
+    const start=$("#quietHoursStart")?.value||"22:00";
+    const end=$("#quietHoursEnd")?.value||"08:00";
+    const prefs={
+      notifications_enabled:$("[data-detail-toggle='notifications_enabled']").getAttribute("aria-pressed")==="true",
+      notification_preferences:n,
+      quiet_hours_enabled:$("[data-detail-toggle='quiet_hours_enabled']").getAttribute("aria-pressed")==="true",
+      quiet_hours_start:start,
+      quiet_hours_end:end
+    };
+    await saveAppPrefs(prefs);
+    toast("تنظیمات اعلان‌ها ذخیره شد","success");
+  });
   if(key==="appearance")$("#saveAppearanceDetail")?.addEventListener("click",async()=>{const theme=$("#detail_theme").value;const scale=$("#detail_font_scale").value;const motion=$("#detail_motion").value;await saveAppPrefs({font_scale:scale,animation_pack:motion});if(theme!=="system")document.documentElement.dataset.theme=theme;else document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";toast("ظاهر ذخیره شد","success");});
   if(key==="chat")$("#saveChatDetail")?.addEventListener("click",async()=>{const p={enter_to_send:$("[data-detail-toggle='enter_to_send']").getAttribute("aria-pressed")==="true",media_autoplay:$("[data-detail-toggle='media_autoplay']").getAttribute("aria-pressed")==="true",bubble_style:$("#detail_bubble_style").value,chat_wallpaper:$("#detail_chat_wallpaper").value};await saveAppPrefs(p);toast("تنظیمات گفتگو ذخیره شد","success");});
   if(key==="network")$("#saveNetworkDetail")?.addEventListener("click",async()=>{await saveAppPrefs({data_saver:$("[data-detail-toggle='data_saver']").getAttribute("aria-pressed")==="true",media_quality:$("#detail_media_quality").value});toast("تنظیمات شبکه ذخیره شد","success");});
@@ -2032,6 +2062,18 @@ $("#secretComposerForm").addEventListener("submit", async e => {
 
 
 /* ==================== اعلان‌های اجتماعی ==================== */
+window.addEventListener("hoviyat:notification", (event) => {
+  const item = event.detail || {};
+  let message = "اعلان جدید از هویت";
+  if (item.type === "admin_stars_grant") message = `🎁 ${Number(item.metadata?.amount||0).toLocaleString("fa-IR")} استارز جدید دریافت کردی.`;
+  else if (item.type === "admin_premium_grant") message = "💎 اشتراک پرمیوم هویت برایت فعال شد.";
+  else if (item.type === "admin_premium_revoke") message = "اشتراک پرمیوم هویت تغییر کرد.";
+  else if (item.type === "group_message") message = `پیام جدید در گروه ${item.metadata?.group_name||"هویت"}`;
+  else if (item.type === "new_message") message = "پیام جدید دریافت کردی.";
+  else if (item.type === "story_like") message = "استوری‌ات پسندیده شد.";
+  else if (item.type === "story_reply") message = "به استوری‌ات پاسخ داده شد.";
+  if (document.visibilityState === "visible") toast(message, "info");
+});
 $("#notificationsBtn")?.addEventListener("click", async () => {
   const modal = $("#notificationsModal");
   modal.hidden = false;
