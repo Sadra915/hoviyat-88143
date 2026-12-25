@@ -46,6 +46,12 @@ check(!push.includes("vapidPrivateKey") && !push.includes("webhookToken"), "Priv
 check(sw.includes('addEventListener("push"'), "Service Worker push handler missing.");
 check(sw.includes('addEventListener("notificationclick"'), "Service Worker notification click handler missing.");
 check(sw.includes("hoviyat-economy-push-v2"), "Service Worker cache was not refreshed.");
+check(app.includes('n_economy'), "Economy notification category is not user-configurable.");
+check(app.includes('timezone:Intl.DateTimeFormat().resolvedOptions().timeZone'), "Quiet-hours timezone is not saved.");
+check(stories.includes("notification_preferences?.[category] === false"), "Foreground notification category preferences are not enforced.");
+check(stories.includes("paid_post_refund"), "Paid-post refunds are not displayed in notifications.");
+check(accountingMigration.includes("get_hoviyat_target_boost_status"), "Boost target status RPC missing.");
+check(accountingMigration.includes("v_share := floor"), "Paid-post creator share calculation missing.");
 
 // Commerce must remain server-guarded and paid content must be access checked.
 for (const token of ["hoviyat_platform_revenue", "platform_share", "creator_share"]) {
