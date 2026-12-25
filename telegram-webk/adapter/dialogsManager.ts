@@ -5,7 +5,7 @@ import type {HoviyatUsersManager} from './usersManager';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
-type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; members:string[]; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean};
+type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; members:string[]; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>};
 type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; subscribers:string[]; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean};
 
 const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, show_previews:true, silent:false};
@@ -23,6 +23,10 @@ export class HoviyatDialogsManager {
   private dialogs = new Map<number, Dialog.dialog>();
   private chats = new Map<number, Chat.chat|Chat.channel>();
   private entityUuidByPeerId = new Map<number,string>();
+  private membersByChatId = new Map<number,Set<string>>();
+  private adminsByChatId = new Map<number,Set<string>>();
+  private ownersByChatId = new Map<number,string>();
+  private permissionsByChatId = new Map<number,Record<string,boolean>>();
   private loaded = false;
   private loading?: Promise<void>;
 
@@ -65,6 +69,7 @@ export class HoviyatDialogsManager {
     if(authError) throw authError;
     const uid = authData.user?.id;
     if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    (this as any).currentUid=uid;
 
     const [chatResult,groupResult,channelResult] = await Promise.all([
       this.supabase.from('chats')
@@ -73,7 +78,7 @@ export class HoviyatDialogsManager {
         .order('last_message_at',{ascending:false})
         .limit(300),
       this.supabase.from('groups')
-        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked')
+        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions')
         .contains('members',[uid])
         .eq('is_blocked',false)
         .order('last_message_at',{ascending:false})
@@ -130,6 +135,10 @@ export class HoviyatDialogsManager {
       const numeric=groupIds.get(row.id);
       if(!numeric) continue;
       const peerId=peerIdForGroup(numeric);
+      this.membersByChatId.set(numeric,new Set(row.members||[]));
+      this.adminsByChatId.set(numeric,new Set(row.admins||[]));
+      this.ownersByChatId.set(numeric,row.owner_id);
+      this.permissionsByChatId.set(numeric,row.permissions||{});
       const chat={
         _:'chat',
         id:numeric,
@@ -156,6 +165,10 @@ export class HoviyatDialogsManager {
       const numeric=channelIds.get(row.id);
       if(!numeric) continue;
       const peerId=peerIdForChannel(numeric);
+      this.membersByChatId.set(numeric,new Set(row.subscribers||[]));
+      this.adminsByChatId.set(numeric,new Set(row.admins||[]));
+      this.ownersByChatId.set(numeric,row.owner_id);
+      this.permissionsByChatId.set(numeric,{});
       const chat={
         _:'channel',
         id:numeric,
@@ -194,6 +207,42 @@ export class HoviyatDialogsManager {
   }
   getChat(chatId:number):Chat.chat|Chat.channel|undefined {
     return this.chats.get(Math.abs(chatId));
+  }
+  getPeerUuid(peerId:number):string|undefined {
+    return this.entityUuidByPeerId.get(Math.abs(peerId));
+  }
+  isChannel(chatId:number):boolean { return this.chats.get(Math.abs(chatId))?._==='channel'; }
+  isBroadcast(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.broadcast); }
+  isForum(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.forum); }
+  isMegagroup(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.megagroup); }
+  isInChat(chatId:number,userPeerId?:number):boolean {
+    const memberUuid=userPeerId===undefined
+      ? undefined
+      : this.entityUuidByPeerId.get(Math.abs(Number(userPeerId)));
+    const members=this.membersByChatId.get(Math.abs(chatId));
+    if(!members) return false;
+    if(userPeerId===undefined) return members.size>0;
+    return Boolean(memberUuid&&members.has(memberUuid));
+  }
+  hasRights(chatId:number,right:string):boolean {
+    const id=Math.abs(chatId);
+    const owner=this.ownersByChatId.get(id);
+    const admins=this.adminsByChatId.get(id);
+    const members=this.membersByChatId.get(id);
+    const selfUuid=(this as any).currentUid as string|undefined;
+    if(!members||!selfUuid) return false;
+    if(owner===selfUuid||admins?.has(selfUuid)) return true;
+    const permissions=this.permissionsByChatId.get(id)||{};
+    const aliases:Record<string,string>={send_plain:'send_messages',send_media:'media',edit_messages:'edit_messages',delete_messages:'delete_messages',pin_messages:'pin_messages'};
+    return Boolean(permissions[aliases[right]||right]);
+  }
+  isDialogMember(peerId:number):boolean {
+    const info=this.getConversationInfo(peerId);
+    if(!info) return false;
+    if(info.kind==='user') return true;
+    const numeric=Math.abs(peerId);
+    const selfUuid=(this as any).currentUid as string|undefined;
+    return Boolean(selfUuid&&this.membersByChatId.get(numeric)?.has(selfUuid));
   }
   getAllDialogs():Dialog.dialog[] {
     return [...this.dialogs.values()].sort((a,b)=>(b.index_0||0)-(a.index_0||0));
