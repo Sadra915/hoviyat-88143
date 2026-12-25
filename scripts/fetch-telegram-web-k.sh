@@ -21,7 +21,7 @@ fi
 echo "[HOVIYAT] Fetching Telegram Web K at $REF"
 git clone --filter=blob:none --no-checkout "$REPO_URL" "$DEST"
 git -C "$DEST" sparse-checkout init --cone
-git -C "$DEST" sparse-checkout set src public assets scripts patches
+git -C "$DEST" sparse-checkout set src public assets scripts patches e2e
 git -C "$DEST" fetch --depth 1 origin "$REF"
 git -C "$DEST" checkout --detach FETCH_HEAD
 
