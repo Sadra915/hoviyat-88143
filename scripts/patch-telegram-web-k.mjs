@@ -787,6 +787,224 @@ patch('src/components/popups/chatWallPaperPreview.tsx', 'clean up cancelled HOVI
   return source;
 });
 
+
+patch('src/components/popups/stars.tsx', 'use HOVIYAT Stars ledger and top-up requests inside the native Stars popup', (source) => {
+  const importMarker = "import wrapLocalSticker from '@components/wrappers/localSticker';";
+  if(!source.includes(importMarker)) throw new Error('Stars local sticker import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\\nimport {hoviyatSupabase} from '../../hoviyat/supabaseClient';");
+
+  const clickAnchor = "                  busy = true;\\n\\n                  const purpose: InputStorePaymentPurpose =";
+  if(!source.includes(clickAnchor)) throw new Error('Stars purchase click anchor changed upstream.');
+  const hoviyatBranch = [
+    "                  busy = true;",
+    "                  if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "                    try {",
+    "                      if(options.giftPeerId) {",
+    "                        const recipientUuid = await managers.appUsersManager.getHoviyatUserUuid(options.giftPeerId.toUserId());",
+    "                        const {error} = await hoviyatSupabase.rpc('transfer_hoviyat_stars', {",
+    "                          p_recipient_id: recipientUuid,",
+    "                          p_amount: Number(option.stars),",
+    "                          p_note: 'هدیه استارز از پنجره Stars هویت',",
+    "                          p_operation_id: crypto.randomUUID()",
+    "                        });",
+    "                        if(error) throw error;",
+    "                        toastNew({langPackKey: 'HOVIYAT.StarsSent'});",
+    "                        options.onTopup?.(Number(option.stars));",
+    "                      } else {",
+    "                        const packageKey = String((option as any).hoviyat_package_key || option.store_product || '');",
+    "                        if(!packageKey) throw new Error('HOVIYAT_STARS_PACKAGE_KEY_MISSING');",
+    "                        const {error} = await hoviyatSupabase.rpc('create_hoviyat_stars_topup_request', {",
+    "                          p_package_key: packageKey,",
+    "                          p_note: 'درخواست شارژ از پنجره Stars هویت'",
+    "                        });",
+    "                        if(error) throw error;",
+    "                        toastNew({langPackKey: 'HOVIYAT.StarsTopupRequested'});",
+    "                      }",
+    "                    } catch(error) {",
+    "                      console.warn('[HOVIYAT] Stars operation failed:', error);",
+    "                      toastNew({langPackKey: 'Error.AnError'});",
+    "                    } finally {",
+    "                      busy = false;",
+    "                    }",
+    "                    return;",
+    "                  }",
+    "",
+    "                  const purpose: InputStorePaymentPurpose ="
+  ].join('\\n');
+  source = source.replace(clickAnchor, hoviyatBranch);
+
+  const priceLine = "{paymentsWrapCurrencyAmount(option.amount, option.currency)}";
+  if(!source.includes(priceLine)) throw new Error('Stars package price display anchor changed upstream.');
+  source = source.replace(priceLine, "{(option as any).hoviyat_price_label || paymentsWrapCurrencyAmount(option.amount, option.currency)}");
+  return source;
+});
+
+patch('src/components/popups/sendGift.tsx', 'send Star Gifts and Premium Gifts through the HOVIYAT economy ledger', (source) => {
+  const importMarker = "import rootScope from '@lib/rootScope';";
+  if(!source.includes(importMarker)) throw new Error('Send Gift root scope import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\\nimport {hoviyatSupabase} from '../../hoviyat/supabaseClient';\\nimport {toastNew} from '@components/toast';");
+
+  const submitAnchor = "    setSending(true);\\n    let invoice: InputInvoice;";
+  if(!source.includes(submitAnchor)) throw new Error('Send Gift submit anchor changed upstream.');
+  const submitReplacement = [
+    "    setSending(true);",
+    "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "      try {",
+    "        const recipientUuid = await managers.appUsersManager.getHoviyatUserUuid(props.peerId.toUserId());",
+    "        const note = String((textWithEntities() as any)?.text || '').slice(0,240);",
+    "        if(props.chosenGift.type === 'stargift') {",
+    "          const gift = props.chosenGift.raw as any;",
+    "          const giftKey = String(gift.hoviyat_gift_key || '');",
+    "          if(!giftKey) throw new Error('HOVIYAT_GIFT_KEY_MISSING');",
+    "          const {error} = await hoviyatSupabase.rpc('send_hoviyat_gift', {",
+    "            p_recipient_id: recipientUuid,",
+    "            p_gift_key: giftKey,",
+    "            p_note: note,",
+    "            p_operation_id: crypto.randomUUID()",
+    "          });",
+    "          if(error) throw error;",
+    "          const chatText = [String(gift.hoviyat_emoji || '🎁') + ' ' + String(gift.title || 'هدیه هویت'), note].filter(Boolean).join('\\n');",
+    "          await managers.appMessagesManager.sendText({peerId: props.peerId, text: chatText}).catch(() => undefined);",
+    "          toastNew({langPackKey: 'HOVIYAT.GiftSent'});",
+    "        } else {",
+    "          const planKey = String((props.chosenGift.raw as any).hoviyat_plan_key || '');",
+    "          if(!planKey) throw new Error('HOVIYAT_PREMIUM_PLAN_MISSING');",
+    "          const {error} = await hoviyatSupabase.rpc('gift_hoviyat_premium', {",
+    "            p_recipient_id: recipientUuid,",
+    "            p_plan_key: planKey,",
+    "            p_note: note,",
+    "            p_operation_id: crypto.randomUUID()",
+    "          });",
+    "          if(error) throw error;",
+    "          toastNew({langPackKey: 'HOVIYAT.PremiumGiftSent'});",
+    "        }",
+    "        props.onClose();",
+    "      } catch(error) {",
+    "        console.warn('[HOVIYAT] Gift send failed:', error);",
+    "        setSending(false);",
+    "        toastNew({langPackKey: 'Error.AnError'});",
+    "      }",
+    "      return;",
+    "    }",
+    "    let invoice: InputInvoice;"
+  ].join('\\n');
+  source = source.replace(submitAnchor, submitReplacement);
+  return source;
+});
+
+patch('src/components/stargifts/stargiftsGrid.tsx', 'play the original bundled Telegram Lottie gift assets for HOVIYAT catalog gifts', (source) => {
+  const importMarker = "import styles from '@components/stargifts/stargiftsGrid.module.scss';";
+  if(!source.includes(importMarker)) throw new Error('Star gifts grid styles import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\\nimport wrapLocalSticker from '@components/wrappers/localSticker';");
+
+  const renderCall = "    props.renderer.renderSticker(props.item.sticker, stickerRef);\\n    props.renderer.observeAnimated(stickerRef);";
+  if(!source.includes(renderCall)) throw new Error('Star gift sticker render anchor changed upstream.');
+  source = source.replace(renderCall, [
+    "    const hoviyatAsset = (props.item as any).hoviyat_animation_asset as string | undefined;",
+    "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true' && hoviyatAsset) {",
+    "      void wrapLocalSticker({",
+    "        container: stickerRef,",
+    "        assetName: hoviyatAsset as any,",
+    "        width: 120,",
+    "        height: 120,",
+    "        loop: false,",
+    "        autoplay: true",
+    "      }).catch(() => { stickerRef.textContent = String((props.item as any).hoviyat_emoji || '🎁'); });",
+    "    } else {",
+    "      props.renderer.renderSticker(props.item.sticker, stickerRef);",
+    "      props.renderer.observeAnimated(stickerRef);",
+    "    }"
+  ].join('\\n'));
+  return source;
+});
+
+patch('src/components/chat/bubbles/starGift.tsx', 'render HOVIYAT gifts with the bundled animated Star Gift visual in the native service bubble', (source) => {
+  const importMarker = "import {createMemo} from 'solid-js';";
+  if(!source.includes(importMarker)) throw new Error('Star Gift bubble Solid import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker.replace('createMemo','createMemo, onMount') + "\\nimport wrapLocalSticker from '@components/wrappers/localSticker';");
+
+  const stickerBlock = [
+    "      <StickerTsx",
+    "        class={/* @once */ styles.sticker}",
+    "        sticker={props.gift.sticker}",
+    "        width={120}",
+    "        height={120}",
+    "        extraOptions={props.wrapStickerOptions}",
+    "      />"
+  ].join('\\n');
+  if(!source.includes(stickerBlock)) throw new Error('Star Gift bubble sticker block changed upstream.');
+  const newBlock = [
+    "      {(props.gift as any).hoviyat_animation_asset ? (",
+    "        <HoviyatStarGiftAnimation gift={props.gift as any} />",
+    "      ) : (",
+    stickerBlock,
+    "      )}"
+  ].join('\\n');
+  source = source.replace(stickerBlock,newBlock);
+
+  const functionMarker = "export function StarGiftBubble(props: {";
+  if(!source.includes(functionMarker)) throw new Error('Star Gift bubble component anchor missing.');
+  const helper = [
+    "function HoviyatStarGiftAnimation(props: {gift: any}) {",
+    "  let container!: HTMLDivElement;",
+    "  onMount(() => {",
+    "    void wrapLocalSticker({",
+    "      container,",
+    "      assetName: props.gift.hoviyat_animation_asset as any,",
+    "      width: 120,",
+    "      height: 120,",
+    "      loop: false,",
+    "      autoplay: true",
+    "    }).catch(() => { container.textContent = String(props.gift.hoviyat_emoji || '🎁'); });",
+    "  });",
+    "  return <div ref={container} class={styles.sticker} aria-label={String(props.gift.hoviyat_emoji || 'هدیه هویت')} />;",
+    "}",
+    ""
+  ].join('\\n');
+  source = source.replace(functionMarker,helper+functionMarker);
+  return source;
+});
+
+patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests before opening the original PremiumBot flow', (source) => {
+  const importMarker = "import rootScope from '@lib/rootScope';";
+  if(!source.includes(importMarker)) throw new Error('Premium popup root scope import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\\nimport {toastNew} from '@components/toast';");
+
+  const acceptedCall = "    data.managers.appPaymentsManager.reportPremiumPromoAccepted();\\n    props.close(() => {";
+  if(!source.includes(acceptedCall)) throw new Error('Premium purchase action anchor changed upstream.');
+  source = source.replace(acceptedCall, [
+    "    data.managers.appPaymentsManager.reportPremiumPromoAccepted();",
+    "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "      const selected = option();",
+    "      const planKey = String((selected as any)?.hoviyat_plan_key || '');",
+    "      void data.managers.appPaymentsManager.createPremiumPurchaseRequest(planKey).then(() => {",
+    "        props.close(() => hotReloadGuard.appImManager.openUrl(selected?.bot_url || 'https://t.me/PremiumBot'));",
+    "        toastNew({langPackKey: 'HOVIYAT.PremiumRequestCreated'});",
+    "      }).catch((error: unknown) => {",
+    "        buying = false;",
+    "        console.warn('[HOVIYAT] Premium request failed:', error);",
+    "        toastNew({langPackKey: 'Error.AnError'});",
+    "      });",
+    "      return;",
+    "    }",
+    "    props.close(() => {"
+  ].join('\\n'));
+  return source;
+});
+
+patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the original language dictionary', (source) => {
+  const marker = "'AppName': 'هویت',";
+  if(!source.includes(marker)) throw new Error('HOVIYAT AppName locale marker changed upstream.');
+  return source.replace(marker, [
+    marker,
+    "  'HOVIYAT.StarsSent': 'استارز با موفقیت ارسال شد.',",
+    "  'HOVIYAT.StarsTopupRequested': 'درخواست شارژ ثبت شد و پس از تأیید مدیریت به موجودی اضافه می‌شود.',",
+    "  'HOVIYAT.GiftSent': 'هدیه با موفقیت ارسال شد.',",
+    "  'HOVIYAT.PremiumGiftSent': 'هدیه پرمیوم برای کاربر ثبت شد.',",
+    "  'HOVIYAT.PremiumRequestCreated': 'درخواست پرمیوم ثبت شد؛ ادامه خرید در PremiumBot انجام می‌شود.',"
+  ].join('\\n'));
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
