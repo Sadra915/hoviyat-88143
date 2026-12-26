@@ -221,6 +221,19 @@ export class HoviyatDialogsManager {
     this.loaded=true;
   }
 
+  async refreshFromSupabase():Promise<void> {
+    if(this.loading) await this.loading;
+    this.loaded=false;
+    this.dialogs.clear();
+    this.chats.clear();
+    this.entityUuidByPeerId.clear();
+    this.membersByChatId.clear();
+    this.adminsByChatId.clear();
+    this.ownersByChatId.clear();
+    this.permissionsByChatId.clear();
+    await this.fillConversations();
+  }
+
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
   getConversationInfo(peerId:number):{kind:'user'|'group'|'channel'|'system';entityUuid:string}|undefined {
     if(peerId===SERVICE_PEER_ID) return {kind:'system',entityUuid:'hoviyat-system'};
