@@ -608,21 +608,13 @@ patch('src/lib/rootScope.ts', 'keep HOVIYAT root-scope events local and never fo
 });
 
 
-patch('src/components/sidebarLeft/tabs/settings.tsx', 'add HOVIYAT Mini Apps and replace Telegram Premium/Stars popups with HOVIYAT commerce', (source) => {
+patch('src/components/sidebarLeft/tabs/settings.tsx', 'preserve original Web K Mini App UI and route Premium/Stars through HOVIYAT commerce', (source) => {
   const marker = "import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';";
   if(!source.includes(marker)) throw new Error('Settings imports anchor changed upstream.');
-  source = source.replace(marker, marker + "\nimport {openHoviyatMiniApps} from '@/hoviyat/miniAppsUi';\nimport {openHoviyatPremium} from '@/hoviyat/premiumUi';");
+  source = source.replace(marker, marker + "\nimport {openHoviyatPremium} from '@/hoviyat/premiumUi';");
 
   const profileRow = "          <Row clickable={onDevicesClick}>";
   if(!source.includes(profileRow)) throw new Error('Settings devices row anchor changed upstream.');
-  source = source.replace(profileRow, [
-    "          <Row clickable={() => void openHoviyatMiniApps()}>",
-    "            <Row.Icon icon=\"apps\" />",
-    "            <Row.Title>مینی‌اپ‌های هویت</Row.Title>",
-    "          </Row>",
-    profileRow
-  ].join('\n'));
-
   const premiumAction = "<Row clickable={() => hotReloadGuard.showPremiumPopup()}>";
   if(!source.includes(premiumAction)) throw new Error('Settings Premium row anchor changed upstream.');
   source = source.replace(premiumAction, "<Row clickable={() => void openHoviyatPremium()}>");
