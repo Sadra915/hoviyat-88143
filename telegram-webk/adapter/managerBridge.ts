@@ -5,6 +5,9 @@ import {HoviyatMessagesManager} from './messagesManager';
 import {dispatchHoviyatStateManager} from './stateStore';
 import {HoviyatFiltersManager} from './filtersManager';
 import {HoviyatNotificationsManager} from './notificationsManager';
+import {HoviyatPrivacyManager} from './privacyManager';
+import {HoviyatAccountManager} from './accountManager';
+import {HoviyatThemesManager} from './themesManager';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
   readonly code='HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
@@ -45,7 +48,10 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   ],
   appNotificationsManager:[
     'getNotifyPeerTypeSettings','getNotifySettings','isMuted','isPeerLocalMuted','isPeerLocalSoundOff',
-    'isPeerSoundOff','setPeerSoundOff','editNotifySettings'
+    'isPeerSoundOff','setPeerSoundOff','editNotifySettings','updateNotifySettings',
+    'generateLocalNotifySettingsUpdate','getNotifyExceptions','resetNotifySettings',
+    'resetPeersNotifySettings','getContactSignUpNotification','setContactSignUpNotification',
+    'getReactionsNotifySettings','setReactionsNotifySettings'
   ],
   filtersStorage:[
     'getDialogFiltersToStart','getDialogFilters','getFilter','getFilters','syncDialogFilters',
@@ -55,18 +61,55 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   ]
 } as const;
 
+export const HOVIYAT_APP_PRIVACY_METHODS=[
+  'getPrivacy','setPrivacy','getGlobalPrivacySettings','setGlobalPrivacySettings',
+  'getDefaultAutoDeletePeriod','setDefaultAutoDeletePeriod','setAutoDeletePeriodFor',
+  'getContentSettings','setContentSettings','isSensitiveBlocked','getIgnoredRestrictionReasons','notifyAgeVerified'
+] as const;
+
+export const HOVIYAT_APP_ACCOUNT_METHODS=[
+  'getAuthorizations','getAuthorizationTTL','setAuthorizationTTL','getAccountTTL','setAccountTTL',
+  'resetAuthorization','resetAuthorizations','changeAuthorizationSettings','confirmUnconfirmedAuthorization',
+  'syncCurrentDeviceSession','getAuthorizationSessionStatus'
+] as const;
+
+export const HOVIYAT_APP_THEMES_METHODS=[
+  'getWallPapers','setChatTheme','getUniqueGiftChatThemes'
+] as const;
+
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
 const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
 const filtersManager=new HoviyatFiltersManager(dialogsManager,usersManager);
 const notificationsManager=new HoviyatNotificationsManager(dialogsManager);
-const methodSets=new Map<string,Set<string>>(
-  Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)])
-);
+const privacyManager=new HoviyatPrivacyManager(hoviyatSupabase);
+const accountManager=new HoviyatAccountManager(hoviyatSupabase);
+const themesManager=new HoviyatThemesManager(hoviyatSupabase);
+const methodSets=new Map<string,Set<string>>([
+  Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)]),
+  ['appPrivacyManager',new Set<string>(HOVIYAT_APP_PRIVACY_METHODS)],
+  ['appAccountManager',new Set<string>(HOVIYAT_APP_ACCOUNT_METHODS)],
+  ['appThemesManager',new Set<string>(HOVIYAT_APP_THEMES_METHODS)]
+]);
 const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
 
 async function callHoviyatMethod(managerName:string,methodName:string,args:unknown[]):Promise<unknown>{
   if(managerName==='appStateManager') return await dispatchHoviyatStateManager(methodName,args);
+  if(managerName==='appPrivacyManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(privacyManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(privacyManager,args);
+  }
+  if(managerName==='appAccountManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(accountManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(accountManager,args);
+  }
+  if(managerName==='appThemesManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(themesManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(themesManager,args);
+  }
   if(managerName==='rootScope' && methodName==='getPremium'){
     const {data,error}=await hoviyatSupabase.rpc('get_my_economy');
     if(error) throw error;
