@@ -381,14 +381,15 @@ patch('src/langSign.ts', 'rebrand the dedicated login and recovery copy', (sourc
 patch('src/lib/langPack.ts', 'rebrand downloaded locale strings at the final display formatter', (source) => {
   const marker = '    const result = superFormatter(input, args);';
   if(!source.includes(marker)) throw new Error('The active language formatter changed upstream.');
-  const replacement = String.raw\`    // HOVIYAT: downloaded translation packs must use our product identity too.
-    if(typeof input === 'string') {
-      input = input
-        .replace(/\\\\[([^\\\\]]+)\\\\]\\\\((?:https?:\\\\/\\\\/)?(?:telegram\\\\.org|t\\\\.me|telegram\\\\.me|telegram\\\\.dog)[^)]*\\\\)/gi, '$1')
-        .replace(/https?:\\\\/\\\\/(?:telegram\\\\.org|t\\\\.me|telegram\\\\.me|telegram\\\\.dog)\\\\S*/gi, '')
-        .replace(/\\\\bTelegram\\\\b/gi, 'HOVIYAT');
-    }
-\` + marker;
+  const replacement = [
+    "    // HOVIYAT: downloaded translation packs must use our product identity too.",
+    "    if(typeof input === 'string') {",
+    "      input = input",
+    "        .replace(/\\[([^\\]]+)\\]\\((?:https?:\\/\\/)?(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)[^)]*\\)/gi, '$1')",
+    "        .replace(/https?:\\/\\/(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)\\S*/gi, '')",
+    "        .replace(/\\bTelegram\\b/gi, 'HOVIYAT');",
+    "    }"
+  ].join(String.fromCharCode(10)) + String.fromCharCode(10) + marker;
   return source.replace(marker, replacement);
 });
 
