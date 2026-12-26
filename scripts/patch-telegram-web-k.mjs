@@ -842,7 +842,7 @@ patch('src/components/popups/stars.tsx', 'use HOVIYAT Stars ledger and top-up re
 patch('src/components/popups/sendGift.tsx', 'send Star Gifts and Premium Gifts through the HOVIYAT economy ledger', (source) => {
   const importMarker = "import rootScope from '@lib/rootScope';";
   if(!source.includes(importMarker)) throw new Error('Send Gift root scope import anchor changed upstream.');
-  source = source.replace(importMarker, importMarker + "\nimport {hoviyatSupabase} from '../../hoviyat/supabaseClient';\nimport {toastNew} from '@components/toast';");
+  source = source.replace(importMarker, importMarker + "\nimport {hoviyatSupabase} from '../../hoviyat/supabaseClient';");
 
   const submitAnchor = "    setSending(true);\n    let invoice: InputInvoice;";
   if(!source.includes(submitAnchor)) throw new Error('Send Gift submit anchor changed upstream.');
