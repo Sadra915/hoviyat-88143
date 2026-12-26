@@ -2,6 +2,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import type {User as MTUser, UserStatus} from '@layer';
 import {reconcilePeer} from '@stores/peers';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
+import rootScope from '@lib/rootScope';
 
 type HoviyatPeerUserRow = {
   peer_id: number | string;
@@ -368,6 +369,58 @@ export class HoviyatUsersManager {
   async getContactsPeerIds(query?: string, includeSaved?: boolean, sortBy?: 'name' | 'online' | 'none' | 'rating', limit?: number): Promise<number[]> {
     const ids = await this.getContacts(query, includeSaved, sortBy);
     return limit ? ids.slice(0, limit) : ids;
+  }
+
+  async getBlocked(offset=0,limit=0,myStoriesFrom=false):Promise<{count:number;peerIds:number[]}> {
+    const start=Math.max(0,Math.floor(Number(offset)||0));
+    const pageSize=limit===0?100:Math.max(1,Math.min(100,Math.floor(Number(limit)||1)));
+    const uid=await this.currentUserUuid();
+    const flag=myStoriesFrom?'block_my_stories_from':'is_blocked';
+    const {data,count,error}=await this.supabase
+      .from('blocked_users')
+      .select('blocked_id',{count:'exact'})
+      .eq('blocker_id',uid)
+      .eq(flag,true)
+      .order('created_at',{ascending:false})
+      .range(start,start+pageSize-1);
+    if(error) throw error;
+    const entityIds=(data||[]).map((row:any)=>row.blocked_id).filter(Boolean);
+    let peerIds:number[]=[];
+    if(entityIds.length){
+      const {data:mapped,error:mapError}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+        p_entity_type:'user',
+        p_entity_ids:entityIds
+      });
+      if(mapError) throw mapError;
+      peerIds=(mapped||[]).map((row:PeerIdentityRow)=>Number(row.peer_id))
+        .filter((id:number)=>Number.isSafeInteger(id)&&id>0);
+      await this.loadPeerUsers(peerIds);
+    }
+    return {count:Number(count||0),peerIds};
+  }
+
+  async toggleBlock(peerId:unknown,block:boolean,blockMyStoriesFrom?:boolean):Promise<void> {
+    const numeric=asPeerId(peerId);
+    if(!numeric||numeric===SERVICE_PEER_ID) throw new Error('HOVIYAT_INVALID_BLOCK_TARGET');
+    const {data:identity,error:identityError}=await this.supabase
+      .from('hoviyat_peer_identity_map')
+      .select('entity_uuid')
+      .eq('entity_type','user')
+      .eq('peer_id',numeric)
+      .maybeSingle();
+    if(identityError) throw identityError;
+    if(!identity?.entity_uuid) throw new Error('HOVIYAT_BLOCK_TARGET_NOT_FOUND');
+    const {data,error}=await this.supabase.rpc('set_my_user_block',{
+      p_target_user:identity.entity_uuid,
+      p_blocked:Boolean(block),
+      p_block_my_stories_from:blockMyStoriesFrom===undefined?null:Boolean(blockMyStoriesFrom)
+    });
+    if(error) throw error;
+    rootScope.dispatchEvent('peer_block',{
+      peerId:numeric,
+      blocked:blockMyStoriesFrom===undefined?Boolean(block):false,
+      blockedMyStoriesFrom:blockMyStoriesFrom===undefined?undefined:Boolean(blockMyStoriesFrom)
+    });
   }
 
   getUserString(id: unknown): string {
