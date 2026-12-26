@@ -226,4 +226,84 @@ describe('HOVIYAT Supabase messages manager',()=>{
     });
   });
 
+  it('decodes an encrypted HOVIYAT Star Gift service row into the native Web K messageService contract',()=>{
+    const {client}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const action={
+      _:'messageActionStarGift',
+      pFlags:{},
+      gift:{
+        _:'starGift',
+        pFlags:{},
+        id:'1000000001',
+        sticker:{_:'documentEmpty',id:0},
+        stars:'75',
+        convert_stars:'60',
+        title:'هدیه هویت',
+        hoviyat_gift_key:'gift_test',
+        hoviyat_emoji:'🎁',
+        hoviyat_animation_asset:'Gift3'
+      },
+      message:{_:'textWithEntities',text:'برای تو',entities:[]}
+    };
+    const row={
+      id:'00000000-0000-4000-8000-000000000303',
+      chat_id:'chat-uuid-1',
+      sender_id:SELF_UUID,
+      type:'service',
+      body:JSON.stringify({action}),
+      media_url:null,
+      duration:null,
+      waveform:[],
+      reactions:{},
+      created_at:'2026-12-27T00:00:00.000Z',
+      reply_to:null
+    };
+    const decoded=(manager as any).toMessage(
+      42,303,row.id,row,17,SELF_UUID
+    );
+
+    expect(decoded._).toBe('messageService');
+    expect(decoded.action._).toBe('messageActionStarGift');
+    expect(decoded.action.gift.hoviyat_gift_key).toBe('gift_test');
+    expect(decoded.action.message.text).toBe('برای تو');
+    expect(decoded.pFlags.out).toBeUndefined();
+  });
+
+  it('decodes a HOVIYAT Premium Gift as the native messageActionGiftPremium service contract',()=>{
+    const {client}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const action={
+      _:'messageActionGiftPremium',
+      currency:'XTR',
+      amount:'650',
+      days:90,
+      message:{_:'textWithEntities',text:'هدیه پرمیوم هویت',entities:[]}
+    };
+    const row={
+      id:'00000000-0000-4000-8000-000000000404',
+      chat_id:'chat-uuid-1',
+      sender_id:OTHER_UUID,
+      type:'service',
+      body:JSON.stringify({action}),
+      media_url:null,
+      duration:null,
+      waveform:[],
+      reactions:{},
+      created_at:'2026-12-27T00:00:00.000Z',
+      reply_to:null
+    };
+    const decoded=(manager as any).toMessage(
+      42,404,row.id,row,42,SELF_UUID
+    );
+
+    expect(decoded._).toBe('messageService');
+    expect(decoded.action._).toBe('messageActionGiftPremium');
+    expect(decoded.action.currency).toBe('XTR');
+    expect(decoded.action.days).toBe(90);
+    expect(decoded.pFlags.out).toBeUndefined();
+  });
+
 });
