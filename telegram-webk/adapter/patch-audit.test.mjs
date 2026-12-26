@@ -64,6 +64,25 @@ assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange 
 assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID')&&avatar.includes('HOVIYAT_SERVICE_LOGO'),'service avatar must render the bundled HOVIYAT logo');
 assert.ok(bundledLogo.includes('#f47721')&&bundledLogo.includes('>ه</text>'),'bundled HOVIYAT logo SVG must exist inside the Vite source graph');
 assert.ok(authGate.includes('record_hoviyat_login_event'),'login must create the HOVIYAT system event');
+assert.ok(authGate.includes('signInAnonymously'),'first-run identity must be created silently by Supabase Auth');
+assert.ok(authGate.includes('sync_hoviyat_device_session'),'silent account must register a device session');
+assert.ok(!authGate.includes('verifyOtp')&&!authGate.includes('signInWithPassword')&&!authGate.includes('createPasswordPhoneAccount'),'the original UI must not show phone OTP or password verification');
+
+const economy=read('src/hoviyat/economyManager.ts');
+const starsPopup=read('src/components/popups/stars.tsx');
+const giftPopup=read('src/components/popups/sendGift.tsx');
+const premiumPopup=read('src/components/popups/premium.tsx');
+const giftGrid=read('src/components/stargifts/stargiftsGrid.tsx');
+const giftBubble=read('src/components/chat/bubbles/starGift.tsx');
+assert.ok(bridge.includes('appPaymentsManager')&&bridge.includes('appGiftsManager')&&bridge.includes('appBoostsManager'),'native Telegram economy managers must route through HOVIYAT');
+assert.ok(economy.includes('payments.starsStatus')&&economy.includes('starsTransaction'),'Stars status/history must use original TL response shapes');
+assert.ok(economy.includes('getStarGiftOptions')&&economy.includes('getPremiumGiftCodeOptions')&&economy.includes('getBoostsStatus'),'HOVIYAT must provide native gifts, premium and boost manager methods');
+assert.ok(starsPopup.includes('create_hoviyat_stars_topup_request')&&starsPopup.includes('transfer_hoviyat_stars'),'the original Stars popup must top up and transfer using HOVIYAT');
+assert.ok(giftPopup.includes('send_hoviyat_gift')&&giftPopup.includes('gift_hoviyat_premium'),'the original Send Gift flow must use HOVIYAT gift and Premium RPCs');
+assert.ok(premiumPopup.includes('createPremiumPurchaseRequest'),'the native Premium popup must create a HOVIYAT purchase request');
+assert.ok(giftGrid.includes('wrapLocalSticker')&&giftGrid.includes('hoviyat_animation_asset'),'the original gift picker must play bundled HOVIYAT gift animations');
+assert.ok(giftBubble.includes('HoviyatStarGiftAnimation')&&giftBubble.includes('wrapLocalSticker'),'gift messages must render inside the native Telegram service bubble');
+
 assert.ok(dialogsAdapter.includes('get_hoviyat_system_unread_count'),'service conversation unread state must come from Supabase');
 assert.ok(messageAdapter.includes('get_hoviyat_system_messages')&&messageAdapter.includes('mark_hoviyat_system_messages_read'),'service history and read state must use Supabase');
 
