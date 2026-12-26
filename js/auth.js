@@ -28,6 +28,64 @@ export async function signInWithGoogle() {
   throw new Error("برای حفظ امنیت حساب، ورود فقط با شماره تلفن تأییدشده و رمز عبور انجام می‌شود.");
 }
 
+let hoviyatSessionHeartbeat = null;
+let hoviyatSessionSyncInFlight = false;
+
+function getHoviyatDeviceId() {
+  const key = "hoviyat_device_id";
+  try {
+    let value = localStorage.getItem(key);
+    if (value && /^[a-zA-Z0-9._:-]{12,128}$/.test(value)) return value;
+    value = globalThis.crypto?.randomUUID?.() || ("hv-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+    localStorage.setItem(key, value);
+    return value;
+  } catch {
+    return globalThis.crypto?.randomUUID?.() || ("hv-" + Date.now().toString(36));
+  }
+}
+
+export async function syncCurrentDeviceSession() {
+  const ua = navigator.userAgent || "";
+  const devicePlatform = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iOS" :
+    /Windows/i.test(ua) ? "Windows" : /Mac OS/i.test(ua) ? "macOS" : "Web";
+  const { data, error } = await supabase.rpc("sync_hoviyat_device_session", {
+    p_device_id: getHoviyatDeviceId(),
+    p_device_label: devicePlatform === "Android" ? "هویت · Android" : "هویت · " + devicePlatform,
+    p_platform: devicePlatform,
+    p_system_version: ua.slice(0, 64),
+    p_app_version: "HOVIYAT",
+  });
+  if (error) throw error;
+  if (typeof data !== "string") throw new Error("HOVIYAT_SESSION_SYNC_FAILED");
+  window.__hoviyatSessionId = data;
+  return data;
+}
+
+function startHoviyatSessionHeartbeat() {
+  if (hoviyatSessionHeartbeat) return;
+  const tick = async () => {
+    if (hoviyatSessionSyncInFlight || !auth.currentUser?.uid) return;
+    hoviyatSessionSyncInFlight = true;
+    try {
+      await syncCurrentDeviceSession();
+    } catch (error) {
+      const message = error?.message || String(error);
+      if (/session has been revoked|HOVIYAT_SESSION_REVOKED|Verified phone required/i.test(message)) {
+        setTimeout(() => supabase.auth.signOut({ scope: "local" }).catch(() => {}), 0);
+      } else {
+        console.warn("[HOVIYAT] session heartbeat failed:", message);
+      }
+    } finally {
+      hoviyatSessionSyncInFlight = false;
+    }
+  };
+  hoviyatSessionHeartbeat = setInterval(tick, 30000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void tick();
+  });
+  void tick();
+}
+
 const PHONE_DIGIT_MAP = {
   "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9",
   "٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9",
@@ -75,6 +133,8 @@ export async function signUp({ phone, password, username, displayName }) {
 
   if (!data.user) throw new Error("ساخت حساب هویت ناموفق بود.");
   if (data.session && data.user.phone_confirmed_at) {
+    await syncCurrentDeviceSession();
+    startHoviyatSessionHeartbeat();
     return { uid: data.user.id, phone: data.user.phone || normalizedPhone, verified: true };
   }
   return { needsVerification: true, phone: normalizedPhone, uid: data.user.id };
@@ -101,6 +161,8 @@ export async function verifyPhoneVerification(phone, token) {
     await supabase.auth.signOut({ scope: "local" });
     throw new Error("وضعیت تأیید شماره از Supabase تأیید نشد؛ ورود مسدود شد.");
   }
+  await syncCurrentDeviceSession();
+  startHoviyatSessionHeartbeat();
   return { uid: data.user.id, phone: data.user.phone, verified: true };
 }
 
@@ -120,6 +182,8 @@ export async function logIn(identifier, password) {
     await resendPhoneVerification(phone);
     return { needsVerification: true, phone };
   }
+  await syncCurrentDeviceSession();
+  startHoviyatSessionHeartbeat();
   await supabase.from("profiles")
     .update({ online: true, last_seen_at: new Date().toISOString() })
     .eq("id", data.user.id);
@@ -166,6 +230,11 @@ export function watchAuth(callback) {
     if (uid === lastUid) return;
     lastUid = uid;
     callback(verified ? { uid: user.id, email: null, phone: user.phone, phoneVerified: true } : null);
+    if (verified) {
+      void syncCurrentDeviceSession().then(startHoviyatSessionHeartbeat).catch(error => {
+        console.warn("[HOVIYAT] device session registration failed:", error?.message || error);
+      });
+    }
   });
   return () => sub.subscription.unsubscribe();
 }
