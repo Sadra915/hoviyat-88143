@@ -741,6 +741,50 @@ patch('src/index.ts', 'track the Android WebView visual viewport to prevent perm
 });
 
 
+
+patch('src/components/sidebarLeft/tabs/background.tsx', 'use private HOVIYAT Storage for the existing Telegram wallpaper upload flow', (source) => {
+  const importMarker = "import ChatBackgroundStore from '@lib/chatBackgroundStore';";
+  if(!source.includes(importMarker)) throw new Error('Chat background store import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\\nimport {prepareHoviyatWallPaperUpload} from '../../../hoviyat/themesManager';");
+
+  const uploadCall = '    const wallPaper = await managers.appDocsManager.prepareWallPaperUpload(file);';
+  if(!source.includes(uploadCall)) throw new Error('Wallpaper preparation call anchor changed upstream.');
+  source = source.replace(uploadCall, [
+    "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "      const wallPaper = await prepareHoviyatWallPaperUpload(file);",
+    "      return {wallPaper, file};",
+    "    }",
+    uploadCall
+  ].join('\\n'));
+
+  const noDocument = '      if(!doc) {\\n        onReady();\\n        return;\\n      }';
+  if(!source.includes(noDocument)) throw new Error('Wallpaper no-document render anchor changed upstream.');
+  source = source.replace(noDocument, [
+    "      if(!doc) {",
+    "        onReady((wallPaper as any).hoviyat_url);",
+    "        return;",
+    "      }"
+  ].join('\\n'));
+  return source;
+});
+
+patch('src/components/popups/chatWallPaperPreview.tsx', 'clean up cancelled HOVIYAT wallpaper uploads through Storage', (source) => {
+  const importMarker = "import ChatBackgroundStore from '@lib/chatBackgroundStore';";
+  if(!source.includes(importMarker)) throw new Error('Wallpaper preview storage import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\\nimport {discardHoviyatWallPaperUpload} from '../../hoviyat/themesManager';");
+
+  const discardCall = '  managers.appDocsManager.discardWallPaperUpload(wallPaper.id).catch(noop);';
+  if(!source.includes(discardCall)) throw new Error('Wallpaper discard call anchor changed upstream.');
+  source = source.replace(discardCall, [
+    "  if((wallPaper as any).hoviyat_asset_id) {",
+    "    discardHoviyatWallPaperUpload(wallPaper).catch(noop);",
+    "  } else {",
+    discardCall,
+    "  }"
+  ].join('\\n'));
+  return source;
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
