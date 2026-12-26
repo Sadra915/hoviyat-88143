@@ -12,7 +12,7 @@ const WALLPAPER_ID_OFFSET=4_000_000_000_000_000;
 const WALLPAPER_URL_TTL=60*60*24*30;
 const MAX_WALLPAPER_BYTES=15*1024*1024;
 const ALLOWED_WALLPAPER_TYPES=new Set(['image/jpeg','image/png','image/webp']);
-const NO_WALLPAPER:WallPaper={_:'wallPaperNoFile',id:0,pFlags:{default:true}};
+const NO_WALLPAPER:any={_:'wallPaperNoFile',id:0,pFlags:{default:true}};
 
 function wallpaperRowId(id:number|string):number {
   const numeric=Number(id);
@@ -33,7 +33,7 @@ async function currentUserId(client:SupabaseClient):Promise<string> {
   return data.user.id;
 }
 
-async function signedWallpaper(client:SupabaseClient,row:WallpaperRow):Promise<WallPaper> {
+async function signedWallpaper(client:SupabaseClient,row:WallpaperRow):Promise<any> {
   const {data,error}=await client.storage.from(WALLPAPER_BUCKET).createSignedUrl(row.storage_path,WALLPAPER_URL_TTL);
   if(error||!data?.signedUrl) throw error||new Error('HOVIYAT_WALLPAPER_SIGNING_FAILED');
   const id=WALLPAPER_ID_OFFSET+Number(row.id);
@@ -58,7 +58,7 @@ async function signedWallpaper(client:SupabaseClient,row:WallpaperRow):Promise<W
 }
 
 /** Upload a picked wallpaper to the user's private HOVIYAT Storage folder. */
-export async function prepareHoviyatWallPaperUpload(file:File,client:SupabaseClient=hoviyatSupabase):Promise<WallPaper> {
+export async function prepareHoviyatWallPaperUpload(file:File,client:SupabaseClient=hoviyatSupabase):Promise<any> {
   if(!(file instanceof Blob)) throw new Error('HOVIYAT_WALLPAPER_FILE_REQUIRED');
   if(file.size<1||file.size>MAX_WALLPAPER_BYTES) throw new Error('HOVIYAT_WALLPAPER_SIZE_LIMIT');
   const mime=(file.type||'').toLowerCase();
@@ -82,7 +82,7 @@ export async function prepareHoviyatWallPaperUpload(file:File,client:SupabaseCli
     byte_size:file.size
   }).select('id,user_id,storage_path,file_name,mime_type,byte_size,created_at').single();
   if(insertError||!row) {
-    await client.storage.from(WALLPAPER_BUCKET).remove([storagePath]).catch(()=>undefined);
+    await client.storage.from(WALLPAPER_BUCKET).remove([storagePath]).catch((_error:unknown):undefined=>undefined);
     throw insertError||new Error('HOVIYAT_WALLPAPER_METADATA_SAVE_FAILED');
   }
   return signedWallpaper(client,row as WallpaperRow);
@@ -129,14 +129,14 @@ export class HoviyatThemesManager {
     throw new Error('HOVIYAT_WALLPAPER_NOT_FOUND');
   }
 
-  async getWallPaper(inputWallPaper:any):Promise<WallPaper> {
+  async getWallPaper(inputWallPaper:any):Promise<any> {
     if(inputWallPaper?._==='inputWallPaperNoFile'&&Number(inputWallPaper.id)===0) return {...NO_WALLPAPER};
     if(inputWallPaper?.hoviyat||Number(inputWallPaper?.id)>=WALLPAPER_ID_OFFSET) return this.getWallPaperById(Number(inputWallPaper.id));
     if(inputWallPaper?._==='inputWallPaperSlug') return this.getWallPaperBySlug(String(inputWallPaper.slug||''));
     throw new Error('HOVIYAT_WALLPAPER_NOT_FOUND');
   }
 
-  async getWallPaperById(id:number):Promise<WallPaper> {
+  async getWallPaperById(id:number):Promise<any> {
     if(Number(id)===0) return {...NO_WALLPAPER};
     const rowId=wallpaperRowId(id);
     const uid=await currentUserId(this.supabase);
@@ -148,14 +148,14 @@ export class HoviyatThemesManager {
     return this.saveWallPaper(await signedWallpaper(this.supabase,data as WallpaperRow));
   }
 
-  async getWallPaperBySlug(slug:string):Promise<WallPaper> {
+  async getWallPaperBySlug(slug:string):Promise<any> {
     if(slug==='default') return {...NO_WALLPAPER};
     const match=String(slug||'').match(/^hoviyat-wallpaper-(\\d+)$/);
     if(!match) throw new Error('HOVIYAT_WALLPAPER_NOT_FOUND');
     return this.getWallPaperById(WALLPAPER_ID_OFFSET+Number(match[1]));
   }
 
-  async getWallPapers():Promise<WallPaper[]> {
+  async getWallPapers():Promise<any[]> {
     const uid=await currentUserId(this.supabase);
     const {data,error}=await this.supabase.from('hoviyat_webk_wallpapers')
       .select('id,user_id,storage_path,file_name,mime_type,byte_size,created_at')
@@ -276,7 +276,7 @@ export class HoviyatThemesManager {
         slug,
         num:index+1,
         date:Math.floor(new Date(ownedGift.created_at).getTime()/1000),
-        attributes:[],
+        attributes:[] as any[],
         hoviyat_gift_id:String(ownedGift.id)
       };
       const themeSettings={
