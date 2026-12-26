@@ -568,7 +568,7 @@ patch('src/components/sidebarLeft/tabs/session.tsx', 'hide call and secret-chat 
   if(!source.includes(component)) throw new Error('Session tab authorization anchor changed upstream.');
   source = source.replace(component, component + "\n  const isHoviyatMode = import.meta.env.VITE_HOVIYAT_MODE === 'true';");
 
-  const open = "      <Section name=\\"AuthSessions.View.AcceptTitle\\">";
+  const open = '      <Section name="AuthSessions.View.AcceptTitle">';
   const close = [
     "      </Section>",
     "",
