@@ -360,6 +360,17 @@ export class HoviyatEconomyManager {
 
   async getUuidForPeer(peerId:number,entityType='user'):Promise<string> {
     if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
+    if(entityType==='user') {
+      const {data:auth,error:authError}=await this.supabase.auth.getUser();
+      if(authError) throw authError;
+      if(auth.user?.id) {
+        const {data:mapped,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+          p_entity_type:'user',p_entity_ids:[auth.user.id]
+        });
+        if(error) throw error;
+        if(asArray<any>(mapped).some(row=>Number(row.peer_id)===peerId)) return auth.user.id;
+      }
+    }
     const {data,error}=await this.supabase.from('hoviyat_peer_identity_map')
       .select('entity_uuid')
       .eq('peer_id',peerId)
@@ -371,12 +382,9 @@ export class HoviyatEconomyManager {
   }
 
   async getTargetForPeer(peerId:number):Promise<{targetId:string;targetType:'group'|'channel'}> {
-    const chat=await this.supabase.rpc('get_hoviyat_chat_target_identity',{p_peer_id:peerId});
-    if(!chat.error&&chat.data?.entity_uuid&&['group','channel'].includes(chat.data?.entity_type)) {
-      return {targetId:String(chat.data.entity_uuid),targetType:chat.data.entity_type};
-    }
-    const peerCandidates=[peerId,-peerId];
-    for(const candidate of peerCandidates) {
+    const numeric=Number(peerId);
+    if(!Number.isSafeInteger(numeric)||numeric===0) throw new Error('HOVIYAT_INVALID_BOOST_TARGET');
+    for(const candidate of [numeric,-numeric]) {
       for(const entityType of ['channel','group'] as const) {
         const {data,error}=await this.supabase.from('hoviyat_peer_identity_map')
           .select('entity_uuid')
