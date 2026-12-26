@@ -69,3 +69,11 @@
 - `managerBridge` هنوز شامل بعضی مسیرهای placeholder است؛ allowlist به معنی پیاده‌سازی کامل متد نیست.
 
 - The dedicated `src/langSign.ts` login/recovery dictionary is now patched too; its HOVIYAT labels are covered by source patch audit. English text and technical upstream identifiers are treated separately.
+
+## Build #104 / APK #34 — ۲۶ دسامبر ۲۰۲۶
+- Branch head: `7d38009a94b37a46c84aac8a29ec4bb810479701`.
+- Web K test + TypeScript + Vite + strict dist validation: PASS ([run #104](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308281)).
+- Android APK Gradle + package verifier + artifact upload: PASS ([run #34](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308226)).
+- Custom folders and pinned ordering now use `filtersArr` and `pinnedOrders` in the user's RLS-protected Web K state. CRUD, category filtering, pin order and unread count have unit tests. Archive/muted/suggested filters remain partial.
+- Login and recovery copy in `langSign.ts`, plus runtime downloaded language formatter in `langPack.ts`, rebrand display values. Technical Telegram-prefixed identifiers and GPL notices remain by design.
+- Verified APK size 38,114,380 bytes; SHA-256 `1c069a1506e7e658a0cfe1decfe623943e683a2fe0051d67242522a24407d476`. Debug signature; no device E2E.
