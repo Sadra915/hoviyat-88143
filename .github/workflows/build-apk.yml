@@ -35,6 +35,7 @@ jobs:
           node tests/navigation-regression.mjs
           node tests/mobile-layout-settings-audit.mjs
           node tests/admin-session-revoke-audit.mjs
+          node tests/phone-password-auth-audit.mjs
           node --check js/security.js
           node tests/story-feature-audit.mjs
           node tests/economy-push-audit.mjs
