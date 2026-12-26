@@ -883,9 +883,12 @@ async function renderModeration(panel) {
 }
 
 async function renderSecurity(panel) {
+  const canRevokeSessions = String(adminRole || '').trim().toLowerCase() === 'superadmin';
   panel.innerHTML = `
     <div class="section-head"><h2>امنیت و ممیزی</h2><span class="muted">آخرین نشست‌ها و رویدادهای ثبت‌شده</span></div>
-    <section class="admin-subsection"><h3>نشست‌های فعال حساب‌ها</h3><div id="admin-sessions" class="list"><div class="empty">در حال بارگذاری…</div></div></section>
+    <section class="admin-subsection"><h3>نشست‌های فعال حساب‌ها</h3>
+      <p class="muted">درخواست خروج در دستگاه بعد از بررسی نشست اعمال می‌شود؛ این عملیات توکن Supabase را در همان لحظه باطل نمی‌کند.</p>
+      <div id="admin-sessions" class="list"><div class="empty">در حال بارگذاری…</div></div></section>
     <section class="admin-subsection"><h3>رویدادهای امنیتی</h3><div id="security-audit" class="list"><div class="empty">در حال بارگذاری…</div></div></section>
     <section class="admin-subsection"><h3>تاریخچه اقدامات مدیران</h3><div id="admin-audit" class="list"><div class="empty">در حال بارگذاری…</div></div></section>`;
   const holders = [
@@ -907,6 +910,7 @@ async function renderSecurity(panel) {
             <div class="meta"><code dir="ltr">${esc(row.uid)}</code><span>آخرین فعالیت: ${date(row.last_active_at)}</span></div>
             <div class="meta"><span>شناسه دستگاه: ${esc(row.device_id)}</span><span>شروع: ${date(row.created_at)}</span></div>
             <small>${esc(row.user_agent||'')}</small>
+            ${canRevokeSessions && row.uid !== currentUser?.id ? `<div class="item-actions"><button type="button" class="danger small" data-revoke-session="${esc(row.id)}">درخواست خروج دستگاه</button></div>` : ''}
           </article>`;
         const details=row.metadata||row.details||{};
         return `
@@ -917,6 +921,24 @@ async function renderSecurity(panel) {
             <pre class="audit-json">${esc(JSON.stringify(details,null,2))}</pre>
           </article>`;
       }).join('')||'<div class="empty">موردی برای نمایش وجود ندارد.</div>';
+      if(table==='user_sessions' && canRevokeSessions) {
+        holder.querySelectorAll('[data-revoke-session]').forEach(button=>button.addEventListener('click',async()=>{
+          if(!confirm('برای این دستگاه درخواست خروج ثبت شود؟ نشست در بررسی بعدی برنامه بسته می‌شود.')) return;
+          button.disabled=true;
+          try {
+            const {error}=await supabase.rpc('admin_revoke_session',{
+              p_session_id:button.dataset.revokeSession,
+              p_reason:'درخواست خروج از مرکز امنیت هویت'
+            });
+            if(error) throw error;
+            notice('درخواست خروج ثبت و در گزارش مدیران ذخیره شد؛ دستگاه در بررسی بعدی از برنامه خارج می‌شود.');
+            await renderSecurity(panel);
+          } catch(error) {
+            notice(messageOf(error),true);
+            button.disabled=false;
+          }
+        }));
+      }
     } catch (error) {
       holder.innerHTML=`<div class="notice error">${esc(messageOf(error))}</div>`;
     }
