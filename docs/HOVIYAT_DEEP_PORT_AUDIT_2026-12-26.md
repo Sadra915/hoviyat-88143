@@ -5,9 +5,9 @@
 
 - مخزن: `Sadra915/hoviyat-88143`
 - شاخه: `hoviyat-economy-notifications`
-- آخرین commit بررسی‌شده: `9411c736c5a02669a265e7648318af70d9fb7af9` (در زمان این ممیزی؛ تغییرات این ممیزی commitهای بعدی می‌سازند)
+- آخرین commit build‌شده و بررسی‌شده در این به‌روزرسانی: `7d38009a94b37a46c84aac8a29ec4bb810479701`
 - upstream Web K: `9d427e76a688569596e495ab43873bf05513c45e`
-- Web K CI: [run #75](https://github.com/Sadra915/hoviyat-88143/actions/runs/51867897123) موفق
+- Web K CI: [run #104](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308281) موفق؛ APK [run #34](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308226) موفق
 - PR #1: Draft، باز و ادغام‌نشده
 - وضعیت visibility از GitHub API: Public؛ هیچ تغییری در visibility انجام نشده است.
 
@@ -39,7 +39,7 @@ ZIP قدیمی بارگذاری‌شده ۵۸ Manager و ۹۷۳ قرارداد �
 ### P1 — پورت واقعی قابلیت‌های اصلی
 1. رسانه: upload/download عکس، ویدیو، فایل، صوت، waveform، thumbnail، progress، retry و فایل چندبخشی. باکت‌های chat/group/channel/story در Supabase فعلاً Private و RLS-protected هستند؛ avatar عمومی است.
 2. Realtime: انتشار رویداد جدید پیام، ویرایش، حذف، read receipt، حضور، typing و تغییرات گروه/کانال. مسیرهای فعلی RPC/خواندن تاریخچه به‌تنهایی معادل همگام‌سازی realtime نیستند.
-3. پوشه‌ها و pinها: بعضی متدها فعلاً آرایهٔ خالی یا false برمی‌گردانند؛ باید با جدول‌های chat_folders و chat_folder_items و ترتیب پین واقعی متصل شوند.
+3. پوشه‌ها و pinها: ساخت/ویرایش/حذف پوشه‌های سفارشی، فیلتر مخاطب/گروه/کانال/بات، include/exclude، ترتیب پوشه‌ها و ترتیب pinها اکنون به state حساب در `hoviyat_webk_state` متصل و در CI تست شده‌اند. هنوز Archive داخلی، `exclude_muted`، Suggested filters و semantics دقیق unread/mute کامل نیستند.
 4. اعلان‌ها: تنظیمات mute/sound، notification routing، foreground/background و push برای تمام entityها.
 5. جستجو: جستجوی جهانی، گفتگوها، پیام‌ها، فایل‌ها و فیلترهای تاریخ/فرستنده.
 6. Story، Forum/Topics، مدیریت پیشرفتهٔ کانال/گروه، bot platform و WebRTC/voice/video call.
@@ -76,3 +76,30 @@ ZIP قدیمی بارگذاری‌شده ۵۸ Manager و ۹۷۳ قرارداد �
 - Storage: برای شبکهٔ ناپایدار و فایل‌های بزرگ، Resumable Upload قابل ارزیابی است.
 
 این سند گزارش وضعیت مشاهده‌شده است؛ وجود یک مورد در فهرست «انجام‌شده» به معنی تست E2E همهٔ مسیرهای UI آن نیست.
+
+## به‌روزرسانی اجرایی ۲۶ دسامبر ۲۰۲۶ — Web K Build #104
+
+- head: `7d38009a94b37a46c84aac8a29ec4bb810479701`
+- [Web K Build #104](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308281): tests، TypeScript، Vite build و strict dist verification موفق.
+- [Web K Android APK #34](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308226): Gradle assembleDebug، package verification و artifact upload موفق.
+- Build #104 artifact size: 29,008,275 bytes؛ SHA-256 `b3e9fe087b9a1f104c86216852f2141363d74fca94a62579d992c7bb9a605e70`.
+- APK #34 artifact size: 37,546,138 bytes؛ APK extracted size 38,114,380 bytes; SHA-256 `1c069a1506e7e658a0cfe1decfe623943e683a2fe0051d67242522a24407d476`.
+- APK contents independently inspected: ZIP integrity valid; Supabase login-event RPC, system message RPC, service peer 777000, HOVIYAT login/QR copy, runtime translation transformer and custom folder/pin adapter strings are present. Active English login chunk contains no Telegram literal. The English language dictionary contains upstream *keys* whose identifiers retain Telegram naming; display values are rewritten. Technical API names, schema identifiers, source attribution and GPL notices remain.
+- Ads are removed from active HOVIYAT UI paths (sponsored surface/popup/toggle/report no-op), while ordinary report flows remain. Sponsored schema/worker identifiers may still exist in the upstream bundle; their presence alone does not mean ads are rendered.
+- The APK is Debug-signed. No physical Android device E2E was performed in this build.
+
+## سنجش traceability از ZIP کاربر (snapshot مورخ ۲۵ دسامبر ۲۰۲۶)
+
+فایل `docs/HOVIYAT_REQUIREMENTS_1200_TRACEABILITY.csv` در ZIP شامل ۱۲۰۰ نیازمندی اتمی در ۳۰ حوزه (۴۰ مورد در هر حوزه) است:
+- ۱۱۲۰ مورد با وضعیت `UNVERIFIED_OR_PARTIAL` و `NOT_FULLY_TRACED`.
+- ۸۰ مورد با وضعیت `ROLLOUT_DISABLED_NOTICE_ONLY` (در snapshot قدیمی، مسیرهایی که فقط notice غیرفعال‌بودن داشتند).
+- وضعیت test per requirement در همان snapshot: `NOT_RUN_PER_REQUIREMENT`.
+این آمار baseline تاریخی فایل کاربر است؛ پس از آن UI اصلی و آداپتورهای جدید اضافه شده‌اند، اما هنوز ارزیابی مجدد تک‌تک ۱۲۰۰ مورد انجام نشده. ۱۱۰ مسیر allowlist نیز درصد پورت نیستند؛ چون بعضی مسیرها fallback/placeholder هستند.
+در همان ZIP snapshot، ۵۸ Manager و ۹۷۳ method-pair ثبت شده و rollout اصلی Web K برابر ۰/۹۷۳ بوده؛ سورس شاخهٔ جاری در موجودی‌سنجی جداگانه ۶۲ factory و ۹۶۲ method-pair UI-referenced دارد. این دو baseline به‌علت تفاوت زمان و روش‌شناسی مستقیماً قابل تقسیم یا مقایسه نیستند.
+
+## شواهد بستهٔ APK
+- فایل نهایی build #34 شامل ۲٬۰۵۶ entry معتبر و ۷۱۲ JavaScript chunk بود.
+- `authGate` شامل `record_hoviyat_login_event`؛ `managerBridge` شامل `get_hoviyat_system_messages` و مسیرهای پوشه است.
+- `langSign` شامل Sign in to HOVIYAT و متن QR HOVIYAT است.
+- `langPack` در formatter ترجمهٔ دریافت‌شده، Telegram و مقصدهای Telegram را در متن نمایشی به HOVIYAT/no-link تبدیل می‌کند.
+- با این وجود، presence strings و identifiers فنی upstream در باندل باقی می‌مانند؛ حفظ آن‌ها برای سازگاری و انتساب کد لازم است.
