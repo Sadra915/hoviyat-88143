@@ -149,7 +149,7 @@ export class HoviyatNotificationsManager {
   }
 
   private async exceptionsFor(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):Promise<Array<{peerId:number;muted:boolean}>> {
-    const self=await this.users?.getSelf?.().catch(()=>undefined);
+    const self = await (this.users?.getSelf ? this.users.getSelf().catch((_error: unknown): any => undefined) : Promise.resolve(undefined));
     const selfId=Number(self?.id||0);
     const entries=Object.entries(this.state().notifyPeer||{});
     const result:Array<{peerId:number;muted:boolean}>=[];
