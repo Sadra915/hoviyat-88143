@@ -552,10 +552,12 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   if(!source.includes(accountSection)) throw new Error('Account deletion TTL section anchor changed upstream.');
   source=source.replace(accountSection,`<Section name="DeleteAccountTitle" caption="DeleteAccountHelp" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}}>`);
 
-  if(source.includes("promises.push(updateActiveWebsites(p.webAuthorizations));")
-    || source.includes("        updatePasskeys();")
-    || source.includes("        tab.managers.passwordManager.getState().then(applyPasswordState);")) {
-    throw new Error('An unsupported Telegram security manager is still requested in HOVIYAT mode.');
+  for(const [label,call] of [
+    ['web authorizations',"if(!isHoviyatMode) promises.push(updateActiveWebsites(p.webAuthorizations));"],
+    ['passkeys',"if(!isHoviyatMode) updatePasskeys();"],
+    ['Telegram two-step password state',"if(!isHoviyatMode) tab.managers.passwordManager.getState().then(applyPasswordState);"]
+  ]) {
+    if(!source.includes(call)) throw new Error('Unsupported security manager is not guarded in HOVIYAT mode: '+label);
   }
   return source;
 });
