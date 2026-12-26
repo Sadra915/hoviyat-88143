@@ -132,6 +132,42 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(message.reactions.results[0].count).toBe(1);
   });
 
+  it('saves an emoji reaction through the Supabase group RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-42
+      ? {kind:'group' as const,entityUuid:OTHER_UUID}
+      : undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.getHistory({peerId:-42,limit:20});
+    const message=manager.getMessageByPeer(-42,100)!;
+
+    const reactions=await manager.sendReaction({message,reaction:{_:'reactionEmoji',emoticon:'🔥'}});
+
+    expect(rpc).toHaveBeenCalledWith('toggle_group_reaction',{
+      p_group_id:OTHER_UUID,p_message_id:CHANNEL_POST_UUID,p_emoji:'🔥'
+    });
+    expect(reactions.results[0].reaction.emoticon).toBe('🔥');
+  });
+
+  it('saves an emoji reaction through the Supabase channel RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-42
+      ? {kind:'channel' as const,entityUuid:OTHER_UUID}
+      : undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.getHistory({peerId:-42,limit:20});
+    const message=manager.getMessageByPeer(-42,100)!;
+
+    const reactions=await manager.sendReaction({message,reaction:{_:'reactionEmoji',emoticon:'❤️'}});
+
+    expect(rpc).toHaveBeenCalledWith('toggle_channel_reaction',{
+      p_channel_id:OTHER_UUID,p_post_id:CHANNEL_POST_UUID,p_emoji:'❤️'
+    });
+    expect(reactions.results[0].reaction.emoticon).toBe('❤️');
+  });
+
   it('sends text through the server-authorized HOVIYAT chat RPC',async()=>{
     const {client,rpc}=makeBackend();
     const users=new HoviyatUsersManager(client);
