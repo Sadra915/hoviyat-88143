@@ -20,11 +20,10 @@ assert.match(auth, /identity\.phone_verified === false/);
 assert.match(auth, /phoneVerified: isLegacyVerifiedPhoneAccount/);
 assert.ok(!auth.includes('signInWithPassword({ phone'), 'disabled Supabase Phone Auth must never be called');
 
-assert.match(webkAuth, /phoneLoginEmail/);
-assert.match(webkAuth, /functions\.invoke\('hoviyat-auth'/);
-assert.match(webkAuth, /get_my_phone_login_identifier/);
-assert.match(webkAuth, /signInWithPassword\(\{email:alias,password\}\)/);
-assert.ok(!webkAuth.includes('signInWithPassword({phone'), 'Web K must never call disabled Supabase Phone Auth');
+assert.match(webkAuth, /signInAnonymously/);
+assert.match(webkAuth, /ensureSilentDeviceIdentity/);
+assert.match(webkAuth, /sync_hoviyat_device_session/);
+assert.doesNotMatch(webkAuth, /signInWithPassword|verifyOtp|phoneLoginEmail/);
 
 assert.match(edge, /admin\.auth\.admin\.createUser/);
 assert.match(edge, /email_confirm:\s*true/);
