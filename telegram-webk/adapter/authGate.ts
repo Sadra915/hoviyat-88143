@@ -68,22 +68,21 @@ async function ensureSilentDeviceIdentity():Promise<void> {
 
   // HOVIYAT provisions the account silently. No phone, SMS, email, password,
   // QR, administrator approval, or guest-mode screen is shown to the user.
-  const {data,error}=await hoviyatSupabase.auth.signInAnonymously({
-    options:{
-      data:{
-        display_name:'کاربر هویت',
-        client:'hoviyat-webk'
-      }
-    }
+  const {data,error}=await hoviyatSupabase.functions.invoke('hoviyat-device-auth',{
+    body:{client:'hoviyat-webk'}
   });
   if(error) {
     const message=String(error.message||'');
-    if(/anonymous.*disabled|anonymous.*not.*enabled|signup is disabled/i.test(message)) {
-      throw new Error('ورود خودکار هویت هنوز در تنظیمات Auth سرور فعال نشده است.');
-    }
     throw new Error('ساخت خودکار حساب هویت انجام نشد: '+message);
   }
-  if(!data.session||!data.user) throw new Error('نشست خودکار هویت ساخته نشد.');
+  const accessToken=String(data?.session?.access_token||'');
+  const refreshToken=String(data?.session?.refresh_token||'');
+  if(!accessToken||!refreshToken) throw new Error('نشست خودکار هویت از سرور دریافت نشد.');
+  const {error:sessionError}=await hoviyatSupabase.auth.setSession({
+    access_token:accessToken,
+    refresh_token:refreshToken
+  });
+  if(sessionError) throw sessionError;
 }
 
 export async function ensureHoviyatAuthenticated():Promise<boolean> {
