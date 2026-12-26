@@ -405,18 +405,18 @@ patch('src/lib/langPack.ts', 'rebrand downloaded locale strings at the final dis
 
 
 patch('src/components/popups/ageVerification.tsx', 'do not redirect age verification to TelegramAge bot', (source) => {
-  const variable = '  let switchedToWebApp = false;\\n';
+  const variable = '  let switchedToWebApp = false;\n';
   if(!source.includes(variable)) throw new Error('Age verification state marker changed upstream.');
   source=source.replace(variable,'');
   const start=source.indexOf('  const handleVerify = async() => {');
-  const end=source.indexOf('\\n  };',start);
+  const end=source.indexOf('\n  };',start);
   if(start<0||end<0) throw new Error('Age verification handler anchor missing.');
   source=source.slice(0,start)+[
     '  const handleVerify = async() => {',
     '    options.onVerify(false);',
     '    setShow(false);',
     '  };'
-  ].join('\\n')+source.slice(end+5);
+  ].join('\n')+source.slice(end+5);
   const closeMarker='onClose={() => !switchedToWebApp && options.onClose?.()}';
   if(!source.includes(closeMarker)) throw new Error('Age verification close handler changed upstream.');
   return source.replace(closeMarker,'onClose={() => options.onClose?.()}');
@@ -425,14 +425,20 @@ patch('src/components/popups/ageVerification.tsx', 'do not redirect age verifica
 patch('src/components/sidebarLeft/tabs/chatAutomation.tsx', 'disable upstream bot automation UI until HOVIYAT bot backend exists', (source) => {
   const marker='export default function ChatAutomationTab() {';
   if(!source.includes(marker)) throw new Error('Chat automation tab entry point changed upstream.');
-  source=source.replace(marker, marker + "\\n  if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {\\n    return <div class=\\"hoviyat-feature-disabled\\" style=\\"padding:24px;\\">{i18n('ChatAutomation.BotDescription')}</div>;\\n  }");
+  const injected = [
+    marker,
+    "  if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "    return <div class=\"hoviyat-feature-disabled\" style=\"padding:24px;\">{i18n('ChatAutomation.BotDescription')}</div>;",
+    "  }"
+  ].join('\n');
+  source=source.replace(marker,injected);
   const link="  learnMoreAnchor.href = 'https://telegram.org';";
   if(!source.includes(link)) throw new Error('Chat automation external link changed upstream.');
   source=source.replace(link, [
     "  learnMoreAnchor.href = '#';",
     "  learnMoreAnchor.hidden = true;",
     "  learnMoreAnchor.addEventListener('click', (event) => event.preventDefault());"
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
