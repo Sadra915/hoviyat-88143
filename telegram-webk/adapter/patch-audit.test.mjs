@@ -113,7 +113,8 @@ assert.ok(authGate.includes('get_my_phone_login_identifier'),'server must bind t
 assert.ok(authGate.includes('signInWithPassword({email:alias,password})'),'HOVIYAT password login must use the phone-derived alias');
 assert.ok(!authGate.includes('verifyOtp') && !authGate.includes('resend(') && !authGate.includes('one-time-code'),'HOVIYAT Web K auth must not implement an OTP flow');
 assert.ok(authGate.includes('sync_hoviyat_device_session'),'device sessions must still be registered after password login');
-assert.ok(authGate.includes('email_confirmed_at'),'only the HOVIYAT synthetic email alias may establish a password session; phone remains unverified');
+assert.ok(authGate.includes('identity.phone_verified===false'),'phone-derived password login must explicitly remain phone-unverified');
+assert.ok(authGate.includes("endsWith('@login.hoviyat.invalid')"),'only HOVIYAT private login aliases may create a password session');
 assert.ok(authGate.includes('phone_verified') || authGate.includes('get_my_phone_login_identifier'),'phone verification must not be fabricated');
 assert.ok(!authGate.includes('signInAnonymously'),'HOVIYAT must not permit anonymous login');
 
