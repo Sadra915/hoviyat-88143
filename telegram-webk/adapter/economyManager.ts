@@ -89,6 +89,34 @@ function makeLedgerTransaction(row:LedgerRow):any {
 export class HoviyatEconomyManager {
   private cachedStarsStatus:any;
   private cachedStarsStatusAt=0;
+  private readonly appConfig:any={
+    premium_promo_order:['double_limits','faster_downloads','voice_to_text','no_ads','unique_reactions','animated_emoji','profile_badge','app_icons'],
+    premium_bot_username:'PremiumBot',
+    stars_purchase_blocked:false,
+    stars_spend_topup_invoice_disabled:false,
+    stargifts_pinned_to_top_limit:10,
+    stars_usd_sell_rate_x1000:0,
+    premium_invoice_slug:''
+  };
+
+  getAppConfig():any {
+    return {...this.appConfig};
+  }
+
+  getThemeParams():any {
+    return {
+      _:'dataJSON',
+      data:JSON.stringify({
+        bg_color:'#ffffff',
+        text_color:'#111111',
+        hint_color:'#707579',
+        link_color:'#f47721',
+        button_color:'#f47721',
+        button_text_color:'#ffffff',
+        secondary_bg_color:'#f2f2f2'
+      })
+    };
+  }
 
   constructor(
     private readonly supabase:SupabaseClient=hoviyatSupabase
