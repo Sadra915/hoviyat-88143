@@ -229,7 +229,7 @@ export class HoviyatPrivacyManager {
   }
 
   async setContentSettings(settings:any):Promise<void> {
-    if(settings?.sensitive_enabled) {
+    if(settings?.sensitive_enabled || settings?.pFlags?.sensitive_enabled) {
       throw new Error('HOVIYAT_AGE_VERIFICATION_UNAVAILABLE: Sensitive content cannot be enabled until HOVIYAT deploys an age-verification provider.');
     }
     await this.patch({content_settings:DEFAULT_CONTENT});
