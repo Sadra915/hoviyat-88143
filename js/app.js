@@ -167,6 +167,7 @@ async function enterApp(user) {
   renderTopbarAvatar(myData.photoURL, myData.displayName || myData.username);
 
   loadThemePref();
+  void loadAndApplyAppPreferences();
   renderSmartSpace($("#smartSpaceHolder"));
   checkAnnouncement();
   checkSuspension();
@@ -1421,8 +1422,81 @@ const SETTINGS_INDEX = [
 function settingsEsc(v){ return escapeHtml(String(v ?? "")); }
 async function getAppPrefs(){
   const uid=auth.currentUser?.uid; if(!uid) return {};
-  const {data}=await supabase.from("hoviyat_app_preferences").select("*").eq("uid",uid).maybeSingle();
+  const {data,error}=await supabase.from("hoviyat_app_preferences").select("*").eq("uid",uid).maybeSingle();
+  if(error) throw error;
   return data||{};
+}
+
+function resolveHoviyatTheme(theme){
+  if(theme==="light"||theme==="dark") return theme;
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function applyMediaPlaybackPreferences(){
+  const root=document.documentElement;
+  const autoplay=root.dataset.mediaAutoplay!=="false";
+  const dataSaver=root.dataset.dataSaver==="true";
+  document.querySelectorAll("#messagesHolder video,#secretMessagesHolder video").forEach(video=>{
+    if(!autoplay){
+      video.autoplay=false;
+      video.removeAttribute("autoplay");
+      try{video.pause();}catch{}
+    }
+    video.preload=dataSaver||root.dataset.mediaQuality==="low" ? "none" : "metadata";
+  });
+  document.querySelectorAll("#messagesHolder img,#secretMessagesHolder img").forEach(image=>{
+    if(dataSaver) image.loading="lazy";
+    image.decoding="async";
+  });
+}
+
+function applyAppPreferences(prefs={}){
+  const root=document.documentElement;
+  const theme=["light","dark","system"].includes(prefs.theme) ? prefs.theme : (localStorage.getItem("hoviyat_theme")||"light");
+  localStorage.setItem("hoviyat_theme",theme);
+  root.dataset.theme=resolveHoviyatTheme(theme);
+  root.dataset.themePreference=theme;
+  const scaleMap={small:0.92,normal:1,large:1.08,xlarge:1.16};
+  const scale=scaleMap[prefs.font_scale]??1;
+  root.style.fontSize=scale===1 ? "" : (scale*100)+"%";
+  const motion=["mega","reduced","off"].includes(prefs.animation_pack) ? prefs.animation_pack : "mega";
+  root.dataset.motion=motion==="mega" ? "full" : motion;
+  root.dataset.bubbleStyle=["rounded","soft","compact"].includes(prefs.bubble_style) ? prefs.bubble_style : "rounded";
+  root.dataset.chatWallpaper=["default","plain","soft","night"].includes(prefs.chat_wallpaper) ? prefs.chat_wallpaper : "default";
+  root.dataset.enterToSend=prefs.enter_to_send===false ? "false" : "true";
+  root.dataset.mediaAutoplay=prefs.media_autoplay===false ? "false" : "true";
+  root.dataset.dataSaver=prefs.data_saver===true ? "true" : "false";
+  root.dataset.mediaQuality=["low","standard","high","auto"].includes(prefs.media_quality) ? prefs.media_quality : "auto";
+  $("#darkModeToggle")?.setAttribute("aria-pressed",String(root.dataset.theme==="dark"));
+  applyMediaPlaybackPreferences();
+}
+
+async function loadAndApplyAppPreferences(){
+  try{
+    const prefs=await getAppPrefs();
+    applyAppPreferences(prefs);
+  }catch(error){
+    console.warn("[HOVIYAT] preferences could not be loaded:",error);
+  }
+}
+
+if(!window.__HOVIYAT_SETTINGS_RUNTIME_BOUND){
+  window.__HOVIYAT_SETTINGS_RUNTIME_BOUND=true;
+  document.addEventListener("keydown",event=>{
+    if(event.target?.id!=="messageInput"||event.key!=="Enter"||event.shiftKey||event.isComposing) return;
+    if(document.documentElement.dataset.enterToSend!=="true") return;
+    event.preventDefault();
+    $("#composerForm")?.requestSubmit();
+  });
+  if("MutationObserver" in window){
+    const mediaObserver=new MutationObserver(records=>{
+      if(!records.some(record=>record.addedNodes.length)) return;
+      applyMediaPlaybackPreferences();
+    });
+    const mediaRoot=document.getElementById("messagesHolder");
+    if(mediaRoot) mediaObserver.observe(mediaRoot,{childList:true,subtree:true});
+    window.__HOVIYAT_MEDIA_PREF_OBSERVER=mediaObserver;
+  }
 }
 async function saveAppPrefs(patch){
   const uid=auth.currentUser?.uid; if(!uid) throw new Error("ابتدا وارد شوید.");
@@ -1556,7 +1630,7 @@ async function renderSettingsDetail(key){
   } catch(e){ html+=`<div class="settings-info error">${settingsEsc(e.message||"خطا در دریافت تنظیمات")}</div>`; }
   box.innerHTML=html;
   $("#settingsDetailBack")?.addEventListener("click",()=>{box.hidden=true;box.innerHTML="";});
-  bindSettingsDetail(key);
+  bindSettingsDetail(key).catch(error=>toast(error?.message||"اعمال تنظیمات ناموفق بود.","error"));
 }
 function settingToggle(id,label,on){return `<label class="settings-item toggle-item detail-toggle"><span>${settingsEsc(label)}</span><button type="button" class="toggle-switch" data-detail-toggle="${id}" aria-pressed="${!!on}"><span class="knob"></span></button></label>`}
 function settingSelect(id,label,value,options){return `<div class="settings-item"><label>${settingsEsc(label)}</label><select id="detail_${settingsEsc(id)}">${options.map(([v,l])=>`<option value="${v}" ${v===value?'selected':''}>${settingsEsc(l)}</option>`).join("")}</select></div>`}
@@ -1765,9 +1839,30 @@ async function bindSettingsDetail(key){
       }finally{await refreshPushStatus();}
     });
   }
-  if(key==="appearance")$("#saveAppearanceDetail")?.addEventListener("click",async()=>{const theme=$("#detail_theme").value;const scale=$("#detail_font_scale").value;const motion=$("#detail_motion").value;await saveAppPrefs({font_scale:scale,animation_pack:motion});if(theme!=="system")document.documentElement.dataset.theme=theme;else document.documentElement.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";toast("ظاهر ذخیره شد","success");});
-  if(key==="chat")$("#saveChatDetail")?.addEventListener("click",async()=>{const p={enter_to_send:$("[data-detail-toggle='enter_to_send']").getAttribute("aria-pressed")==="true",media_autoplay:$("[data-detail-toggle='media_autoplay']").getAttribute("aria-pressed")==="true",bubble_style:$("#detail_bubble_style").value,chat_wallpaper:$("#detail_chat_wallpaper").value};await saveAppPrefs(p);toast("تنظیمات گفتگو ذخیره شد","success");});
-  if(key==="network")$("#saveNetworkDetail")?.addEventListener("click",async()=>{await saveAppPrefs({data_saver:$("[data-detail-toggle='data_saver']").getAttribute("aria-pressed")==="true",media_quality:$("#detail_media_quality").value});toast("تنظیمات شبکه ذخیره شد","success");});
+  if(key==="appearance")$("#saveAppearanceDetail")?.addEventListener("click",async()=>{
+    const theme=$("#detail_theme").value,scale=$("#detail_font_scale").value,motion=$("#detail_motion").value;
+    try{
+      const patch={theme,font_scale:scale,animation_pack:motion};
+      await saveAppPrefs(patch);
+      applyAppPreferences(await getAppPrefs());
+      toast("ظاهر ذخیره و روی همین دستگاه اعمال شد.","success");
+    }catch(error){toast(error.message||"ذخیره ظاهر ناموفق بود.","error");}
+  });
+  if(key==="chat")$("#saveChatDetail")?.addEventListener("click",async()=>{
+    const p={
+      enter_to_send:$("[data-detail-toggle='enter_to_send']").getAttribute("aria-pressed")==="true",
+      media_autoplay:$("[data-detail-toggle='media_autoplay']").getAttribute("aria-pressed")==="true",
+      bubble_style:$("#detail_bubble_style").value,
+      chat_wallpaper:$("#detail_chat_wallpaper").value
+    };
+    try{await saveAppPrefs(p);applyAppPreferences(await getAppPrefs());toast("تنظیمات گفتگو ذخیره و اعمال شد.","success");}
+    catch(error){toast(error.message||"ذخیره تنظیمات گفتگو ناموفق بود.","error");}
+  });
+  if(key==="network")$("#saveNetworkDetail")?.addEventListener("click",async()=>{
+    const p={data_saver:$("[data-detail-toggle='data_saver']").getAttribute("aria-pressed")==="true",media_quality:$("#detail_media_quality").value};
+    try{await saveAppPrefs(p);applyAppPreferences(await getAppPrefs());toast("ترجیحات شبکه ذخیره و روی پخش رسانه اعمال شد.","success");}
+    catch(error){toast(error.message||"ذخیره تنظیمات شبکه ناموفق بود.","error");}
+  });
   $("#openSecurityFromDetail")?.addEventListener("click",()=>switchView("security"));
 }
 
@@ -1866,15 +1961,13 @@ async function checkAnnouncement() {
 
 function loadThemePref() {
   const saved = localStorage.getItem("hoviyat_theme") || "light";
-  document.documentElement.setAttribute("data-theme", saved);
-  $("#darkModeToggle")?.setAttribute("aria-pressed", String(saved === "dark"));
+  applyAppPreferences({theme:saved});
 }
 $("#darkModeToggle")?.addEventListener("click", () => {
   const cur = document.documentElement.getAttribute("data-theme");
   const next = cur === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem("hoviyat_theme", next);
-  $("#darkModeToggle")?.setAttribute("aria-pressed", String(next === "dark"));
+  applyAppPreferences({...{},theme:next});
+  saveAppPrefs({theme:next}).catch(error=>console.warn("[HOVIYAT] theme preference sync failed:",error));
 });
 
 /* ==================== Service Worker (PWA) ==================== */
