@@ -336,7 +336,17 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
     value = value.replace(/t\.me\/[A-Za-z0-9_./-]+/gi, 'HOVIYAT public link');
     value = value.replaceAll('Telegram', 'HOVIYAT').replaceAll('telegram', 'HOVIYAT');
     const key = line.slice(0, colon).trim().replace(/^'/, '').replace(/'$/, '');
+    if(key === 'ChatAutomation.Title') value = 'Chat automation is not available yet.';
+    if(key === 'ChatAutomation.ProfileLabel') value = 'Chat automation (unavailable)';
+    if(key === 'ChatAutomation.ProfileDescription') value = 'HOVIYAT bot automation is not enabled in this build.';
+    if(key === 'ChatAutomation.HeroTitle') value = 'Bot automation is not available yet.';
+    if(key === 'ChatAutomation.HeroDescription') value = 'HOVIYAT bot services are not enabled in this build.';
+    if(key === 'ChatAutomation.ChooseBot') value = 'HOVIYAT bot services are not available yet.';
     if(key === 'ChatAutomation.BotDescription') value = 'Bot automation is not available in this HOVIYAT build yet.';
+    if(key === 'AgeVerification.Text') value = 'Age verification is not available in this HOVIYAT build. Age-gated content remains unavailable until an HOVIYAT verification provider is deployed.';
+    if(key === 'AgeVerification.TextGB') value = 'Age verification is not available in this HOVIYAT build. Age-gated content remains unavailable until an HOVIYAT verification provider is deployed.';
+    if(key === 'AgeVerification.Action') value = 'Close';
+    if(key === 'AgeVerification.Failed') value = 'Age verification is not available in this HOVIYAT build.';
     if(key === 'EditBot.Buttons.Caption') value = 'Bot management is not available in this HOVIYAT build yet.';
     if(key === 'Ads.Reported') value = 'Sponsored advertising is disabled in HOVIYAT.';
     if(key === 'RevenueSharingAdsInfo4SubtitleLearnMore1') value = '';
@@ -391,6 +401,39 @@ patch('src/lib/langPack.ts', 'rebrand downloaded locale strings at the final dis
     "    }"
   ].join(String.fromCharCode(10)) + String.fromCharCode(10) + marker;
   return source.replace(marker, replacement);
+});
+
+
+patch('src/components/popups/ageVerification.tsx', 'do not redirect age verification to TelegramAge bot', (source) => {
+  const variable = '  let switchedToWebApp = false;\\n';
+  if(!source.includes(variable)) throw new Error('Age verification state marker changed upstream.');
+  source=source.replace(variable,'');
+  const start=source.indexOf('  const handleVerify = async() => {');
+  const end=source.indexOf('\\n  };',start);
+  if(start<0||end<0) throw new Error('Age verification handler anchor missing.');
+  source=source.slice(0,start)+[
+    '  const handleVerify = async() => {',
+    '    options.onVerify(false);',
+    '    setShow(false);',
+    '  };'
+  ].join('\\n')+source.slice(end+5);
+  const closeMarker='onClose={() => !switchedToWebApp && options.onClose?.()}';
+  if(!source.includes(closeMarker)) throw new Error('Age verification close handler changed upstream.');
+  return source.replace(closeMarker,'onClose={() => options.onClose?.()}');
+});
+
+patch('src/components/sidebarLeft/tabs/chatAutomation.tsx', 'disable upstream bot automation UI until HOVIYAT bot backend exists', (source) => {
+  const marker='export default function ChatAutomationTab() {';
+  if(!source.includes(marker)) throw new Error('Chat automation tab entry point changed upstream.');
+  source=source.replace(marker, marker + "\\n  if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {\\n    return <div class=\\"hoviyat-feature-disabled\\" style=\\"padding:24px;\\">{i18n('ChatAutomation.BotDescription')}</div>;\\n  }");
+  const link="  learnMoreAnchor.href = 'https://telegram.org';";
+  if(!source.includes(link)) throw new Error('Chat automation external link changed upstream.');
+  source=source.replace(link, [
+    "  learnMoreAnchor.href = '#';",
+    "  learnMoreAnchor.hidden = true;",
+    "  learnMoreAnchor.addEventListener('click', (event) => event.preventDefault());"
+  ].join('\\n'));
+  return source;
 });
 
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
