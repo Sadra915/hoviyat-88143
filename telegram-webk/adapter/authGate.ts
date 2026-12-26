@@ -13,9 +13,8 @@ const styles = [
   '#hoviyat-supabase-auth input:focus{border-color:#f45a00;box-shadow:0 0 0 3px #f45a0030}',
   '#hoviyat-supabase-auth button{width:100%;min-height:46px;margin-top:12px;border:0;border-radius:12px;background:#f45a00;color:white;font:inherit;font-weight:700;cursor:pointer}',
   '#hoviyat-supabase-auth button:disabled{opacity:.55;cursor:wait}',
-  '#hoviyat-supabase-auth .hv-switch,#hoviyat-supabase-auth .hv-back{background:#26303c;color:#ffb184}',
+  '#hoviyat-supabase-auth .hv-switch{background:#26303c;color:#ffb184}',
   '#hoviyat-supabase-auth .hv-message{min-height:24px;margin-top:12px;color:#f8bc8e;font-size:12px;line-height:1.7;text-align:center}',
-  '#hoviyat-supabase-auth .hv-phone-hint{margin:8px 0 0;color:#aab4c1;font-size:12px;text-align:center;direction:ltr}',
   '#hoviyat-supabase-auth [hidden]{display:none!important}'
 ].join('\n');
 
@@ -24,20 +23,30 @@ function normalizePhone(value: string): string {
     "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9",
     "٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9"
   };
-  let phone = String(value || "").replace(/[۰-۹٠-٩]/g, digit => map[digit] || digit)
-    .trim().replace(/[\s().-]/g, "");
-  if(phone.startsWith("00")) phone = "+" + phone.slice(2);
+  let phone=String(value||"").replace(/[۰-۹٠-٩]/g,digit=>map[digit]||digit)
+    .trim().replace(/[\s().-]/g,"");
+  if(phone.startsWith("00")) phone="+"+phone.slice(2);
   if(!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error("شماره را با کد کشور وارد کن؛ مثال: +98912XXXXXXX");
   return phone;
 }
 
-function isPhoneVerified(user: any): boolean {
-  return Boolean(user?.phone && user?.phone_confirmed_at);
+async function phoneLoginEmail(phone:string):Promise<string> {
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("HOVIYAT_PHONE_LOGIN_V1:"+phone));
+  const hash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+  return "p"+hash+"@login.hoviyat.invalid";
+}
+
+async function getPhoneIdentity():Promise<{phone:string;verified:boolean}|null> {
+  const {data,error}=await hoviyatSupabase.rpc('get_my_phone_login_identifier');
+  if(error) throw error;
+  const row=Array.isArray(data)?data[0]:data;
+  if(!row?.phone) return null;
+  return {phone:String(row.phone),verified:Boolean(row.phone_verified)};
 }
 
 async function recordHoviyatLoginEvent() {
-  const {error} = await hoviyatSupabase.rpc('record_hoviyat_login_event');
-  if(error) console.warn('[HOVIYAT] login event could not be recorded:', error.message);
+  const {error}=await hoviyatSupabase.rpc('record_hoviyat_login_event');
+  if(error) console.warn('[HOVIYAT] login event could not be recorded:',error.message);
 }
 
 function deviceId():string {
@@ -74,13 +83,13 @@ function startHoviyatSessionHeartbeat():void {
   if(w.__hoviyatSessionHeartbeat) return;
   let running=false;
   const tick=async() => {
-    if(running||!hoviyatSupabase.auth.getSession) return;
+    if(running) return;
     running=true;
     try {
       await syncHoviyatDeviceSession();
     } catch(error) {
       const message=error instanceof Error?error.message:String(error);
-      if(/session has been revoked|HOVIYAT_SESSION_REVOKED|Verified phone required/i.test(message)) {
+      if(/session has been revoked|HOVIYAT_SESSION_REVOKED|phone login identifier is missing/i.test(message)) {
         await hoviyatSupabase.auth.signOut({scope:'local'});
         w.__hoviyatSessionHeartbeat=null;
         location.reload();
@@ -90,65 +99,69 @@ function startHoviyatSessionHeartbeat():void {
     } finally { running=false; }
   };
   w.__hoviyatSessionHeartbeat=setInterval(tick,30000);
-  document.addEventListener('visibilitychange',() => {
-    if(document.visibilityState==='visible') void tick();
-  });
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void tick();});
   void tick();
 }
 
-export async function ensureHoviyatAuthenticated(): Promise<boolean> {
-  document.title = 'هویت';
-  const {data:sessionData,error:sessionError} = await hoviyatSupabase.auth.getSession();
+async function finishHoviyatLogin():Promise<void> {
+  const identity=await getPhoneIdentity();
+  if(!identity) {
+    await hoviyatSupabase.auth.signOut({scope:'local'});
+    throw new Error('شناسهٔ شماره برای این حساب ثبت نشده است؛ ورود انجام نشد.');
+  }
+  await syncHoviyatDeviceSession();
+  startHoviyatSessionHeartbeat();
+  await recordHoviyatLoginEvent();
+}
+
+export async function ensureHoviyatAuthenticated():Promise<boolean> {
+  document.title='هویت';
+  const {data:sessionData,error:sessionError}=await hoviyatSupabase.auth.getSession();
   if(sessionError) throw sessionError;
 
   if(sessionData.session) {
-    const {data:userData,error:userError} = await hoviyatSupabase.auth.getUser();
+    const {data:userData,error:userError}=await hoviyatSupabase.auth.getUser();
     if(userError) throw userError;
-    if(isPhoneVerified(userData.user)) {
-      await syncHoviyatDeviceSession();
-      startHoviyatSessionHeartbeat();
-      await recordHoviyatLoginEvent();
-      return true;
+    if(userData.user) {
+      try {
+        await finishHoviyatLogin();
+        return true;
+      } catch(error) {
+        console.warn('[HOVIYAT] stale session rejected:',error);
+        await hoviyatSupabase.auth.signOut({scope:'local'});
+      }
     }
-    await hoviyatSupabase.auth.signOut({scope:'local'});
   }
 
-  let style = document.getElementById('hoviyat-supabase-auth-style') as HTMLStyleElement | null;
+  let style=document.getElementById('hoviyat-supabase-auth-style') as HTMLStyleElement|null;
   if(!style) {
-    style = document.createElement('style');
-    style.id = 'hoviyat-supabase-auth-style';
-    style.textContent = styles;
+    style=document.createElement('style');
+    style.id='hoviyat-supabase-auth-style';
+    style.textContent=styles;
     document.head.append(style);
   }
 
   document.getElementById('hoviyat-supabase-auth')?.remove();
-  const root = document.createElement('div');
-  root.id = 'hoviyat-supabase-auth';
-  root.innerHTML = [
+  const root=document.createElement('div');
+  root.id='hoviyat-supabase-auth';
+  root.innerHTML=[
     '<section class="hv-card" dir="rtl">',
     '<div class="hv-mark">ه</div>',
     '<h1>هویت</h1>',
-    '<p class="hv-sub">حساب اصلی هویت · شمارهٔ تلفن تأییدشده و رمز عبور</p>',
-    '<p class="hv-security-note">کد یک‌بارمصرف پیامکی برای اثبات مالکیت شماره لازم است. شمارهٔ تأییدنشده اجازهٔ ورود به حساب را نمی‌گیرد.</p>',
+    '<p class="hv-sub">ورود امن با شمارهٔ حساب و رمز عبور</p>',
+    '<p class="hv-security-note">در این نسخه کد یک‌بارمصرف وجود ندارد. شماره فقط شناسهٔ ورود است و تا زمانی که مالکیت آن جداگانه تأیید نشود، برای جست‌وجوی مخاطبین یا نشان Verified استفاده نمی‌شود.</p>',
     '<form id="hv-auth-form">',
     '<div id="hv-credentials">',
     '<label for="hv-phone">شماره تلفن با کد کشور</label>',
     '<input id="hv-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+98912XXXXXXX" dir="ltr" required />',
     '<label for="hv-password">رمز عبور</label>',
-    '<input id="hv-password" type="password" autocomplete="current-password" minlength="8" required />',
+    '<input id="hv-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required />',
     '<div id="hv-signup-fields" hidden>',
     '<label for="hv-username">شناسه کاربری</label>',
     '<input id="hv-username" type="text" autocomplete="username" minlength="3" maxlength="20" />',
     '<label for="hv-display-name">نام نمایشی</label>',
     '<input id="hv-display-name" type="text" maxlength="48" />',
     '</div>',
-    '</div>',
-    '<div id="hv-otp-area" hidden>',
-    '<label for="hv-otp">کد ۶ رقمی ارسال‌شده با پیامک</label>',
-    '<input id="hv-otp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9۰-۹٠-٩]{6}" maxlength="6" placeholder="••••••" dir="ltr" />',
-    '<p class="hv-phone-hint" id="hv-pending-phone"></p>',
-    '<button id="hv-resend" class="hv-switch" type="button">ارسال دوبارهٔ کد</button>',
-    '<button id="hv-back" class="hv-back" type="button">بازگشت به ورود</button>',
     '</div>',
     '<button id="hv-submit" type="submit">ورود به هویت</button>',
     '<button id="hv-toggle" class="hv-switch" type="button">حساب ندارید؟ ثبت‌نام</button>',
@@ -158,172 +171,84 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
   ].join('');
   document.body.append(root);
 
-  const form = root.querySelector('#hv-auth-form') as HTMLFormElement;
-  const phoneInput = root.querySelector('#hv-phone') as HTMLInputElement;
-  const passwordInput = root.querySelector('#hv-password') as HTMLInputElement;
-  const username = root.querySelector('#hv-username') as HTMLInputElement;
-  const displayName = root.querySelector('#hv-display-name') as HTMLInputElement;
-  const signupFields = root.querySelector('#hv-signup-fields') as HTMLDivElement;
-  const credentials = root.querySelector('#hv-credentials') as HTMLDivElement;
-  const otpArea = root.querySelector('#hv-otp-area') as HTMLDivElement;
-  const otpInput = root.querySelector('#hv-otp') as HTMLInputElement;
-  const pendingPhone = root.querySelector('#hv-pending-phone') as HTMLParagraphElement;
-  const submit = root.querySelector('#hv-submit') as HTMLButtonElement;
-  const toggle = root.querySelector('#hv-toggle') as HTMLButtonElement;
-  const resend = root.querySelector('#hv-resend') as HTMLButtonElement;
-  const back = root.querySelector('#hv-back') as HTMLButtonElement;
-  const message = root.querySelector('#hv-message') as HTMLDivElement;
+  const form=root.querySelector('#hv-auth-form') as HTMLFormElement;
+  const phoneInput=root.querySelector('#hv-phone') as HTMLInputElement;
+  const passwordInput=root.querySelector('#hv-password') as HTMLInputElement;
+  const username=root.querySelector('#hv-username') as HTMLInputElement;
+  const displayName=root.querySelector('#hv-display-name') as HTMLInputElement;
+  const signupFields=root.querySelector('#hv-signup-fields') as HTMLDivElement;
+  const submit=root.querySelector('#hv-submit') as HTMLButtonElement;
+  const toggle=root.querySelector('#hv-toggle') as HTMLButtonElement;
+  const message=root.querySelector('#hv-message') as HTMLDivElement;
+  let mode:'login'|'signup'='login';
 
-  let mode:'login'|'signup'|'verify'='login';
-  let verifyOrigin:'login'|'signup'='signup';
-  let pendingNumber='';
-  let resendAllowedAt=0;
-  let resendTimer:ReturnType<typeof setInterval>|undefined;
-
-  const say = (text:string) => { message.textContent=text; };
-  const setBusy = (busy:boolean) => {
-    submit.disabled=busy;
-    toggle.disabled=busy;
-    resend.disabled=busy || Date.now()<resendAllowedAt;
-    back.disabled=busy;
-  };
-  const startResendCooldown = () => {
-    resendAllowedAt=Date.now()+60000;
-    if(resendTimer) clearInterval(resendTimer);
-    const update=() => {
-      const remaining=Math.max(0,Math.ceil((resendAllowedAt-Date.now())/1000));
-      if(mode==='verify') resend.textContent=remaining>0?'ارسال دوبارهٔ کد ('+remaining+')':'ارسال دوبارهٔ کد';
-      resend.disabled=remaining>0;
-      if(remaining===0 && resendTimer) {
-        clearInterval(resendTimer);
-        resendTimer=undefined;
-      }
-    };
-    update();
-    resendTimer=setInterval(update,1000);
-  };
-  const enterVerifyMode = (phone:string,origin:'login'|'signup',text:string) => {
-    pendingNumber=phone;
-    verifyOrigin=origin;
-    mode='verify';
-    credentials.hidden=true;
-    otpArea.hidden=false;
-    toggle.hidden=true;
-    submit.textContent='تأیید شماره و ورود';
-    otpInput.required=true;
-    otpInput.value='';
-    pendingPhone.textContent=phone;
-    say(text);
-    otpInput.focus();
-    startResendCooldown();
-  };
-  const leaveVerifyMode = () => {
-    mode=verifyOrigin;
-    credentials.hidden=false;
-    otpArea.hidden=true;
-    toggle.hidden=false;
-    otpInput.required=false;
-    submit.textContent=mode==='signup'?'ساخت حساب هویت':'ورود به هویت';
-    say('');
-    phoneInput.focus();
-  };
-  toggle.addEventListener('click', () => {
+  const say=(value:string)=>{message.textContent=value;};
+  toggle.addEventListener('click',()=>{
     mode=mode==='login'?'signup':'login';
     signupFields.hidden=mode!=='signup';
     username.required=mode==='signup';
-    displayName.required=mode==='signup';
+    displayName.required=false;
     submit.textContent=mode==='signup'?'ساخت حساب هویت':'ورود به هویت';
     toggle.textContent=mode==='signup'?'حساب دارید؟ ورود':'حساب ندارید؟ ثبت‌نام';
+    passwordInput.autocomplete=mode==='signup'?'new-password':'current-password';
     say('');
   });
-  back.addEventListener('click',leaveVerifyMode);
 
-  const sendPhoneOtp = async(phone:string) => {
-    const {error}=await hoviyatSupabase.auth.resend({type:'sms',phone});
-    if(error) throw error;
-  };
-
-  resend.addEventListener('click',async() => {
-    if(mode!=='verify'||Date.now()<resendAllowedAt) return;
-    setBusy(true);
-    try {
-      await sendPhoneOtp(pendingNumber);
-      say('کد تأیید دوباره ارسال شد.');
-      startResendCooldown();
-    } catch(error) {
-      say(error instanceof Error?error.message:'ارسال مجدد کد انجام نشد.');
-    } finally {
-      setBusy(false);
-    }
-  });
-
-  form.addEventListener('submit',async(event) => {
+  form.addEventListener('submit',async(event)=>{
     event.preventDefault();
-    setBusy(true);
+    submit.disabled=true;
+    toggle.disabled=true;
+    say('');
     try {
-      if(mode==='verify') {
-        const digitMap:Record<string,string>={"۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9","٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9"};
-        const token=otpInput.value.replace(/[۰-۹٠-٩]/g,digit=>digitMap[digit]||digit).replace(/\D/g,'');
-        if(!/^\d{6}$/.test(token)) throw new Error('کد پیامکی باید دقیقاً ۶ رقم باشد.');
-        const {data,error}=await hoviyatSupabase.auth.verifyOtp({phone:pendingNumber,token,type:'sms'});
-        if(error) throw error;
-        if(!data.session || !isPhoneVerified(data.user)) {
-          await hoviyatSupabase.auth.signOut({scope:'local'});
-          throw new Error('Supabase کد را پذیرفت، اما وضعیت تأیید شماره در حساب هنوز تأیید نشده است. ورود مسدود شد.');
+      const phone=normalizePhone(phoneInput.value);
+      const password=passwordInput.value;
+      if(password.length<10) throw new Error('رمز عبور باید حداقل ۱۰ نویسه باشد.');
+
+      if(mode==='signup') {
+        const handle=username.value.trim().toLowerCase();
+        if(!/^[a-z0-9_]{3,20}$/.test(handle)) {
+          throw new Error('شناسه باید ۳ تا ۲۰ نویسه و شامل حروف کوچک انگلیسی، عدد یا _ باشد.');
         }
-        if(resendTimer) clearInterval(resendTimer);
-        await recordHoviyatLoginEvent();
+        const {data,error}=await hoviyatSupabase.functions.invoke('hoviyat-auth',{
+          body:{
+            action:'signup',
+            phone,
+            password,
+            username:handle,
+            displayName:displayName.value.trim()||handle
+          }
+        });
+        if(error) throw new Error(error.message||'ساخت حساب انجام نشد.');
+        if(!data?.access_token||!data?.refresh_token) throw new Error(data?.message||'ساخت نشست ورود انجام نشد.');
+        const {error:sessionError}=await hoviyatSupabase.auth.setSession({
+          access_token:data.access_token,
+          refresh_token:data.refresh_token
+        });
+        if(sessionError) throw sessionError;
+        await finishHoviyatLogin();
         location.reload();
         return;
       }
 
-      const phone=normalizePhone(phoneInput.value);
-      const password=passwordInput.value;
-      if(password.length<8) throw new Error('رمز عبور باید حداقل ۸ نویسه باشد.');
-
-      if(mode==='signup') {
-        const handle=username.value.trim().toLowerCase();
-        if(!/^[a-z0-9_]{3,20}$/.test(handle)) throw new Error('شناسه باید ۳ تا ۲۰ نویسه و شامل حروف کوچک انگلیسی، عدد یا _ باشد.');
-        const {data,error}=await hoviyatSupabase.auth.signUp({
-          phone,
-          password,
-          options:{data:{username:handle,display_name:displayName.value.trim()||handle}}
-        });
-        if(error) throw error;
-        if(data.session && isPhoneVerified(data.user)) {
-          await recordHoviyatLoginEvent();
-          location.reload();
-          return;
-        }
-        enterVerifyMode(phone,'signup','کد تأیید برای شماره ارسال شد. کد ۶ رقمی را وارد کن.');
-        return;
+      const alias=await phoneLoginEmail(phone);
+      let result=await hoviyatSupabase.auth.signInWithPassword({email:alias,password});
+      if(result.error) {
+        // Compatibility path for accounts created before the no-OTP phone-login migration.
+        result=await hoviyatSupabase.auth.signInWithPassword({phone,password});
       }
-
-      const {data,error}=await hoviyatSupabase.auth.signInWithPassword({phone,password});
-      if(error) {
-        if(/phone not confirmed|not confirmed/i.test(error.message||'')) {
-          await sendPhoneOtp(phone);
-          enterVerifyMode(phone,'login','شمارهٔ این حساب هنوز تأیید نشده است. کد پیامکی جدید را وارد کن.');
-          return;
+      if(result.error) {
+        if(/phone not confirmed|not confirmed/i.test(result.error.message||'')) {
+          throw new Error('این حساب قدیمی هنوز تأیید تلفن نشده است. در این نسخه OTP نمایش داده نمی‌شود؛ برای انتقال حساب با پشتیبانی هویت تماس بگیر.');
         }
-        throw error;
+        throw new Error('شماره یا رمز عبور صحیح نیست.');
       }
-      if(!data.session || !isPhoneVerified(data.user)) {
-        await hoviyatSupabase.auth.signOut({scope:'local'});
-        try {
-          await sendPhoneOtp(phone);
-          enterVerifyMode(phone,'login','برای ورود، ابتدا شمارهٔ این حساب را با کد پیامکی تأیید کن.');
-          return;
-        } catch {
-          throw new Error('شمارهٔ حساب تأیید نشده است. تأیید SMS در تنظیمات Supabase Auth باید فعال و ارائه‌دهندهٔ پیامک پیکربندی شده باشد.');
-        }
-      }
-      await recordHoviyatLoginEvent();
+      await finishHoviyatLogin();
       location.reload();
     } catch(error) {
       say(error instanceof Error?error.message:'ورود ناموفق بود.');
     } finally {
-      setBusy(false);
+      submit.disabled=false;
+      toggle.disabled=false;
     }
   });
 
