@@ -863,7 +863,7 @@ patch('src/components/popups/sendGift.tsx', 'send Star Gifts and Premium Gifts t
     "            p_operation_id: crypto.randomUUID()",
     "          });",
     "          if(error) throw error;",
-    "          const chatText = [String(gift.hoviyat_emoji || '🎁') + ' ' + String(gift.title || 'هدیه هویت'), note].filter(Boolean).join('\n');",
+    "          const chatText = [String(gift.hoviyat_emoji || '🎁') + ' ' + String(gift.title || 'هدیه هویت'), note].filter(Boolean).join('\\n');",
     "          await managers.appMessagesManager.sendText({peerId: props.peerId, text: chatText}).catch(() => undefined);",
     "          toastNew({langPackKey: 'HOVIYAT.GiftSent'});",
     "        } else {",
