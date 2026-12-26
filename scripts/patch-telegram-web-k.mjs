@@ -546,11 +546,11 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
 
   const contactSection='<Section name="Contacts" caption="SuggestContactsInfo">';
   if(!source.includes(contactSection)) throw new Error('Top peers settings section anchor changed upstream.');
-  source=source.replace(contactSection,'<Section name="Contacts" caption="SuggestContactsInfo" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \\'true\\'}}>');
+  source=source.replace(contactSection,`<Section name="Contacts" caption="SuggestContactsInfo" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}}>`);
 
   const accountSection='<Section name="DeleteAccountTitle" caption="DeleteAccountHelp">';
   if(!source.includes(accountSection)) throw new Error('Account deletion TTL section anchor changed upstream.');
-  source=source.replace(accountSection,'<Section name="DeleteAccountTitle" caption="DeleteAccountHelp" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \\'true\\'}}>');
+  source=source.replace(accountSection,`<Section name="DeleteAccountTitle" caption="DeleteAccountHelp" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}}>`);
 
   if(source.includes("promises.push(updateActiveWebsites(p.webAuthorizations));")
     || source.includes("        updatePasskeys();")
