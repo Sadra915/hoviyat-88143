@@ -51,3 +51,9 @@ npx cap add android
 npx cap sync android
 cd android && ./gradlew assembleDebug
 ``
+
+## Session logout safety — 26 Dec 2026
+
+The admin SPA now signs out with `supabase.auth.signOut({ scope: 'local' })`. This intentionally ends only the current admin-browser session; it does not remotely revoke other active devices. Remote session revocation is not yet available from this panel and must be implemented through a server-side privileged endpoint, never by exposing a service-role key in the browser.
+
+The admin Android workflow should be rebuilt from this branch to refresh the APK with this logout behavior.
