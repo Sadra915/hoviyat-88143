@@ -167,14 +167,14 @@ async function signInWithPhoneIdentifier(phone:string,password:string):Promise<a
     return aliasResult.data.user;
   }
 
-  const legacy=await hoviyatSupabase.auth.signInWithPassword({phone:normalized,password});
-  if(legacy.error) throw new Error('شماره تلفن یا رمز عبور اشتباه است.');
-  if(!legacy.data.session||!isLegacyVerifiedPhoneAccount(legacy.data.user,normalized)){
-    await hoviyatSupabase.auth.signOut({scope:'local'});
-    throw new Error('این حساب قدیمی شمارهٔ تأییدنشده دارد. در هویت کد OTP نداریم و انتقال آن بدون اثبات مالکیت مجاز نیست.');
+  // Phone Auth is intentionally disabled for HOVIYAT. All new accounts use
+  // the private synthetic-email alias; never call signInWithPassword({phone}).
+  if(aliasResult.error){
+    const detail=String(aliasResult.error.message||'');
+    if(/network|fetch|timeout|temporar/i.test(detail)) throw aliasResult.error;
+    throw new Error('شماره تلفن یا رمز عبور اشتباه است؛ حساب باید از مسیر اصلی HOVIYAT ساخته شده باشد.');
   }
-  await finishLogin(legacy.data.user);
-  return legacy.data.user;
+  throw new Error('نشست ورود HOVIYAT برقرار نشد؛ دوباره تلاش کن.');
 }
 
 export async function ensureHoviyatAuthenticated():Promise<boolean> {
