@@ -448,11 +448,11 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'add explicit op
     "              const {error: saveError} = await hoviyatSupabase.rpc('set_my_phone_discoverability', {p_enabled: enabled});",
     "              if(saveError) {",
     "                phoneDiscoverySignal[1](previous);",
-    "                toastError(saveError as ApiError, 'HOVIYAT phone discoverability save error');",
+    "                toastError(saveError as unknown as ApiError, 'HOVIYAT phone discoverability save error');",
     "              }",
     "            };",
     "          } catch(error) {",
-    "            toastError(error as ApiError, 'HOVIYAT phone discoverability load error');",
+    "            toastError(error as unknown as ApiError, 'HOVIYAT phone discoverability load error');",
     "          }",
     "        }",
     ""
