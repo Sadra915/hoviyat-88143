@@ -118,6 +118,16 @@ async function ensurePhoneLoginIdentity() {
   return row;
 }
 
+function isLegacyVerifiedPhoneAccount(user, expectedPhone) {
+  if (typeof user?.phone !== "string" || !user.phone_confirmed_at) return false;
+  try {
+    const phone = normalizePhone(user.phone);
+    return expectedPhone ? phone === normalizePhone(expectedPhone) : true;
+  } catch {
+    return false;
+  }
+}
+
 async function isPasswordPhoneAccount(user, expectedPhone) {
   if (!user?.email || !user.email.endsWith("@login.hoviyat.invalid")) return false;
   try {
@@ -248,7 +258,7 @@ export function watchAuth(callback) {
 
     setTimeout(async () => {
       let identity;
-      let legacyVerified = Boolean(user.phone && user.phone_confirmed_at);
+      let legacyVerified = isLegacyVerifiedPhoneAccount(user);
       let passwordPhone = false;
       if (!legacyVerified) {
         passwordPhone = await isPasswordPhoneAccount(user);
@@ -270,7 +280,7 @@ export function watchAuth(callback) {
         uid: user.id,
         email: null,
         phone: legacyVerified ? user.phone : identity?.phone || null,
-        phoneVerified: legacyVerified || Boolean(identity?.phone_verified),
+        phoneVerified: isLegacyVerifiedPhoneAccount(user) || identity?.phone_verified === true,
         phoneIdentifier: passwordPhone,
       });
       void syncCurrentDeviceSession().then(startHoviyatSessionHeartbeat).catch(error => {
