@@ -72,8 +72,19 @@ async function ensureSilentDeviceIdentity():Promise<void> {
     body:{client:'hoviyat-webk'}
   });
   if(error) {
-    const message=String(error.message||'');
-    throw new Error('ساخت خودکار حساب هویت انجام نشد: '+message);
+    const context=(error as any)?.context;
+    let detail=String(error.message||'Edge Function failed');
+    if(context && typeof context.clone==='function') {
+      try {
+        const payload=await context.clone().json();
+        const code=String(payload?.error||payload?.code||'');
+        const status=Number(context.status||0);
+        detail=[status?('HTTP '+status):'',code].filter(Boolean).join(' · ')||detail;
+      } catch {
+        detail='HTTP '+String(context.status||'error');
+      }
+    }
+    throw new Error('ساخت خودکار حساب هویت انجام نشد: '+detail);
   }
   const accessToken=String(data?.session?.access_token||'');
   const refreshToken=String(data?.session?.refresh_token||'');
@@ -85,11 +96,48 @@ async function ensureSilentDeviceIdentity():Promise<void> {
   if(setSessionError) throw setSessionError;
 }
 
+function showHoviyatBootstrapError(error:unknown):void {
+  console.error('[HOVIYAT] Startup bootstrap failed:',error);
+  if(typeof document==='undefined'||!document.body) return;
+  document.getElementById('hoviyat-bootstrap-error')?.remove();
+
+  const panel=document.createElement('section');
+  panel.id='hoviyat-bootstrap-error';
+  panel.setAttribute('role','alert');
+  panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#f47721;color:#fff;font-family:system-ui,sans-serif;text-align:center;box-sizing:border-box';
+
+  const card=document.createElement('div');
+  card.style.cssText='width:min(100%,420px);padding:26px 22px;border-radius:20px;background:#fff;color:#202124;box-shadow:0 12px 40px #0003';
+
+  const title=document.createElement('h2');
+  title.textContent='راه‌اندازی هویت کامل نشد';
+  title.style.cssText='margin:0 0 12px;font-size:20px';
+
+  const detail=document.createElement('p');
+  detail.textContent=error instanceof Error?error.message:String(error);
+  detail.style.cssText='margin:0 0 20px;direction:rtl;overflow-wrap:anywhere;font-size:14px;line-height:1.8';
+
+  const retry=document.createElement('button');
+  retry.type='button';
+  retry.textContent='تلاش دوباره';
+  retry.style.cssText='border:0;border-radius:12px;padding:12px 24px;background:#f47721;color:#fff;font-size:15px;font-weight:600';
+  retry.addEventListener('click',()=>window.location.reload());
+
+  card.append(title,detail,retry);
+  panel.append(card);
+  document.body.append(panel);
+}
+
 export async function ensureHoviyatAuthenticated():Promise<boolean> {
   document.title='هویت';
-  await ensureSilentDeviceIdentity();
-  await syncHoviyatDeviceSession();
-  startHoviyatSessionHeartbeat();
-  await recordHoviyatLoginEvent();
-  return true;
+  try {
+    await ensureSilentDeviceIdentity();
+    await syncHoviyatDeviceSession();
+    await recordHoviyatLoginEvent();
+    startHoviyatSessionHeartbeat();
+    return true;
+  } catch(error) {
+    showHoviyatBootstrapError(error);
+    return false;
+  }
 }
