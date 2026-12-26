@@ -20,7 +20,10 @@ const DEFAULT_REACTIONS:any={
 function clone<T>(value:T):T{return structuredClone(value);}
 
 export class HoviyatNotificationsManager {
-  constructor(private readonly dialogs:{isBroadcast(peerId:number):boolean}) {}
+  constructor(
+    private readonly dialogs:{isBroadcast(peerId:number):boolean;getChat?(peerId:number):any;getAllDialogs?():any[]},
+    private readonly users?:{getSelf():Promise<any>;isContact(id:number):Promise<boolean>|boolean;getUser(id:number):Promise<any>|any}
+  ) {}
 
   private state():Record<string,any>{return (readHoviyatState() as any).notifySettings||{};}
 
@@ -231,4 +234,38 @@ export class HoviyatNotificationsManager {
     await this.persist(next);
     return clone(settings);
   }
+  async getStoryReactionNotifySettings(fromPeerId:number):Promise<{showPreview:boolean}|undefined> {
+    const settings=this.getReactionsNotifySettings();
+    const from=settings?.stories_notify_from;
+    if(!from) return undefined;
+    if(from._==='reactionNotificationsFromNone') return undefined;
+    if(from._==='reactionNotificationsFromContacts' && !(await this.users?.isContact?.(Number(fromPeerId)))) return undefined;
+    return {showPreview:Boolean(settings.show_previews)};
+  }
+
+  async isPeerStoriesMuted(peerId:number):Promise<boolean> {
+    const id=Number(peerId);
+    const own=this.state().notifyPeer?.[String(id)];
+    if(own?.stories_muted!==undefined) return Boolean(own.stories_muted);
+    const global=this.state().notifyUsers||DEFAULT_SETTINGS;
+    if(global.stories_muted!==undefined) return Boolean(global.stories_muted);
+    const chat=id<0?this.dialogs.getChat?.(id):undefined;
+    const communityId=Number(chat?.linked_community_id||0);
+    const community=communityId?this.state().notifyCommunity?.[String(communityId)]:undefined;
+    if(community?.stories_muted!==undefined) return Boolean(community.stories_muted);
+    // Until a HOVIYAT top-correspondent ranking exists, fail open for story visibility.
+    return false;
+  }
+
+  async toggleStoriesMute(peerId:number,muted:boolean|undefined,local=false):Promise<PeerNotifySettings> {
+    const id=Number(peerId);
+    if(!Number.isSafeInteger(id)||id===0) throw new Error('HOVIYAT_INVALID_NOTIFY_PEER');
+    const peer=id>0
+      ? {_:'inputNotifyPeer',peer:{_:'inputPeerUser',user_id:id}}
+      : this.dialogs.isBroadcast(id)
+        ? {_:'inputNotifyPeer',peer:{_:'inputPeerChannel',channel_id:Math.abs(id)}}
+        : {_:'inputNotifyPeer',peer:{_:'inputPeerChat',chat_id:Math.abs(id)}};
+    return this.editNotifySettings(peer,{stories_muted:muted},local);
+  }
+
 }
