@@ -863,8 +863,7 @@ patch('src/components/popups/sendGift.tsx', 'send Star Gifts and Premium Gifts t
     "            p_operation_id: crypto.randomUUID()",
     "          });",
     "          if(error) throw error;",
-    "          const chatText = [String(gift.hoviyat_emoji || '🎁') + ' ' + String(gift.title || 'هدیه هویت'), note].filter(Boolean).join('\\n');",
-    "          await managers.appMessagesManager.sendText({peerId: props.peerId, text: chatText}).catch((_error: unknown): undefined => undefined);",
+    "          rootScope.dispatchEvent('history_reload', props.peerId as any);",
     "          toastNew({langPackKey: 'HOVIYAT.GiftSent'});",
     "        } else {",
     "          const planKey = String((props.chosenGift.raw as any).hoviyat_plan_key || '');",
@@ -965,7 +964,7 @@ patch('src/components/chat/bubbles/starGift.tsx', 'render HOVIYAT gifts with the
   return source;
 });
 
-patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests before opening the original PremiumBot flow', (source) => {
+patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests for HOVIYAT-only manual administrator review', (source) => {
   const importMarker = "import rootScope from '@lib/rootScope';";
   if(!source.includes(importMarker)) throw new Error('Premium popup root scope import anchor changed upstream.');
   source = source.replace(importMarker, importMarker + "\nimport {toastNew} from '@components/toast';");
@@ -977,9 +976,10 @@ patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests befo
     "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
     "      const selected = option();",
     "      const planKey = String((selected as any)?.hoviyat_plan_key || '');",
-    "      void (data.managers.appPaymentsManager as any).createPremiumPurchaseRequest(planKey).then(() => {",
-    "        props.close(() => hotReloadGuard.appImManager.openUrl(selected?.bot_url || 'https://t.me/PremiumBot'));",
+    "      void (data.managers.appPaymentsManager as any).createPremiumPurchaseRequest(planKey).then((requestId: string) => {",
+    "        props.close();",
     "        toastNew({langPackKey: 'HOVIYAT.PremiumRequestCreated'});",
+    "        console.info('[HOVIYAT] Premium request awaiting administrator review:', requestId);",
     "      }).catch((error: unknown) => {",
     "        buying = false;",
     "        console.warn('[HOVIYAT] Premium request failed:', error);",
@@ -1001,7 +1001,7 @@ patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the origin
     "  'HOVIYAT.StarsTopupRequested': 'درخواست شارژ ثبت شد و پس از تأیید مدیریت به موجودی اضافه می‌شود.',",
     "  'HOVIYAT.GiftSent': 'هدیه با موفقیت ارسال شد.',",
     "  'HOVIYAT.PremiumGiftSent': 'هدیه پرمیوم برای کاربر ثبت شد.',",
-    "  'HOVIYAT.PremiumRequestCreated': 'درخواست پرمیوم ثبت شد؛ ادامه خرید در PremiumBot انجام می‌شود.',"
+    "  'HOVIYAT.PremiumRequestCreated': 'درخواست پرمیوم ثبت شد و پس از بررسی مدیریت هویت نتیجه اعلام می‌شود.',",
   ].join('\n'));
 });
 
