@@ -125,7 +125,7 @@ jobs:
           unzip -p "$APK" resources.arsc | strings | grep -q 'app_name'
           unzip -l "$APK" | grep -q 'res/mipmap-anydpi-v26/ic_launcher.xml'
           unzip -l "$APK" | grep -q 'res/mipmap-anydpi-v21/ic_launcher.xml'
-          if unzip -l "$APK" | grep -Eq 'res/mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v[0-9]+)?/ic_launcher(_round|_foreground|_background)?\.png'; then
+          if unzip -l "$APK" | grep -Eq 'res/mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v[0-9]+)?/ic_launcher(_round|_foreground|_background)?.png'; then
             echo "Stale Capacitor launcher PNG found in APK."
             exit 1
           fi
