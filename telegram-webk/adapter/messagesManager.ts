@@ -296,7 +296,7 @@ export class HoviyatMessagesManager {
         : {_:'peerUser',user_id:peerId};
     const from:Peer={_:'peerUser',user_id:senderPeerId};
     const isOutgoing=row.sender_id===selfUuid;
-    const pFlags={
+    const pFlags:any={
       out:isOutgoing||undefined,
       is_outgoing:isOutgoing||undefined,
       unread:undefined
