@@ -25,7 +25,7 @@ export function getAuthRedirectUrl() {
 }
 
 export async function signInWithGoogle() {
-  throw new Error("برای حفظ امنیت حساب، ورود فقط با شماره تلفن تأییدشده و رمز عبور انجام می‌شود.");
+  throw new Error("برای حفظ امنیت حساب، ورود با شناسهٔ شماره و رمز عبور انجام می‌شود؛ OTP در هویت وجود ندارد.");
 }
 
 let hoviyatSessionHeartbeat = null;
@@ -70,7 +70,7 @@ function startHoviyatSessionHeartbeat() {
       await syncCurrentDeviceSession();
     } catch (error) {
       const message = error?.message || String(error);
-      if (/session has been revoked|HOVIYAT_SESSION_REVOKED|Verified phone required/i.test(message)) {
+      if (/session has been revoked|HOVIYAT_SESSION_REVOKED|phone login identifier is missing/i.test(message)) {
         setTimeout(() => supabase.auth.signOut({ scope: "local" }).catch(() => {}), 0);
       } else {
         console.warn("[HOVIYAT] session heartbeat failed:", message);
