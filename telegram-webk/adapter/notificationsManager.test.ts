@@ -12,7 +12,8 @@ vi.mock('./stateStore',()=>({
   dispatchHoviyatStateManager:backend.dispatch
 }));
 vi.mock('@lib/rootScope',()=>({
-  default:{dispatchEvent:(name:string,value:unknown)=>backend.events.push([name,value])}
+  default:{dispatchEvent:(name:string,value:unknown)=>backend.events.push([name,value]),
+  dispatchEventSingle:(name:string,value:unknown)=>backend.events.push([name,value])}
 }));
 import {HoviyatNotificationsManager} from './notificationsManager';
 
