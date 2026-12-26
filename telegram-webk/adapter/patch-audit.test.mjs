@@ -82,6 +82,8 @@ assert.ok(giftPopup.includes('send_hoviyat_gift')&&giftPopup.includes('gift_hovi
 assert.ok(!giftPopup.includes('managers.appMessagesManager.sendText({peerId: props.peerId'),'gift delivery must use the atomic service-message row, not a second fake text message');
 assert.ok(giftPopup.includes("rootScope.dispatchEvent('history_reload', props.peerId as any)"),'both native gift sends must refresh the committed HOVIYAT service message');
 assert.ok(!premiumPopup.includes('https://t.me/PremiumBot')&&!premiumPopup.includes('selected?.bot_url'),'HOVIYAT Premium requests must not send users to PremiumBot');
+const premiumUi=read('src/hoviyat/premiumUi.ts');
+assert.ok(!premiumUi.includes('PremiumBot')&&!premiumUi.includes('t.me/'),'HOVIYAT Premium wallet must not retain any Telegram bot checkout route');
 assert.ok(read('src/components/sidebarLeft/tabs/settings.tsx').includes('openHoviyatMiniApps'),'HOVIYAT Mini Apps must be reachable from the original Settings page');
 assert.ok(read('src/hoviyat/miniAppsUi.ts').includes('HOVIYAT_MINIAPP_MAIN_BUTTON_CLICK'),'the host Mini App bridge must process first-party main-button actions');
 
