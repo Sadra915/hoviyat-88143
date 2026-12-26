@@ -442,6 +442,39 @@ patch('src/components/sidebarLeft/tabs/chatAutomation.tsx', 'disable upstream bo
   return source;
 });
 
+
+patch('src/helpers/updateColumnWidths.ts', 'remove fixed 8px top/bottom outer gutter in HOVIYAT handheld layout', (source) => {
+  const marker = 'const PAGE_CHATS_PADDING_CHAT_HANDHELD = 8;';
+  if(!source.includes(marker)) throw new Error('Handheld chat padding constant changed upstream.');
+  return source.replace(marker, 'const PAGE_CHATS_PADDING_CHAT_HANDHELD = 0;');
+});
+
+patch('src/index.ts', 'track the Android WebView visual viewport to prevent permanent top/bottom gaps', (source) => {
+  const viewportMode = 'let setViewportVH = false/* , hasFocus = false */;';
+  if(!source.includes(viewportMode)) throw new Error('Viewport mode initializer changed upstream.');
+  source = source.replace(
+    viewportMode,
+    "let setViewportVH = import.meta.env.VITE_HOVIYAT_MODE === 'true' && /Android/i.test(navigator.userAgent);"
+  );
+
+  const bindMarker = [
+    '    win.addEventListener(\\'resize\\', setVH);',
+    '    setVH();'
+  ].join('\\n');
+  if(!source.includes(bindMarker)) throw new Error('Viewport resize binding anchor changed upstream.');
+  source = source.replace(
+    bindMarker,
+    [
+      '    win.addEventListener(\\'resize\\', setVH);',
+      "    if(setViewportVH && w !== win && 'addEventListener' in w) {",
+      "      (w as VisualViewport).addEventListener('resize', setVH);",
+      '    }',
+      '    setVH();'
+    ].join('\\n')
+  );
+  return source;
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
