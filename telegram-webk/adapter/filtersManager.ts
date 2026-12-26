@@ -2,6 +2,8 @@ import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 import rootScope from '@lib/rootScope';
 import type {MyDialogFilter} from '@lib/storages/filters';
 
+type DialogFilterLike = MyDialogFilter;
+
 
 const emptyFilter=(id:number,flag:string,localId:number):DialogFilterLike=>({
   _:'dialogFilter',
