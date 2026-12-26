@@ -99,4 +99,10 @@ const dictionary=read('src/lang.ts');
 assert.ok(dictionary.includes('Age verification is not available in this HOVIYAT build.'),'age-verification messaging must not claim Telegram selfie handling');
 assert.ok(dictionary.includes('HOVIYAT bot services are not enabled in this build.'),'bot automation must not be presented as a working Telegram feature');
 
+const columns=read('src/helpers/updateColumnWidths.ts');
+assert.ok(columns.includes('PAGE_CHATS_PADDING_CHAT_HANDHELD = 0;'),'HOVIYAT handheld pages must not reserve the upstream 8px vertical gutter');
+const viewport=read('src/index.ts');
+assert.ok(viewport.includes("VITE_HOVIYAT_MODE === 'true' && /Android/i.test(navigator.userAgent)"),'Android HOVIYAT WebView must measure the visual viewport');
+assert.ok(viewport.includes("(w as VisualViewport).addEventListener('resize', setVH)"),'Android WebView viewport changes must update the app height');
+
 console.log('HOVIYAT Web K source patch audit PASS');
