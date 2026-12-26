@@ -37,9 +37,9 @@ function normalizeContactPhone(value: unknown): string | undefined {
     '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'
   };
   let phone=String(value || '').replace(/[۰-۹٠-٩]/g,digit=>digits[digit] || digit)
-    .trim().replace(/[\\s().-]/g,'');
+    .trim().replace(/[\s().-]/g,'');
   if(phone.startsWith('00')) phone='+'+phone.slice(2);
-  return /^\\+[1-9]\\d{7,14}$/.test(phone) ? phone : undefined;
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : undefined;
 }
 
 const statusOnlineSeconds = 120;
