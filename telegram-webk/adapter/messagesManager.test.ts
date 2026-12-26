@@ -275,14 +275,14 @@ describe('HOVIYAT Supabase messages manager',()=>{
     const {client}=makeBackend();
     const users=new HoviyatUsersManager(client);
     const manager=new HoviyatMessagesManager(client,users,makeDialogs());
-    const action={
+    const action:any={
       _:'messageActionGiftPremium',
       currency:'XTR',
       amount:'650',
       days:90,
       message:{_:'textWithEntities',text:'هدیه پرمیوم هویت',entities:[]}
     };
-    const row={
+    const row:any={
       id:'00000000-0000-4000-8000-000000000404',
       chat_id:'chat-uuid-1',
       sender_id:OTHER_UUID,
