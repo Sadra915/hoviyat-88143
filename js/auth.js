@@ -25,34 +25,7 @@ export function getAuthRedirectUrl() {
 }
 
 export async function signInWithGoogle() {
-  const native = !!window.Capacitor?.isNativePlatform?.();
-  const redirectTo = getAuthRedirectUrl();
-
-  // On Android, never let the OAuth page replace the Capacitor WebView.
-  // Supabase generates the Google authorization URL for us; the system
-  // browser handles Google, and the final custom-scheme callback re-opens
-  // Hoviyat through the Android deep link.
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo,
-      skipBrowserRedirect: native,
-      queryParams: { prompt: "select_account" },
-    },
-  });
-  if (error) throw error;
-
-  if (native && data?.url) {
-    const browser = window.Capacitor?.Plugins?.Browser;
-    if (browser?.open) {
-      await browser.open({ url: data.url, presentationStyle: "popover" });
-    } else {
-      // Fallback for builds where the Browser plugin is unavailable.
-      window.open(data.url, "_blank");
-    }
-  }
-
-  return data;
+  throw new Error("برای حفظ امنیت حساب، ورود فقط با شماره تلفن تأییدشده و رمز عبور انجام می‌شود.");
 }
 
 const PHONE_DIGIT_MAP = {
@@ -72,7 +45,7 @@ export function normalizePhone(value) {
 
 export async function signUp({ phone, password, username, displayName }) {
   const normalizedPhone = normalizePhone(phone);
-  const uname = username.trim().toLowerCase();
+  const uname = String(username || "").trim().toLowerCase();
   if (!validateUsername(uname)) {
     throw new Error("شناسه کاربری باید ۳ تا ۲۰ حرف/عدد انگلیسی کوچک یا _ باشد.");
   }
@@ -92,29 +65,65 @@ export async function signUp({ phone, password, username, displayName }) {
       throw new Error("این شماره تلفن یا شناسه کاربری قبلاً استفاده شده است.");
     }
     if (/phone_provider_disabled/i.test(error.message || "")) {
-      throw new Error("ورود با شماره تلفن هنوز در تنظیمات Auth پروژه Supabase فعال نشده است.");
+      throw new Error("ورود با شماره تلفن در Supabase Auth فعال نشده است.");
+    }
+    if (/sms|provider|twilio|messagebird|vonage/i.test(error.message || "")) {
+      throw new Error("ارسال پیامک تأیید در Supabase پیکربندی نشده یا در دسترس نیست. حساب بدون تأیید ساخته‌شده وارد برنامه نخواهد شد.");
     }
     throw error;
   }
-  const user = data.user;
-  if (!user) throw new Error("ساخت حساب هویت ناموفق بود.");
-  if (!data.session) {
-    throw new Error("حساب ایجاد شد، اما Phone Confirmations در Supabase روشن است. برای ورود بدون OTP باید تأیید شماره در Auth خاموش شود.");
+
+  if (!data.user) throw new Error("ساخت حساب هویت ناموفق بود.");
+  if (data.session && data.user.phone_confirmed_at) {
+    return { uid: data.user.id, phone: data.user.phone || normalizedPhone, verified: true };
   }
-  return { uid: user.id, phone: user.phone || normalizedPhone };
+  return { needsVerification: true, phone: normalizedPhone, uid: data.user.id };
+}
+
+export async function resendPhoneVerification(phone) {
+  const normalizedPhone = normalizePhone(phone);
+  const { error } = await supabase.auth.resend({ type: "sms", phone: normalizedPhone });
+  if (error) throw error;
+  return true;
+}
+
+export async function verifyPhoneVerification(phone, token) {
+  const normalizedPhone = normalizePhone(phone);
+  const code = String(token || "").replace(/[۰-۹٠-٩]/g, digit => PHONE_DIGIT_MAP[digit] || digit).replace(/\D/g, "");
+  if (!/^\d{6}$/.test(code)) throw new Error("کد تأیید باید دقیقاً ۶ رقم باشد.");
+  const { data, error } = await supabase.auth.verifyOtp({
+    phone: normalizedPhone,
+    token: code,
+    type: "sms",
+  });
+  if (error) throw error;
+  if (!data.session || !data.user?.phone_confirmed_at || data.user.phone !== normalizedPhone) {
+    await supabase.auth.signOut({ scope: "local" });
+    throw new Error("وضعیت تأیید شماره از Supabase تأیید نشد؛ ورود مسدود شد.");
+  }
+  return { uid: data.user.id, phone: data.user.phone, verified: true };
 }
 
 export async function logIn(identifier, password) {
-  const value = String(identifier || "").trim();
-  const credentials = value.includes("@")
-    ? { email: value.toLowerCase(), password }
-    : { phone: normalizePhone(value), password };
+  const phone = normalizePhone(String(identifier || "").trim());
+  const credentials = { phone, password };
   const { data, error } = await supabase.auth.signInWithPassword(credentials);
-  if (error) throw error;
+  if (error) {
+    if (/phone not confirmed|not confirmed/i.test(error.message || "")) {
+      await resendPhoneVerification(phone);
+      return { needsVerification: true, phone };
+    }
+    throw error;
+  }
+  if (!data.session || !data.user?.phone_confirmed_at || data.user.phone !== phone) {
+    await supabase.auth.signOut({ scope: "local" });
+    await resendPhoneVerification(phone);
+    return { needsVerification: true, phone };
+  }
   await supabase.from("profiles")
     .update({ online: true, last_seen_at: new Date().toISOString() })
     .eq("id", data.user.id);
-  return { uid: data.user.id, email: data.user.email, phone: data.user.phone };
+  return { uid: data.user.id, phone: data.user.phone, verified: true };
 }
 
 export async function logOut() {
@@ -144,10 +153,19 @@ export function watchAuth(callback) {
   let lastUid;
   const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
     if (_event === "PASSWORD_RECOVERY" || window.__HOVIYAT_RECOVERY_MODE) return;
-    const uid = session?.user?.id || null;
+    const user = session?.user;
+    const verified = !!(user?.phone && user?.phone_confirmed_at);
+    if (user && !verified) {
+      lastUid = null;
+      callback(null);
+      // Avoid calling supabase-js auth methods directly inside its own callback.
+      setTimeout(() => supabase.auth.signOut({ scope: "local" }).catch(() => {}), 0);
+      return;
+    }
+    const uid = verified ? user.id : null;
     if (uid === lastUid) return;
     lastUid = uid;
-    callback(session ? { uid: session.user.id, email: session.user.email, phone: session.user.phone } : null);
+    callback(verified ? { uid: user.id, email: null, phone: user.phone, phoneVerified: true } : null);
   });
   return () => sub.subscription.unsubscribe();
 }
@@ -180,7 +198,7 @@ export function mapProfile(row) {
     username: row.username,
     displayName: row.display_name,
     bio: row.bio,
-    phone: row.phone,
+    phone: row.id === auth.currentUser?.id ? (auth.currentUser?.phone || null) : null,
     photoURL: row.photo_url,
     weatherCity: row.weather_city,
     verified: row.verified,
