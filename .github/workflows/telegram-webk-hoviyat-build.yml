@@ -11,6 +11,8 @@ on:
       - "scripts/verify-hoviyat-webk-dist.mjs"
       - ".github/workflows/telegram-webk-hoviyat-build.yml"
       - "supabase/migrations/*hoviyat_webk*"
+      - "supabase/migrations/*hoviyat_silent_device_bootstrap*"
+      - "supabase/functions/hoviyat-device-auth/index.ts"
 
 permissions:
   contents: read
@@ -42,6 +44,19 @@ jobs:
 
       - name: Verify the fail-closed dispatch boundary
         run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify Supabase silent device bootstrap and clean up probe account
+        env:
+          SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: |
+          response="$(curl --silent --show-error --fail-with-body \
+            -X POST "$SUPABASE_URL/functions/v1/hoviyat-device-auth" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            --data '{"client":"hoviyat-webk","probe":true}')"
+          node -e 'const r=JSON.parse(process.argv[1]); if(!r.ok || !r.session_issued || !r.account_deleted) { console.error(r); process.exit(1); } console.log("HOVIYAT_DEVICE_AUTH_PROBE_PASS: session issued and probe user deleted");' "$response"
 
       - name: Install original Web K dependencies
         working-directory: ${{ runner.temp }}/telegram-web-k
