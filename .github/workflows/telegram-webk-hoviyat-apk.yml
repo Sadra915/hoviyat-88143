@@ -48,6 +48,13 @@ jobs:
       - name: Fetch pinned original Web K source
         run: bash scripts/fetch-telegram-web-k.sh "$RUNNER_TEMP/telegram-web-k"
 
+      - name: Validate HOVIYAT patch scripts
+        run: |
+          node --check scripts/patch-telegram-web-k.mjs
+          node --check scripts/patch-android-branding.mjs
+          node --check scripts/patch-android-contacts.mjs
+          node --check scripts/patch-android-native-shell.mjs
+
       - name: Apply HOVIYAT Supabase integration
         run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
 
