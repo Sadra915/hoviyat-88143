@@ -32,7 +32,7 @@ const giftRows:any[]=[{
 }];
 const catalogRows:any[]=[{
   gift_key:'theme_sunset',title:'تم هدیه‌ای غروب',emoji:'🌇',
-  theme_enabled:true,chat_theme_emoticon:'🌇',
+  active:true,theme_enabled:true,chat_theme_emoticon:'🌇',
   chat_theme_settings:{base_theme:'baseThemeClassic',accent_color:15105590,outbox_accent_color:14444063,message_colors:[16758198,15105590]}
 }];
 
