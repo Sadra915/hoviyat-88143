@@ -745,7 +745,7 @@ patch('src/index.ts', 'track the Android WebView visual viewport to prevent perm
 patch('src/components/sidebarLeft/tabs/background.tsx', 'use private HOVIYAT Storage for the existing Telegram wallpaper upload flow', (source) => {
   const importMarker = "import ChatBackgroundStore from '@lib/chatBackgroundStore';";
   if(!source.includes(importMarker)) throw new Error('Chat background store import anchor changed upstream.');
-  source = source.replace(importMarker, importMarker + "\\nimport {prepareHoviyatWallPaperUpload} from '../../../hoviyat/themesManager';");
+  source = source.replace(importMarker, importMarker + "\nimport {prepareHoviyatWallPaperUpload} from '../../../hoviyat/themesManager';");
 
   const uploadCall = '    const wallPaper = await managers.appDocsManager.prepareWallPaperUpload(file);';
   if(!source.includes(uploadCall)) throw new Error('Wallpaper preparation call anchor changed upstream.');
@@ -755,23 +755,23 @@ patch('src/components/sidebarLeft/tabs/background.tsx', 'use private HOVIYAT Sto
     "      return {wallPaper, file};",
     "    }",
     uploadCall
-  ].join('\\n'));
+  ].join('\n'));
 
-  const noDocument = '      if(!doc) {\\n        onReady();\\n        return;\\n      }';
+  const noDocument = '      if(!doc) {\n        onReady();\n        return;\n      }';
   if(!source.includes(noDocument)) throw new Error('Wallpaper no-document render anchor changed upstream.');
   source = source.replace(noDocument, [
     "      if(!doc) {",
     "        onReady((wallPaper as any).hoviyat_url);",
     "        return;",
     "      }"
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
 patch('src/components/popups/chatWallPaperPreview.tsx', 'clean up cancelled HOVIYAT wallpaper uploads through Storage', (source) => {
   const importMarker = "import ChatBackgroundStore from '@lib/chatBackgroundStore';";
   if(!source.includes(importMarker)) throw new Error('Wallpaper preview storage import anchor changed upstream.');
-  source = source.replace(importMarker, importMarker + "\\nimport {discardHoviyatWallPaperUpload} from '../../hoviyat/themesManager';");
+  source = source.replace(importMarker, importMarker + "\nimport {discardHoviyatWallPaperUpload} from '../../hoviyat/themesManager';");
 
   const discardCall = '  managers.appDocsManager.discardWallPaperUpload(wallPaper.id).catch(noop);';
   if(!source.includes(discardCall)) throw new Error('Wallpaper discard call anchor changed upstream.');
@@ -781,7 +781,7 @@ patch('src/components/popups/chatWallPaperPreview.tsx', 'clean up cancelled HOVI
     "  } else {",
     discardCall,
     "  }"
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
