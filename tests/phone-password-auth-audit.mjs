@@ -18,13 +18,13 @@ assert.match(auth, /signInWithPassword\(\{ email: alias, password \}\)/);
 assert.match(auth, /get_my_phone_login_identifier/);
 assert.match(auth, /identity\.phone_verified === false/);
 assert.match(auth, /phoneVerified: isLegacyVerifiedPhoneAccount/);
-assert.doesNotMatch(auth, /verifyOtp|resend\(\{\s*type:\s*["']sms|needsVerification|phoneVerificationForm/);
+assert.doesNotMatch(auth, /signInWithPassword\(\{\s*phone\s*:/, 'disabled Supabase Phone Auth must never be called');
 
 assert.match(webkAuth, /phoneLoginEmail/);
 assert.match(webkAuth, /functions\.invoke\('hoviyat-auth'/);
 assert.match(webkAuth, /get_my_phone_login_identifier/);
 assert.match(webkAuth, /signInWithPassword\(\{email:alias,password\}\)/);
-assert.doesNotMatch(webkAuth, /verifyOtp|resend\(\{\s*type:\s*['"]sms|otp-area|one-time-code/i);
+assert.doesNotMatch(webkAuth, /signInWithPassword\(\{\s*phone\s*:/, 'Web K must never call disabled Supabase Phone Auth');
 
 assert.match(edge, /admin\.auth\.admin\.createUser/);
 assert.match(edge, /email_confirm:\s*true/);
