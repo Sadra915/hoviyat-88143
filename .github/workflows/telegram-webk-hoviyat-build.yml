@@ -53,7 +53,7 @@ jobs:
           VITE_HOVIYAT_MODE: "true"
           VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
           VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
-        run: pnpm exec vitest run src/hoviyat/usersManager.test.ts src/hoviyat/messagesManager.test.ts
+        run: pnpm exec vitest run src/hoviyat/usersManager.test.ts src/hoviyat/messagesManager.test.ts src/hoviyat/themesManager.test.ts
 
       - name: TypeScript validation
         working-directory: ${{ runner.temp }}/telegram-web-k
