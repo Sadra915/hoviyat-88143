@@ -118,6 +118,11 @@ export class HoviyatNotificationsManager {
     if(bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts') {
       return {_ : bucket};
     }
+    if(bucket==='notifyCommunity') {
+      const communityId=Number(peer.community?.channel_id??peer.community_id);
+      if(!Number.isSafeInteger(communityId)||communityId<=0) throw new Error('HOVIYAT_INVALID_NOTIFY_COMMUNITY');
+      return {_:'notifyCommunity',community_id:communityId};
+    }
     const input=peer.peer||{};
     let outputPeer:any;
     if(input._==='inputPeerUser'||input._==='peerUser') outputPeer={_:'peerUser',user_id:Number(input.user_id)};
@@ -173,19 +178,13 @@ export class HoviyatNotificationsManager {
     } else {
       next[bucket]={...(next[bucket]||{}),[key]:replacement};
       await this.persist(next);
+      rootScope.dispatchEvent('notify_settings',{
+        _: 'updateNotifySettings',
+        peer:this.toPeerUpdate(peer),
+        notify_settings:clone(replacement)
+      });
       if(peerId!==undefined&&bucket==='notifyPeer') {
-        rootScope.dispatchEvent('notify_settings',{
-          _: 'updateNotifySettings',
-          peer:this.toPeerUpdate(peer),
-          notify_settings:clone(replacement)
-        });
-        this.dispatchExceptions(this.notifyBucketForPeer(peerId));
-      } else if(peerId!==undefined) {
-        rootScope.dispatchEvent('notify_settings',{
-          _: 'updateNotifySettings',
-          peer:this.toPeerUpdate(peer),
-          notify_settings:clone(replacement)
-        });
+        void this.dispatchExceptions(this.notifyBucketForPeer(peerId));
       }
     }
   }
