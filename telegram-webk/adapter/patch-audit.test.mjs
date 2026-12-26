@@ -120,7 +120,10 @@ assert.ok(privacySettings.includes('HOVIYAT.PhoneDiscoveryDescription'),'phone d
 assert.ok(contactsTab.includes('syncPhoneContacts()')&&contactsTab.includes('isNativePlatform'),'Android contacts sync must require an explicit native user action');
 assert.ok(contactsList.includes('hoviyat_contacts_updated'),'contacts list must refresh after an explicit phonebook sync');
 assert.ok(users.includes('async syncPhoneContacts()'),'phonebook sync must be an explicit manager method');
-assert.ok(!users.includes('await this.syncNativePhoneContacts();'),'opening the contacts list must not request phonebook permission automatically');
+const contactsMethodStart=users.indexOf('async getContacts(');
+const contactsMethodEnd=users.indexOf('async getContactsPeerIds(',contactsMethodStart);
+assert.ok(contactsMethodStart>=0&&contactsMethodEnd>contactsMethodStart,'contacts list method boundaries must remain explicit');
+assert.ok(!users.slice(contactsMethodStart,contactsMethodEnd).includes('syncNativePhoneContacts'),'opening the contacts list must not request phonebook permission automatically');
 assert.ok(bridge.includes("'syncPhoneContacts'"),'explicit contact sync must be exposed through manager dispatch');
 
 console.log('HOVIYAT Web K source patch audit PASS');
