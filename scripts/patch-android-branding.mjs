@@ -84,17 +84,22 @@ fs.writeFileSync(path.join(valuesDir, "hoviyat_launcher_colors.xml"), colors, "u
 const stringsPath = path.join(valuesDir, "strings.xml");
 let stringsXml = fs.existsSync(stringsPath)
   ? fs.readFileSync(stringsPath, "utf8")
-  : '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
-if (/<string\\s+name="app_name">[\\s\\S]*?<\\/string>/.test(stringsXml)) {
-  stringsXml = stringsXml.replace(/<string\\s+name="app_name">[\\s\\S]*?<\\/string>/, '<string name="app_name">هویت</string>');
+  : '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n';
+if (/<string\s+name="app_name">[\s\S]*?<\/string>/.test(stringsXml)) {
+  stringsXml = stringsXml.replace(/<string\s+name="app_name">[\s\S]*?<\/string>/, '<string name="app_name">هویت</string>');
 } else {
-  stringsXml = stringsXml.replace('</resources>', '    <string name="app_name">هویت</string>\\n</resources>');
+  stringsXml = stringsXml.replace('</resources>', '    <string name="app_name">هویت</string>\n</resources>');
 }
 fs.writeFileSync(stringsPath, stringsXml, "utf8");
 
 let manifest = fs.readFileSync(manifestPath, "utf8");
 manifest = manifest.replace(/android:icon="[^"]+"/, 'android:icon="@mipmap/ic_launcher"');
 manifest = manifest.replace(/android:label="[^"]+"/, 'android:label="@string/app_name"');
+if (!manifest.includes('android:label="@string/app_name"')) {
+  manifest = manifest.replace(/<application\\b([^>]*)>/, (whole, attrs) =>
+    `<application${attrs} android:label="@string/app_name">`
+  );
+}
 manifest = manifest.replace(/android:roundIcon="[^"]+"/, 'android:roundIcon="@mipmap/ic_launcher_round"');
 if (!manifest.includes('android:icon="@mipmap/ic_launcher"')) {
   throw new Error("Could not configure the Android launcher icon resource.");
