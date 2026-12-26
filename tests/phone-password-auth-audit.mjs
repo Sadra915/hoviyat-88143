@@ -40,4 +40,6 @@ assert.match(html, /کد یک‌بارمصرف وجود ندارد/);
 assert.match(html, /شناسه ورود است/);
 assert.match(html, /minlength="10"/);
 assert.doesNotMatch(html, /phoneVerificationForm|phoneVerificationCode|resendPhoneVerification|one-time-code|کد ۶ رقمی ارسال‌شده/);
+assert.doesNotMatch(auth, /signInWithPassword\\(\\{\\s*phone\\s*:/, 'disabled Supabase Phone Auth must never be called');
+assert.doesNotMatch(webkAuth, /signInWithPassword\\(\\{\\s*phone\\s*:/, 'Web K must never call disabled Supabase Phone Auth');
 console.log('HOVIYAT password-only no-OTP authentication audit PASS');
