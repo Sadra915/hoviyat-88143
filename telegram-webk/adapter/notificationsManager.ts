@@ -166,7 +166,7 @@ export class HoviyatNotificationsManager {
 
   private async dispatchExceptions(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):Promise<void> {
     const exceptions=await this.exceptionsFor(bucket);
-    rootScope.dispatchEvent('notify_exceptions',{key:bucket,exceptions});
+    rootScope.dispatchEventSingle('notify_exceptions',{key:bucket,exceptions});
   }
 
   private async persistAndDispatch(peer:any,settings:any):Promise<void> {
@@ -176,11 +176,11 @@ export class HoviyatNotificationsManager {
     if(bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts') {
       next[bucket]=replacement;
       await this.persist(next);
-      rootScope.dispatchEvent('notify_peer_type_settings',{key:bucket,settings:clone(replacement)});
+      rootScope.dispatchEventSingle('notify_peer_type_settings',{key:bucket,settings:clone(replacement)});
     } else {
       next[bucket]={...(next[bucket]||{}),[key]:replacement};
       await this.persist(next);
-      rootScope.dispatchEvent('notify_settings',{
+      rootScope.dispatchEventSingle('notify_settings',{
         _: 'updateNotifySettings',
         peer:this.toPeerUpdate(peer),
         notify_settings:clone(replacement)
@@ -266,7 +266,7 @@ export class HoviyatNotificationsManager {
         : this.dialogs.isBroadcast(id)
           ? {_:'inputNotifyPeer',peer:{_:'inputPeerChannel',channel_id:Math.abs(id)}}
           : {_:'inputNotifyPeer',peer:{_:'inputPeerChat',chat_id:Math.abs(id)}};
-      rootScope.dispatchEvent('notify_settings',{
+      rootScope.dispatchEventSingle('notify_settings',{
         _: 'updateNotifySettings',
         peer:this.toPeerUpdate(peer),
         notify_settings:{_:'peerNotifySettings'}
@@ -287,10 +287,10 @@ export class HoviyatNotificationsManager {
       notifyContactsSignUp:true
     };
     await this.persist(next);
-    rootScope.dispatchEvent('notify_settings_reset');
+    rootScope.dispatchEventSingle('notify_settings_reset');
     for(const bucket of ['notifyUsers','notifyChats','notifyBroadcasts'] as const) {
-      rootScope.dispatchEvent('notify_peer_type_settings',{key:bucket,settings:clone(DEFAULT_SETTINGS)});
-      rootScope.dispatchEvent('notify_exceptions',{key:bucket,exceptions:[]});
+      rootScope.dispatchEventSingle('notify_peer_type_settings',{key:bucket,settings:clone(DEFAULT_SETTINGS)});
+      rootScope.dispatchEventSingle('notify_exceptions',{key:bucket,exceptions:[]});
     }
   }
 
