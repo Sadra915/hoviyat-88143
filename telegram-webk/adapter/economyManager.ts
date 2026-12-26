@@ -8,7 +8,7 @@ type GiftRow={
 };
 type PremiumPlan={
   plan_key:string;title:string;duration_days:number;price_stars:number;
-  premium_bot_url?:string;features?:unknown;sort_order?:number;
+  features?:unknown;sort_order?:number;
 };
 type StarsPackage={
   package_key:string;title:string;stars_amount:number;price_minor?:number|null;
@@ -58,7 +58,6 @@ function makePremiumOption(plan:PremiumPlan):any {
     months,
     currency:'XTR',
     amount,
-    bot_url:plan.premium_bot_url||'https://t.me/PremiumBot',
     hoviyat_plan_key:plan.plan_key
   };
 }
@@ -91,7 +90,6 @@ export class HoviyatEconomyManager {
   private cachedStarsStatusAt=0;
   private readonly appConfig:any={
     premium_promo_order:['double_limits','faster_downloads','voice_to_text','no_ads','unique_reactions','animated_emoji','profile_badge','app_icons'],
-    premium_bot_username:'PremiumBot',
     stars_purchase_blocked:false,
     stars_spend_topup_invoice_disabled:false,
     stargifts_pinned_to_top_limit:10,
@@ -146,7 +144,6 @@ export class HoviyatEconomyManager {
     const status:any={
       _:'payments.starsStatus',
       balance:makeStarAmount(Number(economy.stars_balance||0)),
-      subscriptions:[],
       history:history.map(makeLedgerTransaction),
       next_offset:history.length===30?'30':'',
       chats:[],
@@ -162,12 +159,8 @@ export class HoviyatEconomyManager {
     return undefined;
   }
 
-  async getStarsStatusTon():Promise<any> {
-    return {
-      _:'payments.starsStatus',
-      balance:{_:'starsTonAmount',amount:'0'},
-      subscriptions:[],history:[],next_offset:'',chats:[],users:[]
-    };
+  async getStarsStatusTon():Promise<never> {
+    throw new Error('HOVIYAT_TON_WALLET_NOT_CONFIGURED');
   }
 
   async getPeerStarsStatus(_peerId:number):Promise<any> {
@@ -195,9 +188,8 @@ export class HoviyatEconomyManager {
     return rows.map(makeLedgerTransaction).find((row:any)=>row.id===id);
   }
 
-  async getStarsSubscriptions():Promise<any> {
-    const status=await this.getStarsStatus();
-    return {...status,subscriptions:[],subscriptions_next_offset:''};
+  async getStarsSubscriptions():Promise<never> {
+    throw new Error('HOVIYAT_STARS_SUBSCRIPTIONS_NOT_AVAILABLE');
   }
 
   async getStarsTopupOptions():Promise<any[]> {
@@ -267,7 +259,6 @@ export class HoviyatEconomyManager {
         currency:'XTR',
         amount:String(plan.price_stars||0),
         hoviyat_plan_key:plan.plan_key,
-        bot_url:plan.premium_bot_url||'https://t.me/PremiumBot'
       }
     }));
   }
@@ -289,7 +280,7 @@ export class HoviyatEconomyManager {
         _:'starGift',
         pFlags:{require_premium:item.premium_only||undefined},
         id,
-        sticker:undefined,
+        sticker:{_:'documentEmpty',id:0},
         stars:String(item.price_stars),
         availability_remains:100000,
         availability_total:100000,
@@ -305,7 +296,7 @@ export class HoviyatEconomyManager {
         hoviyat_background_path:item.background_path||undefined,
         hoviyat_rarity:item.rarity||'common'
       },
-      sticker:null,
+      sticker:{_:'documentEmpty',id:0},
       hoviyat_emoji:item.emoji,
       hoviyat_animation_path:item.animation_path||undefined,
       hoviyat_animation_asset:item.rarity==='epic'?'Gift12':item.rarity==='rare'?'Gift6':'Gift3',
@@ -337,7 +328,31 @@ export class HoviyatEconomyManager {
   }
 
   async wrapGiftFromMessage(message:any):Promise<any> {
-    return this.wrapGift(message?.action?.gift||message?.gift||message);
+    const action=message?.action;
+    if(action?._!=='messageActionStarGift') throw new Error('HOVIYAT_UNSUPPORTED_GIFT_SERVICE_ACTION');
+    const gift=await this.wrapGift(action.gift);
+    const incoming=!Boolean(message?.pFlags?.out);
+    const fromPeer=incoming?message.peer_id:message.from_id;
+    const saved={
+      _:'savedStarGift',
+      pFlags:{unsaved:true,can_upgrade:action.pFlags?.can_upgrade||undefined},
+      from_id:fromPeer,
+      date:Number(message.date||Math.floor(Date.now()/1000)),
+      gift:action.gift,
+      message:action.message,
+      msg_id:Number(message.id||message.mid||0),
+      convert_stars:action.gift?.convert_stars,
+      upgrade_stars:action.upgrade_stars
+    };
+    return {
+      ...gift,
+      saved,
+      isIncoming:incoming,
+      isConverted:Boolean(action.pFlags?.converted),
+      isUpgraded:Boolean(action.pFlags?.upgraded),
+      isUpgradedBySender:false,
+      ownerId:incoming?undefined:Number(message.peerId)
+    };
   }
 
   saveBoost(_peerId:number,boost:any):any {
@@ -348,26 +363,44 @@ export class HoviyatEconomyManager {
     return asArray<any>(boosts);
   }
 
-  async checkCanSendGift(_giftId:string|number):Promise<any> {
+  async checkCanSendGift(giftId:string|number):Promise<any> {
+    const key=String(giftId);
+    const catalog=await this.getGiftCatalog();
+    const gift=catalog.find(item=>item.gift_key===key||numericGiftId(item.gift_key)===key);
+    if(!gift) throw new Error('HOVIYAT_GIFT_NOT_AVAILABLE');
+    const {data,error}=await this.supabase.rpc('check_hoviyat_gift_send_allowed',{
+      p_recipient_id:null,
+      p_gift_key:gift.gift_key
+    });
+    if(error) throw error;
+    if(!data?.can_send) throw new Error(String(data?.reason||'HOVIYAT_GIFT_SEND_NOT_ALLOWED'));
     return {_:'payments.checkCanSendGiftResultOk'};
   }
 
-  async getChatGiftNotifications(_peerId:number):Promise<boolean> {
-    return false;
+  async getChatGiftNotifications(peerId:number):Promise<boolean> {
+    const {data,error}=await this.supabase.rpc('get_hoviyat_chat_gift_notifications',{
+      p_peer_id:Number(peerId)
+    });
+    if(error) throw error;
+    return Boolean(data);
   }
 
-  async toggleChatGiftNotifications(_peerId:number,_enabled:boolean):Promise<boolean> {
-    return true;
+  async toggleChatGiftNotifications(peerId:number,enabled:boolean):Promise<boolean> {
+    const {data,error}=await this.supabase.rpc('set_hoviyat_chat_gift_notifications',{
+      p_peer_id:Number(peerId),p_enabled:Boolean(enabled)
+    });
+    if(error) throw error;
+    return Boolean(data);
   }
 
   async getProfileGifts(params:{peerId:number;offset?:string;limit?:number}):Promise<any> {
     const uid=await this.getUuidForPeer(Number(params.peerId));
     const limit=Math.max(1,Math.min(100,Number(params.limit||50)));
     const {data,error,count}=await this.supabase.from('hoviyat_user_gifts')
-      .select('id,gift_key,sender_id,recipient_id,note,stars_spent,created_at',{count:'exact'})
+      .select('id,gift_key,sender_id,recipient_id,note,stars_spent,created_at,message_id',{count:'exact'})
       .eq('recipient_id',uid)
       .order('created_at',{ascending:false})
-      .limit(limit);
+      .range(Math.max(0,Number.parseInt(params.offset||'0',10)||0),Math.max(0,Number.parseInt(params.offset||'0',10)||0)+limit-1);
     if(error) throw error;
     const catalog=await this.getGiftCatalog();
     const gifts=asArray<any>(data).flatMap(row=>{
@@ -378,14 +411,36 @@ export class HoviyatEconomyManager {
       gift.raw.hoviyat_sender_id=row.sender_id;
       gift.raw.hoviyat_note=row.note;
       gift.raw.hoviyat_received_at=unix(row.created_at);
-      return [{...gift,ownerId:params.peerId,input:undefined,saved:undefined,isIncoming:true}];
+      const senderPeer=Number(await this.getUuidPeerId(String(row.sender_id)).catch(()=>0));
+      gift.saved={
+        _:'savedStarGift',
+        pFlags:{unsaved:true},
+        from_id:senderPeer>0?{_:'peerUser',user_id:senderPeer}:{_:'peerUser',user_id:Number(params.peerId)},
+        date:unix(row.created_at),
+        gift:gift.raw,
+        msg_id:0,
+        message:row.note?{_:'textWithEntities',text:String(row.note),entities:[]}:undefined
+      };
+      return [{...gift,ownerId:params.peerId,input:undefined,isIncoming:true}];
     });
-    return {next:'',gifts,count:Number(count||gifts.length),collections:[],chatNotificationsEnabled:false};
+    const offset=Math.max(0,Number.parseInt(params.offset||'0',10)||0);
+    return {next:gifts.length===limit?String(offset+limit):'',gifts,count:Number(count||gifts.length),collections:[],chatNotificationsEnabled:true};
   }
 
   async getPinnedGifts(peerId:number):Promise<any[]> {
     const result=await this.getProfileGifts({peerId,limit:100});
     return result.gifts;
+  }
+
+  async getUuidPeerId(entityUuid:string):Promise<number> {
+    const {data,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:'user',p_entity_ids:[entityUuid]
+    });
+    if(error) throw error;
+    const row=asArray<any>(data)[0];
+    const id=Number(row?.peer_id);
+    if(!Number.isSafeInteger(id)||id<=0) throw new Error('HOVIYAT_PEER_ID_UNAVAILABLE');
+    return id;
   }
 
   async getUuidForPeer(peerId:number,entityType='user'):Promise<string> {
@@ -453,12 +508,19 @@ export class HoviyatEconomyManager {
       p_target_type:targetType,p_target_id:targetId
     });
     if(error) throw error;
+    const offset=Math.max(0,Number.parseInt(options.offset||'0',10)||0);
+    const {data,error}=await this.supabase.rpc('get_hoviyat_target_boosts',{
+      p_target_type:targetType,p_target_id:targetId,
+      p_limit:Math.max(1,Math.min(100,Number(options.limit||50))),p_offset:offset
+    });
+    if(error) throw error;
     return {
       _:'premium.boostsList',
-      count:Number(data?.active_boosts||0),
-      boosts:[],
-      next_offset:'',
-      users:[]
+      count:Number(data?.count||0),
+      boosts:asArray<any>(data?.boosts),
+      next_offset:String(data?.next_offset||''),
+      users:asArray<any>(data?.users),
+      chats:asArray<any>(data?.chats)
     };
   }
 
@@ -472,36 +534,18 @@ export class HoviyatEconomyManager {
     });
     if(error) throw error;
     this.cachedStarsStatus=undefined;
-    return {
-      _:'premium.myBoosts',
-      my_boosts:[],
-      chats:[],
-      users:[],
-      hoviyat_result:data
-    };
+    const current=await this.getMyBoosts();
+    return {...current,hoviyat_result:data};
   }
 
   async getMyBoosts():Promise<any> {
-    const {data,error}=await this.supabase.auth.getUser();
+    const {data,error}=await this.supabase.rpc('get_hoviyat_my_boosts');
     if(error) throw error;
-    if(!data.user) throw new Error('HOVIYAT_AUTH_REQUIRED');
-    const {data:rows, error:readError}=await this.supabase.from('hoviyat_boosts')
-      .select('id,plan_key,target_type,target_id,purchaser_id,stars_spent,starts_at,expires_at,created_at')
-      .eq('purchaser_id',data.user.id)
-      .gt('expires_at',new Date().toISOString())
-      .order('created_at',{ascending:false});
-    if(readError) throw readError;
     return {
       _:'premium.myBoosts',
-      my_boosts:asArray<BoostRow>(rows).map((row,index)=>({
-        _:'myBoost',
-        pFlags:{},
-        slot:index+1,
-        date:unix(row.starts_at),
-        expires:unix(row.expires_at)
-      })),
-      chats:[],
-      users:[]
+      my_boosts:asArray<any>(data?.my_boosts),
+      chats:asArray<any>(data?.chats),
+      users:asArray<any>(data?.users)
     };
   }
 
@@ -514,7 +558,7 @@ export class HoviyatEconomyManager {
 
   async createPremiumPurchaseRequest(planKey:string):Promise<string> {
     const {data,error}=await this.supabase.rpc('create_hoviyat_premium_purchase_request',{
-      p_plan_key:planKey,p_payment_method:'premium_bot',p_note:'HOVIYAT Web K'
+      p_plan_key:planKey,p_payment_method:'manual',p_note:'HOVIYAT Web K'
     });
     if(error) throw error;
     return String(data);
