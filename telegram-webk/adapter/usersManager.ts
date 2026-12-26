@@ -423,6 +423,25 @@ export class HoviyatUsersManager {
     });
   }
 
+  async getHoviyatUserUuid(id: unknown): Promise<string> {
+    if(id && typeof id === 'object' && (id as any)._ === 'inputUserSelf') {
+      return this.currentUserUuid();
+    }
+    const peerId=asPeerId(id);
+    if(!peerId) throw new Error('HOVIYAT_INVALID_USER_PEER');
+    const self=await this.getSelf();
+    if(Number(self.id)===peerId) return this.currentUserUuid();
+    const {data,error}=await this.supabase
+      .from('hoviyat_peer_identity_map')
+      .select('entity_uuid')
+      .eq('entity_type','user')
+      .eq('peer_id',peerId)
+      .maybeSingle();
+    if(error) throw error;
+    if(!data?.entity_uuid) throw new Error('HOVIYAT_USER_IDENTITY_NOT_FOUND');
+    return String(data.entity_uuid);
+  }
+
   getUserString(id: unknown): string {
     const peerId = asPeerId(id);
     if(!peerId) throw new Error('HOVIYAT_INVALID_PEER_ID');
