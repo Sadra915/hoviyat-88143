@@ -72,4 +72,17 @@ const localeValues=locale.split(String.fromCharCode(10)).filter(line=>!line.trim
 assert.ok(!localeValues.some(value=>value.includes('Telegram')||value.includes('telegram.org')||value.includes('t.me/')),'active English UI values must not mention Telegram or its URLs');
 assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build yet.'),'Telegram-only bot automation must not be presented as an active HOVIYAT feature');
 
+const loginLocale=read('src/langSign.ts');
+const loginValues=loginLocale.split(String.fromCharCode(10)).filter(line=>!line.trimStart().startsWith('//')).map(line=>{
+  const colon=line.indexOf(": ");
+  if(colon<0) return '';
+  const quote=line[colon+2];
+  if(quote!=="'" && quote!=='"') return '';
+  const close=line.lastIndexOf(quote);
+  return close>colon+2 ? line.slice(colon+3,close) : '';
+});
+assert.ok(!loginValues.some(value=>value.includes('Telegram')||value.includes('telegram')),'the dedicated login/recovery text must be rebranded to HOVIYAT');
+assert.ok(loginLocale.includes("'Login.Title': 'Sign in to HOVIYAT'"),'login title must use HOVIYAT');
+assert.ok(loginLocale.includes('message in HOVIYAT'),'in-app login code copy must use HOVIYAT');
+
 console.log('HOVIYAT Web K source patch audit PASS');
