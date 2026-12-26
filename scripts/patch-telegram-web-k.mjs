@@ -499,6 +499,67 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'add explicit op
 });
 
 
+
+patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupported Telegram-only security/settings controls in HOVIYAT', (source) => {
+  const sub = "      const SUBTITLE: LangPackKey = 'Loading';";
+  if(!source.includes(sub)) throw new Error('Privacy settings build anchor changed upstream.');
+  source = source.replace(sub, sub + "\n      const isHoviyatMode = import.meta.env.VITE_HOVIYAT_MODE === 'true';\n      if(isHoviyatMode) setNewChatsHidden(true);");
+
+  source = source.replace(
+    "const [websitesHidden, setWebsitesHidden] = createSignal(false);",
+    "const [websitesHidden, setWebsitesHidden] = createSignal(import.meta.env.VITE_HOVIYAT_MODE === 'true');"
+  );
+  source = source.replace(
+    "const [passkeysHidden, setPasskeysHidden] = createSignal(false);",
+    "const [passkeysHidden, setPasskeysHidden] = createSignal(import.meta.env.VITE_HOVIYAT_MODE === 'true');"
+  );
+
+  const websitesCall = "        promises.push(updateActiveWebsites(p.webAuthorizations));";
+  if(!source.includes(websitesCall)) throw new Error('Web session list request anchor changed upstream.');
+  source = source.replace(websitesCall, "        if(!isHoviyatMode) promises.push(updateActiveWebsites(p.webAuthorizations));");
+
+  const passkeysCall = "        updatePasskeys();";
+  if(!source.includes(passkeysCall)) throw new Error('Passkey list request anchor changed upstream.');
+  source = source.replace(passkeysCall, "        if(!isHoviyatMode) updatePasskeys();");
+
+  const passwordCall = "        tab.managers.passwordManager.getState().then(applyPasswordState);";
+  if(!source.includes(passwordCall)) throw new Error('Telegram 2FA password state request anchor changed upstream.');
+  source = source.replace(passwordCall, "        if(!isHoviyatMode) tab.managers.passwordManager.getState().then(applyPasswordState);");
+
+  const twoFactorRow = "              <Row clickable={() => {\n                if(twoFactorFrozen()) return;";
+  if(!source.includes(twoFactorRow)) throw new Error('Two-factor row anchor changed upstream.');
+  source = source.replace(twoFactorRow, "              <Row classList={{hide: isHoviyatMode}} clickable={() => {\n                if(twoFactorFrozen()) return;");
+
+  const callRow = "        addRow('inputPrivacyKeyPhoneCall', i18n('WhoCanCallMe'), () => {";
+  if(!source.includes(callRow)) throw new Error('Call privacy row anchor changed upstream.');
+  source = source.replace(callRow, "        if(!isHoviyatMode) addRow('inputPrivacyKeyPhoneCall', i18n('WhoCanCallMe'), () => {");
+
+  for(const key of ['inputPrivacyKeyBirthday','inputPrivacyKeyStarGiftsAutoSave','inputPrivacyKeySavedMusic']) {
+    const line=source.split('\n').find(value=>value.trimStart().startsWith("addRow('"+key+"',"));
+    if(!line) throw new Error('Unsupported privacy row anchor missing: '+key);
+    source=source.replace(line,line.replace("addRow(","if(!isHoviyatMode) addRow("));
+  }
+
+  const premium="const isPremiumFeaturesHidden = await apiManagerProxy.isPremiumFeaturesHidden();";
+  if(!source.includes(premium)) throw new Error('Premium privacy controls anchor changed upstream.');
+  source=source.replace(premium,"const isPremiumFeaturesHidden = isHoviyatMode || await apiManagerProxy.isPremiumFeaturesHidden();");
+
+  const contactSection='<Section name="Contacts" caption="SuggestContactsInfo">';
+  if(!source.includes(contactSection)) throw new Error('Top peers settings section anchor changed upstream.');
+  source=source.replace(contactSection,'<Section name="Contacts" caption="SuggestContactsInfo" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \\'true\\'}}>');
+
+  const accountSection='<Section name="DeleteAccountTitle" caption="DeleteAccountHelp">';
+  if(!source.includes(accountSection)) throw new Error('Account deletion TTL section anchor changed upstream.');
+  source=source.replace(accountSection,'<Section name="DeleteAccountTitle" caption="DeleteAccountHelp" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \\'true\\'}}>');
+
+  if(source.includes("promises.push(updateActiveWebsites(p.webAuthorizations));")
+    || source.includes("        updatePasskeys();")
+    || source.includes("        tab.managers.passwordManager.getState().then(applyPasswordState);")) {
+    throw new Error('An unsupported Telegram security manager is still requested in HOVIYAT mode.');
+  }
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/contacts.tsx', 'request Android phonebook access only after an explicit sync tap', (source) => {
   const marker = "import ContactsList from '@components/sidebarLeft/contactsList';";
   if(!source.includes(marker)) throw new Error('Contacts tab import anchor changed upstream.');
