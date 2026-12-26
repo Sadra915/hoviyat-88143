@@ -988,6 +988,24 @@ patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests for 
     "    }",
     "    props.close(() => {"
   ].join('\n'));
+  const legacyTelegramPayment = [
+    "    props.close(() => {",
+    "      const {premium_bot_username, premium_invoice_slug} = data.appConfig;",
+    "      const selected = option();",
+    "      if(selected?.bot_url) {",
+    "        hotReloadGuard.appImManager.openUrl(selected.bot_url);",
+    "      } else if(premium_bot_username) {",
+    "        hotReloadGuard.appImManager.openUsername({userName: premium_bot_username, startParam: props.source});",
+    "      } else if(premium_invoice_slug) {",
+    "        hotReloadGuard.appImManager.openUrl('https://t.me/$' + premium_invoice_slug);",
+    "      }",
+    "    });"
+  ].join('\n');
+  if(!source.includes(legacyTelegramPayment)) throw new Error('Upstream Premium Telegram payment fallback changed.');
+  source = source.replace(legacyTelegramPayment, [
+    "    props.close();",
+    "    buying = false;"
+  ].join('\n'));
   return source;
 });
 
