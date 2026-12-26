@@ -58,7 +58,7 @@ The 26 tests passed in Web K APK build #63 before the generated locale TypeScrip
 - Contacts sync is explicit: merely opening the Contacts tab no longer invokes the native contacts provider.
 - The Contacts header receives a sync action; it invokes the HOVIYAT user-manager method and refreshes the list on completion.
 - A settings control lets the user opt into phone-number discoverability.
-- Android compilation has proven that the native plugin was included in an earlier Web K build. The newest explicit-sync UI and permission flow still require a successful current build and real-device test.
+- Web K build #73 successfully compiled the native HoviyatContacts plugin, its Android permission declaration, the explicit sync action, and the settings privacy toggle. Runtime permission prompting and actual sync/list refresh on a physical Android device are still untested.
 
 ## Android UI and branding
 
@@ -78,11 +78,24 @@ The 26 tests passed in Web K APK build #63 before the generated locale TypeScrip
 7. **Full E2E:** no complete two-real-account/device workflow covering media, groups, channels, notifications, economy and recovery has passed.
 8. **Security lint:** Supabase reports leaked-password protection disabled and generic warnings for 95 exposed SECURITY DEFINER RPCs. Those warnings need function-by-function authorization review; the count alone does not mean all are exploitable, but the audit is not clean.
 
-## Latest verified older artifact (not the current candidate)
+## Latest verified Web K Android artifact
 
-- Original Web K Android Debug APK build #55: artifact ID \`17922518368\`, run \`51975917290\`, size 37,540,075 bytes.
-- This is older than the phonebook privacy / manual-sync changes and must not be presented as the latest final build.
-- The current replacement build is under CI validation; only a successful artifact from the latest commit should be distributed.
+- Workflow: **HOVIYAT Original Web K Android APK #73**
+- Run ID: `51979089325`
+- Artifact ID: `17923489282`
+- Artifact size: `37,440,684` bytes (compressed workflow ZIP)
+- APK copied and verified in the working container: `HOVIYAT_WebK_latest_debug.apk`
+- APK size: `38,003,740` bytes
+- SHA-256: `84a1d355e09b884c1912b13bc5bee352a63244cd75bf0caebddb9ed71e613d35`
+- `unzip -t`: PASS
+- Android package detection: PASS
+- CI `apksigner verify --verbose`: PASS (debug signer)
+- Compiled HOVIYAT Contacts plugin / READ_CONTACTS permission: present
+- Adaptive, monochrome and legacy vector HOVIYAT launcher resources: present
+- Old density-specific Capacitor launcher PNG fallbacks: rejected by CI audit
+- TypeScript validation and all 26 adapter unit tests: PASS
+
+The APK build ran from commit `05b3b70a29c9b602722fb29deb53d9fae53c4e2c`. Subsequent branch updates after this APK were database-only phonebook matching/privacy migrations; no Web K client code change after the artifact build is represented as included in this APK. Physical device install/runtime testing is still pending.
 
 ## Release status
 
