@@ -20,7 +20,7 @@ assert.match(auth, /identity\.phone_verified === false/);
 assert.match(auth, /phoneVerified: isLegacyVerifiedPhoneAccount/);
 assert.ok(!auth.includes('signInWithPassword({ phone'), 'disabled Supabase Phone Auth must never be called');
 
-assert.match(webkAuth, /signInAnonymously/);
+assert.match(webkAuth, /functions\\.invoke\\('hoviyat-device-auth'/);
 assert.match(webkAuth, /ensureSilentDeviceIdentity/);
 assert.match(webkAuth, /sync_hoviyat_device_session/);
 assert.doesNotMatch(webkAuth, /signInWithPassword|verifyOtp|phoneLoginEmail/);
