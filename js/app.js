@@ -3,7 +3,7 @@
  * نقطه ورود و هماهنگ‌کننده اصلی هویت — گفتگوی خصوصی، گروه، کانال.
  */
 import { supabase, auth, ADMIN_UID, uniqueChannelName } from "./supabase-init.js";
-import { signUp, logIn, logOut, watchAuth, validateUsername, getUserDoc, mapProfile, updateMyAvatar, checkMySuspension, verifyPhoneVerification, resendPhoneVerification } from "./auth.js";
+import { signUp, logIn, logOut, watchAuth, validateUsername, getUserDoc, mapProfile, updateMyAvatar, checkMySuspension } from "./auth.js";
 import {
   findUserByUsername, getMyContacts, openOrCreateChat, watchMyChats, watchMessages, watchChatMeta,
   sendTextMessage, sendImageMessage, sendVideoMessage, sendVoiceMessage, toggleReaction, markChatRead, deleteChat,
@@ -366,56 +366,13 @@ function switchAuthTab(tab) {
 }
 
 /* ==================== ورود / ثبت‌نام ==================== */
-let pendingPhoneVerification = "";
-let phoneVerificationResendAt = 0;
-let phoneVerificationResendTimer = null;
-
-function showPhoneVerification(phone) {
-  pendingPhoneVerification = phone;
-  $("#loginForm").hidden = true;
-  $("#signupForm").hidden = true;
-  $("#phoneVerificationForm").hidden = false;
-  document.querySelector(".auth-tabs")?.setAttribute("hidden", "");
-  $("#phoneVerificationTarget").textContent = phone;
-  $("#phoneVerificationCode").value = "";
-  $("#phoneVerificationError").textContent = "";
-  phoneVerificationResendAt = Date.now() + 60000;
-  updatePhoneVerificationResendLabel();
-  if (phoneVerificationResendTimer) clearInterval(phoneVerificationResendTimer);
-  phoneVerificationResendTimer = setInterval(updatePhoneVerificationResendLabel, 1000);
-  $("#phoneVerificationCode").focus();
-}
-
-function updatePhoneVerificationResendLabel() {
-  const button = $("#resendPhoneVerification");
-  const seconds = Math.max(0, Math.ceil((phoneVerificationResendAt - Date.now()) / 1000));
-  button.disabled = seconds > 0;
-  button.textContent = seconds > 0 ? `ارسال دوبارهٔ کد (${seconds})` : "ارسال دوبارهٔ کد";
-  if (seconds === 0 && phoneVerificationResendTimer) {
-    clearInterval(phoneVerificationResendTimer);
-    phoneVerificationResendTimer = null;
-  }
-}
-
-function hidePhoneVerification() {
-  if (phoneVerificationResendTimer) clearInterval(phoneVerificationResendTimer);
-  phoneVerificationResendTimer = null;
-  $("#phoneVerificationForm").hidden = true;
-  document.querySelector(".auth-tabs")?.removeAttribute("hidden");
-  switchAuthTab("login");
-}
-
 $("#loginForm").addEventListener("submit", async e => {
   e.preventDefault();
   $("#loginError").textContent = "";
   const button = $("#loginForm").querySelector('[type="submit"]');
   button.disabled = true;
   try {
-    const result = await logIn($("#loginIdentifier").value.trim(), $("#loginPassword").value);
-    if (result?.needsVerification) {
-      showPhoneVerification(result.phone);
-      toast("برای ورود، ابتدا شمارهٔ تلفن را با پیامک تأیید کن.", "info");
-    }
+    await logIn($("#loginIdentifier").value.trim(), $("#loginPassword").value);
   } catch (err) {
     $("#loginError").textContent = translateAuthError(err);
   } finally { button.disabled = false; }
@@ -425,50 +382,24 @@ $("#signupForm").addEventListener("submit", async e => {
   e.preventDefault();
   $("#signupError").textContent = "";
   const username = $("#signupUsername").value.trim().toLowerCase();
-  if (!validateUsername(username)) { $("#signupError").textContent = "شناسه کاربری باید ۳ تا ۲۰ حرف/عدد انگلیسی کوچک یا _ باشد."; return; }
+  if (!validateUsername(username)) {
+    $("#signupError").textContent = "شناسه کاربری باید ۳ تا ۲۰ حرف/عدد انگلیسی کوچک یا _ باشد.";
+    return;
+  }
   const button = $("#signupForm").querySelector('[type="submit"]');
   button.disabled = true;
   try {
-    const result = await signUp({ phone: $("#signupPhone").value.trim(), password: $("#signupPassword").value, username, displayName: $("#signupName").value.trim() });
-    if (result?.needsVerification) {
-      showPhoneVerification(result.phone);
-      toast("کد تأیید برای شماره ارسال شد.", "success");
-    }
+    await signUp({
+      phone: $("#signupPhone").value.trim(),
+      password: $("#signupPassword").value,
+      username,
+      displayName: $("#signupName").value.trim()
+    });
+    location.reload();
   } catch (err) {
     $("#signupError").textContent = translateAuthError(err);
   } finally { button.disabled = false; }
 });
-
-$("#phoneVerificationForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  const button = $("#phoneVerificationForm").querySelector('[type="submit"]');
-  button.disabled = true;
-  $("#phoneVerificationError").textContent = "";
-  try {
-    const result = await verifyPhoneVerification(pendingPhoneVerification, $("#phoneVerificationCode").value);
-    if (!result?.verified) throw new Error("شمارهٔ تلفن تأیید نشد.");
-    location.reload();
-  } catch (err) {
-    $("#phoneVerificationError").textContent = translateAuthError(err);
-  } finally { button.disabled = false; }
-});
-
-$("#resendPhoneVerification").addEventListener("click", async () => {
-  if (Date.now() < phoneVerificationResendAt) return;
-  const button = $("#resendPhoneVerification");
-  button.disabled = true;
-  try {
-    await resendPhoneVerification(pendingPhoneVerification);
-    phoneVerificationResendAt = Date.now() + 60000;
-    updatePhoneVerificationResendLabel();
-    toast("کد تأیید دوباره ارسال شد.", "success");
-  } catch (err) {
-    $("#phoneVerificationError").textContent = translateAuthError(err);
-    button.disabled = false;
-  }
-});
-
-$("#backToAuthCredentials").addEventListener("click", hidePhoneVerification);
 
 // نکته مهاجرت: این نگاشت قبلاً روی کدهای خطای Firebase (auth/email-already-in-use و...)
 // بود که Supabase اصلاً تولیدشان نمی‌کند — یعنی هیچ‌وقت با پیام فارسی جایگزین
@@ -481,8 +412,8 @@ function translateAuthError(err) {
     [/invalid login credentials/i, "شماره تلفن یا رمز عبور اشتباه است."],
     [/phone.*invalid|invalid.*phone/i, "شماره تلفن معتبر نیست؛ کد کشور را با + وارد کن."],
     [/phone_provider_disabled/i, "ورود با شماره تلفن در تنظیمات Supabase فعال نشده است."],
-    [/phone not confirmed/i, "تأیید شماره در Supabase هنوز فعال است؛ برای ورود بدون OTP باید خاموش شود."],
-    [/password should be at least/i, "رمز عبور باید حداقل ۶ کاراکتر باشد."],
+    [/phone not confirmed|phone.*unconfirmed/i, "این حساب قدیمی نیازمند انتقال امن است؛ کد یک‌بارمصرف در هویت فعال نیست."],
+    [/password should be at least/i, "رمز عبور باید حداقل ۱۰ نویسه باشد."],
     [/email not confirmed/i, "ایمیل شما هنوز تایید نشده — صندوق ورودی خود را بررسی کنید."],
     [/rate limit|only request this after/i, "درخواست‌های زیاد — کمی صبر کن و دوباره امتحان کن."],
   ];
