@@ -1,20 +1,7 @@
 import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 import rootScope from '@lib/rootScope';
+import type {MyDialogFilter} from '@lib/storages/filters';
 
-type DialogFilterLike = {
-  _:'dialogFilter';
-  id:number;
-  title:{_:'textWithEntities';text:string;entities:any[]};
-  pFlags:Record<string,boolean|undefined>;
-  pinnedPeerIds:number[];
-  includePeerIds:number[];
-  excludePeerIds:number[];
-  pinned_peers:any[];
-  include_peers:any[];
-  exclude_peers:any[];
-  localId?:number;
-  [key:string]:any;
-};
 
 const emptyFilter=(id:number,flag:string,localId:number):DialogFilterLike=>({
   _:'dialogFilter',
@@ -28,7 +15,7 @@ const emptyFilter=(id:number,flag:string,localId:number):DialogFilterLike=>({
   pinned_peers:[],
   include_peers:[],
   exclude_peers:[]
-});
+} as unknown as DialogFilterLike);
 
 export class HoviyatFiltersManager {
   private all=emptyFilter(0,'exclude_archived',0);
@@ -61,7 +48,7 @@ export class HoviyatFiltersManager {
       pinned_peers:Array.isArray(filter.pinned_peers)?filter.pinned_peers:[],
       include_peers:Array.isArray(filter.include_peers)?filter.include_peers:[],
       exclude_peers:Array.isArray(filter.exclude_peers)?filter.exclude_peers:[]
-    };
+    } as unknown as DialogFilterLike;
   }
 
   async getDialogFilters():Promise<DialogFilterLike[]> {
@@ -125,7 +112,7 @@ export class HoviyatFiltersManager {
       normalized.localId=normalized.localId??Math.max(1,...all.map((f)=>Number(f.localId||0)))+1;
       all.push(normalized);
     }
-    void dispatchHoviyatStateManager('pushToState',['filtersArr',all]).catch(()=>undefined);
+    void dispatchHoviyatStateManager('pushToState',['filtersArr',all]).catch(():void=>undefined);
     if(!silent) (rootScope as any).dispatchEvent(index>=0&&update?'filter_update':'filter_new',normalized);
     return normalized;
   }
