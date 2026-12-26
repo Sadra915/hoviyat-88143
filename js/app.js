@@ -1531,8 +1531,13 @@ async function renderSettingsDetail(key){
   let html=`<div class="settings-detail-head"><button type="button" class="icon-btn" id="settingsDetailBack">‹</button><div><span class="hv-kicker">HOVIYAT SETTINGS</span><h3>${settingsEsc(SETTINGS_INDEX.find(x=>x[0]===key)?.[1]||"تنظیمات")}</h3></div></div>`;
   try {
     if(key==="account"){
-      const d=(await getUserDoc(auth.currentUser?.uid))||{}; const email=auth.currentUser?.email||"—";
-      html+=`<div class="settings-form-grid"><div class="settings-item"><label>نام نمایشی</label><input id="detailDisplayName" value="${settingsEsc(d.displayName)}"></div><div class="settings-item"><label>Username</label><input value="@${settingsEsc(d.username)}" disabled dir="ltr"></div><div class="settings-item"><label>ایمیل</label><input value="${settingsEsc(email)}" disabled dir="ltr"></div><div class="settings-item"><label>بیو</label><input id="detailBio" value="${settingsEsc(d.bio)}"></div></div><button class="btn-primary full" id="saveAccountDetail">ذخیره اطلاعات حساب</button>`;
+      const d=(await getUserDoc(auth.currentUser?.uid))||{};
+      const {data:phoneRows,error:phoneError}=await supabase.rpc("get_my_phone_login_identifier");
+      if(phoneError) throw phoneError;
+      const phoneIdentity=Array.isArray(phoneRows)?phoneRows[0]:phoneRows;
+      const phoneValue=phoneIdentity?.phone||"—";
+      const phoneState=phoneIdentity?.phone_verified===true?"مالکیت شماره تأییدشده":"شماره فقط شناسه ورود است؛ تأیید نشده";
+      html+=`<div class="settings-form-grid"><div class="settings-item"><label>نام نمایشی</label><input id="detailDisplayName" value="${settingsEsc(d.displayName)}"></div><div class="settings-item"><label>Username</label><input value="@${settingsEsc(d.username)}" disabled dir="ltr"></div><div class="settings-item"><label>شماره شناسه ورود</label><input value="${settingsEsc(phoneValue)}" disabled dir="ltr"><small>${settingsEsc(phoneState)}</small></div><div class="settings-item"><label>بیو</label><input id="detailBio" value="${settingsEsc(d.bio)}"></div></div><button class="btn-primary full" id="saveAccountDetail">ذخیره اطلاعات حساب</button>`;
     } else if(key==="economy"){
       const {data,error}=await supabase.rpc("get_my_economy");
       if(error) throw error;
