@@ -124,7 +124,10 @@ export class HoviyatAccountManager {
 
   async setAccountTTL(days:number):Promise<void> {
     const value=Number(days);
-    const {error}=await this.supabase.rpc('set_hoviyat_default_account_ttl',{p_days:value});
+    if(!Number.isSafeInteger(value)||value!==0) {
+      throw new Error('Automatic account deletion is not enabled for HOVIYAT. Choose Never.');
+    }
+    const {error}=await this.supabase.rpc('set_hoviyat_default_account_ttl',{p_days:0});
     if(error) throw error;
   }
 
