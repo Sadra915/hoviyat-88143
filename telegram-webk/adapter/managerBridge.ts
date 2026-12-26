@@ -51,7 +51,8 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'isPeerSoundOff','setPeerSoundOff','editNotifySettings','updateNotifySettings',
     'generateLocalNotifySettingsUpdate','getNotifyExceptions','resetNotifySettings',
     'resetPeersNotifySettings','getContactSignUpNotification','setContactSignUpNotification',
-    'getReactionsNotifySettings','setReactionsNotifySettings'
+    'getReactionsNotifySettings','setReactionsNotifySettings','getStoryReactionNotifySettings',
+    'isPeerStoriesMuted','toggleStoriesMute'
   ],
   filtersStorage:[
     'getDialogFiltersToStart','getDialogFilters','getFilter','getFilters','syncDialogFilters',
@@ -74,14 +75,15 @@ export const HOVIYAT_APP_ACCOUNT_METHODS=[
 ] as const;
 
 export const HOVIYAT_APP_THEMES_METHODS=[
-  'getWallPapers','setChatTheme','getUniqueGiftChatThemes'
+  'saveWallPaper','getWallPaper','getInputWallPaper','getWallPaperById','getWallPaperBySlug',
+  'getWallPapers','getThemes','setChatWallPaper','setChatTheme','getUniqueGiftChatThemes'
 ] as const;
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
 const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
 const filtersManager=new HoviyatFiltersManager(dialogsManager,usersManager);
-const notificationsManager=new HoviyatNotificationsManager(dialogsManager);
+const notificationsManager=new HoviyatNotificationsManager(dialogsManager,usersManager);
 const privacyManager=new HoviyatPrivacyManager(hoviyatSupabase);
 const accountManager=new HoviyatAccountManager(hoviyatSupabase);
 const themesManager=new HoviyatThemesManager(hoviyatSupabase);
