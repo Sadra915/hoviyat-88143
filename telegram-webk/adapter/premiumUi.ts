@@ -1,6 +1,6 @@
 import {hoviyatSupabase} from './supabaseClient';
 
-type Plan={plan_key:string;title:string;duration_days:number;price_stars:number|null;premium_bot_url:string;features:any[]};
+type Plan={plan_key:string;title:string;duration_days:number;price_stars:number|null;features:any[]};
 
 function node<K extends keyof HTMLElementTagNameMap>(tag:K,className?:string):HTMLElementTagNameMap[K]{
   const el=document.createElement(tag);if(className)el.className=className;return el;
@@ -63,7 +63,7 @@ export async function openHoviyatPremium():Promise<void>{
     for(const plan of planList){
       const card=node('article','hv-premium-plan');
       const h=node('h3');h.textContent=plan.title;
-      const details=node('p');details.textContent=String(plan.duration_days)+' روز · '+(plan.price_stars?Number(plan.price_stars).toLocaleString('fa-IR')+' استارز':'پرداخت با Premium Bot');
+      const details=node('p');details.textContent=String(plan.duration_days)+' روز · '+(plan.price_stars?Number(plan.price_stars).toLocaleString('fa-IR')+' استارز':'نیازمند بررسی مدیریت هویت');
       const buyStars=btn('خرید با استارز',async()=>{
         buyStars.disabled=true;
         try{
@@ -74,33 +74,21 @@ export async function openHoviyatPremium():Promise<void>{
         }catch(error){status.textContent=error instanceof Error?error.message:'خرید با استارز ناموفق بود.';}
         finally{buyStars.disabled=false;}
       });
-      const buyBot=btn('پرداخت با Premium Bot',async()=>{
-        buyBot.disabled=true;
+      const request=btn('ثبت درخواست پرمیوم',async()=>{
+        request.disabled=true;
         try{
           const {data,error}=await hoviyatSupabase.rpc('create_hoviyat_premium_purchase_request',{
-            p_plan_key:plan.plan_key,p_payment_method:'premium_bot',p_note:'PremiumBot payment requested from HOVIYAT'
+            p_plan_key:plan.plan_key,p_payment_method:'manual',p_note:'HOVIYAT Premium request'
           });
           if(error)throw error;
-          const requestId=String(data);
-          status.textContent='درخواست ثبت شد. پس از پرداخت در ربات رسمی، شناسهٔ رسید را در بخش زیر ثبت کن؛ فعال‌سازی پس از بررسی هویت انجام می‌شود.';
-          const reference=node('input','hv-premium-field');reference.placeholder='شناسه رسید یا مرجع پرداخت';reference.maxLength=300;
-          const submit=btn('ثبت مرجع پرداخت',async()=>{
-            submit.disabled=true;
-            try{
-              const {error:submitError}=await hoviyatSupabase.rpc('submit_hoviyat_premium_purchase_reference',{
-                p_request_id:requestId,p_reference:reference.value,p_note:'مرجع پرداخت Premium Bot'
-              });
-              if(submitError)throw submitError;
-              status.textContent='مرجع پرداخت برای بررسی هویت ثبت شد؛ فعال‌سازی تا تأیید مدیریت در انتظار می‌ماند.';
-            }catch(error){status.textContent=error instanceof Error?error.message:'ثبت مرجع ناموفق بود.';}
-            finally{submit.disabled=false;}
-          },true);
-          card.append(reference,submit);
-          window.open('https://t.me/PremiumBot','_blank','noopener,noreferrer');
-        }catch(error){status.textContent=error instanceof Error?error.message:'ثبت سفارش Premium ناموفق بود.';}
-        finally{buyBot.disabled=false;}
+          status.textContent='درخواست پرمیوم هویت ثبت شد. پس از بررسی مدیریت، نتیجه در پیام‌رسان اعلام می‌شود. شناسه درخواست: '+String(data);
+          const line=node('div','hv-premium-order');
+          line.textContent=plan.title+' · وضعیت: pending_review';
+          orders.prepend(line);
+        }catch(error){status.textContent=error instanceof Error?error.message:'ثبت درخواست پرمیوم ناموفق بود.';}
+        finally{request.disabled=false;}
       },true);
-      card.append(h,details,buyStars,buyBot);
+      card.append(h,details,buyStars,request);
       plansHolder.append(card);
     }
 
