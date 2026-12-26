@@ -31,6 +31,11 @@ jobs:
         with:
           node-version: '22.18.0'
 
+      - name: Static admin security regression tests
+        run: |
+          node tests/admin-session-revoke-audit.mjs
+          node --check admin-panel/src/main.js
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
