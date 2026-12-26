@@ -11,8 +11,6 @@ const targetAdapter = path.join(sourceRoot, 'src/hoviyat');
 fs.mkdirSync(targetAdapter, {recursive:true});
 
 for(const entry of fs.readdirSync(adapterRoot, {withFileTypes:true})) {
-  // Preserve Telegram Web K's native Mini App surface; do not bundle the superseded custom catalogue UI.
-  if(entry.name==='miniAppsUi.ts') continue;
   if(entry.isFile() && /\.tsx?$/.test(entry.name)) {
     fs.copyFileSync(path.join(adapterRoot, entry.name), path.join(targetAdapter, entry.name));
   }
@@ -992,12 +990,30 @@ patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests for 
   return source;
 });
 
+patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the first-party HOVIYAT Mini App catalogue from the original Settings page', (source) => {
+  const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
+  if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\\nimport {openHoviyatMiniApps} from '../../../hoviyat/miniAppsUi';");
+
+  const rowAnchor = "          <Row clickable={onDevicesClick}>";
+  if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
+  source = source.replace(rowAnchor, [
+    "          <Row clickable={() => { void openHoviyatMiniApps(); }}>",
+    "            <Row.Icon icon=\"apps_filled\" />",
+    "            <Row.Title>{i18n('HOVIYAT.MiniApps')}</Row.Title>",
+    "          </Row>",
+    rowAnchor
+  ].join('\\n'));
+  return source;
+});
+
 patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the original language dictionary', (source) => {
   const marker = "'AppName': 'هویت',";
   if(!source.includes(marker)) throw new Error('HOVIYAT AppName locale marker changed upstream.');
   return source.replace(marker, [
     marker,
     "  'HOVIYAT.StarsSent': 'استارز با موفقیت ارسال شد.',",
+    "  'HOVIYAT.MiniApps': 'مینی‌اپ‌های هویت',",
     "  'HOVIYAT.StarsTopupRequested': 'درخواست شارژ ثبت شد و پس از تأیید مدیریت به موجودی اضافه می‌شود.',",
     "  'HOVIYAT.GiftSent': 'هدیه با موفقیت ارسال شد.',",
     "  'HOVIYAT.PremiumGiftSent': 'هدیه پرمیوم برای کاربر ثبت شد.',",
