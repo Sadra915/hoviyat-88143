@@ -208,15 +208,15 @@ export async function logIn(identifier, password) {
     return { uid: aliasLogin.data.user.id, phone, phoneIdentifier: true, phoneVerified: false };
   }
 
-  // Existing legacy accounts with a genuinely confirmed Supabase phone remain supported.
-  const legacy = await supabase.auth.signInWithPassword({ phone, password });
-  if (legacy.error) throw new Error("شماره تلفن یا رمز عبور اشتباه است.");
-  if (!legacy.data?.session || !legacy.data.user?.phone_confirmed_at || legacy.data.user.phone !== phone) {
-    await supabase.auth.signOut({ scope: "local" });
-    throw new Error("این حساب قدیمی شمارهٔ تأییدنشده دارد. در هویت کد OTP نداریم و انتقال آن بدون اثبات مالکیت مجاز نیست.");
+  // HOVIYAT uses its private synthetic-email identity. Do not call Supabase
+  // Phone Auth here: that provider is deliberately disabled and must never
+  // trigger an SMS/OTP flow or a misleading "phone login disabled" error.
+  if (aliasLogin.error) {
+    const message = String(aliasLogin.error.message || "");
+    if (/network|fetch|timeout|temporar/i.test(message)) throw aliasLogin.error;
+    throw new Error("شماره تلفن یا رمز عبور اشتباه است؛ حساب باید از مسیر اصلی HOVIYAT ساخته شده باشد.");
   }
-  await afterSuccessfulLogin(legacy.data.user);
-  return { uid: legacy.data.user.id, phone, phoneIdentifier: false, phoneVerified: true };
+  throw new Error("نشست ورود HOVIYAT برقرار نشد؛ دوباره تلاش کن.");
 }
 
 
