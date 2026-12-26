@@ -7,6 +7,7 @@ const styles = `
 #hoviyat-supabase-auth .hv-mark{width:72px;height:72px;margin:0 auto 16px;border-radius:22px;background:#f45a00;display:grid;place-items:center;font-size:30px;font-weight:900;color:#fff}
 #hoviyat-supabase-auth h1{margin:0;text-align:center;font-size:26px}
 #hoviyat-supabase-auth .hv-sub{margin:8px 0 24px;text-align:center;color:#aab4c1;font-size:13px}
+#hoviyat-supabase-auth .hv-security-note{margin:-12px 0 18px;color:#aab4c1;font-size:11px;line-height:1.7;text-align:center}
 #hoviyat-supabase-auth label{display:block;margin:13px 0 6px;color:#cbd2dc;font-size:12px}
 #hoviyat-supabase-auth input{width:100%;height:46px;padding:0 13px;border:1px solid #34404f;border-radius:12px;background:#0b1017;color:#fff;font:inherit;outline:none}
 #hoviyat-supabase-auth input:focus{border-color:#f45a00;box-shadow:0 0 0 3px #f45a0030}
@@ -57,6 +58,7 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
       <div class="hv-mark">ه</div>
       <h1>هویت</h1>
       <p class="hv-sub">حساب اصلی هویت با شماره تلفن و رمز عبور · بدون کد پیامکی</p>
+      <p class="hv-security-note">شماره فقط شناسهٔ حساب است و مالکیت آن با پیامک تأیید نمی‌شود؛ ورود به حساب موجود فقط با رمز عبور ممکن است.</p>
       <form id="hv-login-form">
         <label for="hv-identifier">شماره تلفن</label>
         <input id="hv-identifier" type="text" inputmode="tel" autocomplete="username" placeholder="+98912XXXXXXX" dir="ltr" required />
