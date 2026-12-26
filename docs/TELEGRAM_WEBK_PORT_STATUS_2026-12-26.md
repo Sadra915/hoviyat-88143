@@ -77,3 +77,8 @@
 - Custom folders and pinned ordering now use `filtersArr` and `pinnedOrders` in the user's RLS-protected Web K state. CRUD, category filtering, pin order and unread count have unit tests. Archive/muted/suggested filters remain partial.
 - Login and recovery copy in `langSign.ts`, plus runtime downloaded language formatter in `langPack.ts`, rebrand display values. Technical Telegram-prefixed identifiers and GPL notices remain by design.
 - Verified APK size 38,114,380 bytes; SHA-256 `1c069a1506e7e658a0cfe1decfe623943e683a2fe0051d67242522a24407d476`. Debug signature; no device E2E.
+
+## آداپتور اعلان — Build #108
+- mute/sound preferences per peer and global peer type are now persisted via account-scoped `notifySettings`.
+- Tests and TypeScript pass in [Web K Build #108](https://github.com/Sadra915/hoviyat-88143/actions/runs/51940134691).
+- Topic notification key conversion and actual background push are still incomplete.
