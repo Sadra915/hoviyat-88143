@@ -32,6 +32,7 @@ const html=read('index.html');
 const logo=read('public/assets/img/hoviyat-logo.svg');
 const bundledLogo=read('src/hoviyat/assets/hoviyat-logo.svg');
 const avatar=read('src/components/avatarNew.tsx');
+const authGate=read('src/hoviyat/authGate.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
@@ -105,7 +106,6 @@ assert.ok(viewport.includes("VITE_HOVIYAT_MODE === 'true' && /Android/i.test(nav
 assert.ok(viewport.includes("(w as VisualViewport).addEventListener('resize', setVH)"),'Android WebView viewport changes must update the app height');
 
 
-const authGate=read('src/hoviyat/authGate.ts');
 assert.ok(authGate.includes('normalizePhone'),'HOVIYAT phone must be normalized');
 assert.ok(authGate.includes('signUp({') && authGate.includes('phone,'),'HOVIYAT registration must use phone + password');
 assert.ok(authGate.includes('signInWithPassword(credentials)'),'HOVIYAT login must use phone + password while preserving old email accounts');
