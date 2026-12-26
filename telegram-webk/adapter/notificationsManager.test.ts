@@ -93,6 +93,7 @@ describe('HOVIYAT notifications preferences',()=>{
 
   it('resets all notification preferences and publishes reset events',async()=>{
     await manager.editNotifySettings({_:'inputNotifyPeer',peer:{_:'inputPeerUser',user_id:42}},{mute_until:9999999999});
+    backend.events.length=0;
     await manager.resetNotifySettings();
     expect(manager.isPeerLocalMuted({peerId:42})).toBe(false);
     expect(backend.state.notifySettings.notifyPeer).toEqual({});
