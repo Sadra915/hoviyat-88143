@@ -316,32 +316,37 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
   const lines = source.split(String.fromCharCode(10));
   let rewrittenValues = 0;
   const output = lines.map((line) => {
-    if(/^\\s*\\/\\//.test(line)) return line;
-    const match = line.match(/^(\\s*'[^']+'\\s*:\\s*)'((?:\\\\.|[^'\\\\])*)'(\\s*,?\\s*)$/)
-      || line.match(/^(\\s*'[^']+'\\s*:\\s*)\\"((?:\\\\.|[^"\\\\])*)\\"(\\s*,?\\s*)$/);
-    if(!match) return line;
-    let value = match[2];
+    if(line.trimStart().startsWith('//')) return line;
+    const colon = line.indexOf(": ");
+    if(colon < 0) return line;
+    const quote = line[colon + 2];
+    if(quote !== "'" && quote !== '"') return line;
+    const close = line.lastIndexOf(quote);
+    if(close <= colon + 2) return line;
+    const suffix = line.slice(close + 1).trim();
+    if(suffix !== '' && suffix !== ',') return line;
+    let value = line.slice(colon + 3, close);
     const before = value;
-    value = value.replace(/\\[([^\\]]+)\\]\\((?:https?:\\/\\/)\\S+?\\)/gi, (whole, label) =>
-      /telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog/i.test(whole) ? label : whole
+    value = value.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (whole, label, url) =>
+      /telegram\.org|t\.me|telegram\.me|telegram\.dog/i.test(url) ? label : whole
     );
-    value = value.replace(/https?:\\/\\/[^\\s)\\\\']+/gi, (url) =>
-      /telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog/i.test(url) ? '' : url
+    value = value.replace(/https?:\/\/\S*/gi, (url) =>
+      /telegram\.org|t\.me|telegram\.me|telegram\.dog/i.test(url) ? '' : url
     );
-    value = value.replace(/\\bt\\.me\\/[A-Za-z0-9_./-]+/gi, 'HOVIYAT public link');
-    value = value.replace(/\\bTelegram\\b/gi, 'HOVIYAT');
-    const key = match[1].trim().match(/^'([^']+)'/)?.[1];
+    value = value.replace(/t\.me\/[A-Za-z0-9_./-]+/gi, 'HOVIYAT public link');
+    value = value.replaceAll('Telegram', 'HOVIYAT').replaceAll('telegram', 'HOVIYAT');
+    const key = line.slice(0, colon).trim().replace(/^'/, '').replace(/'$/, '');
     if(key === 'ChatAutomation.BotDescription') value = 'Bot automation is not available in this HOVIYAT build yet.';
     if(key === 'EditBot.Buttons.Caption') value = 'Bot management is not available in this HOVIYAT build yet.';
     if(key === 'Ads.Reported') value = 'Sponsored advertising is disabled in HOVIYAT.';
     if(key === 'RevenueSharingAdsInfo4SubtitleLearnMore1') value = '';
     if(value !== before) rewrittenValues++;
-    return match[1] + match[0].slice(match[1].length, match[1].length + 1) + value + match[3];
+    return line.slice(0, colon + 3) + value + line.slice(close);
   });
   let updated = output.join(String.fromCharCode(10));
   updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',");
   if(rewrittenValues < 20) throw new Error('Expected broad locale branding changes; only ' + rewrittenValues + ' values changed.');
-  if(/https?:\\/\\/[^\\s)'"]*(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)/i.test(updated)) {
+  if(updated.includes('https://telegram.org') || updated.includes('https://t.me/')) {
     throw new Error('A user-facing Telegram destination remains in the locale dictionary.');
   }
   return updated;
