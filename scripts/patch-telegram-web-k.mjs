@@ -609,7 +609,7 @@ patch('src/lib/rootScope.ts', 'keep HOVIYAT root-scope events local and never fo
 
 
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'add HOVIYAT Mini Apps and replace Telegram Premium/Stars popups with HOVIYAT commerce', (source) => {
-  const marker = "import {isWalletAvailable, isWalletReleased} from '@components/wallet/release';";
+  const marker = "import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';";
   if(!source.includes(marker)) throw new Error('Settings imports anchor changed upstream.');
   source = source.replace(marker, marker + "\nimport {openHoviyatMiniApps} from '@/hoviyat/miniAppsUi';\nimport {openHoviyatPremium} from '@/hoviyat/premiumUi';");
 
