@@ -28,6 +28,20 @@ type ProfileSearchRow = {
   online: boolean;
 };
 
+type DevicePhoneContact = {name: string; phone: string};
+const PHONEBOOK_SYNC_INTERVAL_MS = 3 * 60 * 60 * 1000;
+
+function normalizeContactPhone(value: unknown): string | undefined {
+  const digits: Record<string,string> = {
+    '۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9',
+    '٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'
+  };
+  let phone=String(value || '').replace(/[۰-۹٠-٩]/g,digit=>digits[digit] || digit)
+    .trim().replace(/[\\s().-]/g,'');
+  if(phone.startsWith('00')) phone='+'+phone.slice(2);
+  return /^\\+[1-9]\\d{7,14}$/.test(phone) ? phone : undefined;
+}
+
 const statusOnlineSeconds = 120;
 
 function asPeerId(value: unknown): number | undefined {
@@ -80,8 +94,38 @@ function toUser(row: HoviyatPeerUserRow): MTUser.user {
 export class HoviyatUsersManager {
   private readonly users: Record<number, MTUser.user> = Object.create(null);
   private readonly contacts = new Set<number>();
+  private lastPhonebookSyncAt = 0;
 
   constructor(private readonly supabase: SupabaseClient) {}
+
+  private async syncNativePhoneContacts(): Promise<void> {
+    if(typeof window === 'undefined') return;
+    const capacitor=(window as any).Capacitor;
+    if(!capacitor?.isNativePlatform?.()) return;
+    const nativeContacts=capacitor?.Plugins?.HoviyatContacts;
+    if(typeof nativeContacts?.getContacts !== 'function') return;
+    if(Date.now()-this.lastPhonebookSyncAt < PHONEBOOK_SYNC_INTERVAL_MS) return;
+
+    const result=await nativeContacts.getContacts();
+    const byPhone=new Map<string,DevicePhoneContact>();
+    for(const entry of (result?.contacts || []) as DevicePhoneContact[]) {
+      const phone=normalizeContactPhone(entry?.phone);
+      if(!phone || byPhone.has(phone)) continue;
+      byPhone.set(phone,{
+        phone,
+        name:String(entry?.name || '').trim().slice(0,80)
+      });
+      if(byPhone.size>=500) break;
+    }
+
+    if(byPhone.size) {
+      const {error}=await this.supabase.rpc('match_hoviyat_phone_contacts',{
+        p_contacts:[...byPhone.values()]
+      });
+      if(error) throw error;
+    }
+    this.lastPhonebookSyncAt=Date.now();
+  }
 
   private getHoviyatSystemUser(): MTUser.user {
     if(!this.users[SERVICE_PEER_ID]) {
@@ -269,6 +313,7 @@ export class HoviyatUsersManager {
   }
 
   async getContacts(query = '', includeSaved = false, sortBy: 'name' | 'online' | 'none' | 'rating' = 'name'): Promise<number[]> {
+    await this.syncNativePhoneContacts();
     const ownerId = await this.currentUserUuid();
     const {data, error} = await this.supabase
       .from('hoviyat_contacts')
