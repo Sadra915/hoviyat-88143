@@ -367,7 +367,7 @@ patch('src/langSign.ts', 'rebrand the dedicated login and recovery copy', (sourc
     const suffix=line.slice(close+1).trim();
     if(suffix!=='' && suffix!==',') return line;
     const before=line.slice(colon+3,close);
-    const after=before.replace(/Telegram/gi,'HOVIYAT').replace(/t\\.me\\/[A-Za-z0-9_./-]+/gi,'HOVIYAT public link');
+    const after=before.replace(/Telegram/gi,'HOVIYAT').replace(/t\.me\/[A-Za-z0-9_./-]+/gi,'HOVIYAT public link');
     if(after!==before) changed++;
     return line.slice(0,colon+3)+after+line.slice(close);
   });
