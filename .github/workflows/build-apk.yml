@@ -58,6 +58,9 @@ jobs:
       - name: Add Android platform
         run: npx cap add android
 
+      - name: Register HOVIYAT native contacts access
+        run: node scripts/patch-android-contacts.mjs
+
       - name: Configure OAuth deep link
         run: node scripts/patch-android-deeplink.mjs
 
