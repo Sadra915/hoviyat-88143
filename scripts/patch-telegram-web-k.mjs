@@ -11,6 +11,8 @@ const targetAdapter = path.join(sourceRoot, 'src/hoviyat');
 fs.mkdirSync(targetAdapter, {recursive:true});
 
 for(const entry of fs.readdirSync(adapterRoot, {withFileTypes:true})) {
+  // Preserve Telegram Web K's native Mini App surface; do not bundle the superseded custom catalogue UI.
+  if(entry.name==='miniAppsUi.ts') continue;
   if(entry.isFile() && /\.tsx?$/.test(entry.name)) {
     fs.copyFileSync(path.join(adapterRoot, entry.name), path.join(targetAdapter, entry.name));
   }
