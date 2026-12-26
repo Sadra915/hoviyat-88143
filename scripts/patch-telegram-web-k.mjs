@@ -354,7 +354,7 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
     return line.slice(0, colon + 3) + value + line.slice(close);
   });
   let updated = output.join(String.fromCharCode(10));
-  updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',\\n  'HOVIYAT.PhoneDiscovery': 'Let people who have your number find you',\\n  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users.'");
+  updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',\n  'HOVIYAT.PhoneDiscovery': 'Let people who have your number find you',\n  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users.'");
   if(rewrittenValues < 20) throw new Error('Expected broad locale branding changes; only ' + rewrittenValues + ' values changed.');
   if(updated.includes('https://telegram.org') || updated.includes('https://t.me/')) {
     throw new Error('A user-facing Telegram destination remains in the locale dictionary.');
