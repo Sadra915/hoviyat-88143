@@ -52,6 +52,10 @@ function installStyles():void {
     '.hv-app-running{position:fixed;inset:0;z-index:2147482500;background:#080b10;display:flex;flex-direction:column}',
     '.hv-app-frame{flex:1;width:100%;height:100%;border:0;background:#fff}',
     '.hv-app-note{margin-top:8px;color:#b9c3cf;font-size:11px}',
+    '.hv-app-controls{flex:none;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#111720;border-top:1px solid #ffffff20}',
+    '.hv-app-controls button{flex:1;min-height:44px}',
+    '.hv-app-controls .hv-app-back{max-width:96px;background:#ffffff14;color:#f5f7fb}',
+    '.hv-app-controls button[hidden]{display:none}',
     '@media(max-width:600px){.hv-app-body{padding:12px}.hv-app-header{padding:0 12px}.hv-app-grid{grid-template-columns:1fr}}'
   ].join('\n');
   document.head.append(style);
@@ -115,14 +119,47 @@ export async function openHoviyatMiniApps():Promise<void> {
       },session.origin);
     });
     frame.addEventListener('error',()=>{showMessage(status,'بارگذاری مینی‌اپ ناموفق بود.',true);});
-    running.append(runHeader,frame);
+    const controls=element('footer','hv-app-controls');
+    const backButton=makeButton('بازگشت',()=>{
+      frame.contentWindow?.postMessage({type:'HOVIYAT_MINIAPP_BACK_BUTTON_CLICK'},session.origin);
+    },'hv-mini-button hv-app-back');
+    const mainButton=makeButton('ادامه',()=>{
+      if(!mainButton.disabled) frame.contentWindow?.postMessage({type:'HOVIYAT_MINIAPP_MAIN_BUTTON_CLICK'},session.origin);
+    },'hv-mini-button');
+    backButton.hidden=true;
+    mainButton.hidden=true;
+    controls.append(backButton,mainButton);
+    running.append(runHeader,frame,controls);
     document.body.append(running);
-    const handleClose=(event:MessageEvent)=>{
-      if(event.source!==frame.contentWindow||event.origin!==session.origin||event.data?.type!=='HOVIYAT_MINIAPP_CLOSE') return;
-      runClose.click();
+
+    const handleMessage=(event:MessageEvent)=>{
+      if(event.source!==frame.contentWindow||event.origin!==session.origin||!event.data) return;
+      const message=event.data as {type?:string;action?:string;text?:string;enabled?:boolean};
+      if(message.type==='HOVIYAT_MINIAPP_CLOSE') {
+        runClose.click();
+        return;
+      }
+      if(message.type==='HOVIYAT_MINIAPP_EXPAND') {
+        running.classList.add('hv-app-expanded');
+        return;
+      }
+      if(message.type==='HOVIYAT_MINIAPP_MAIN_BUTTON') {
+        if(message.action==='hide') mainButton.hidden=true;
+        else if(message.action==='show') {
+          mainButton.hidden=false;
+          mainButton.textContent=String(message.text||'ادامه').slice(0,40);
+          mainButton.disabled=message.enabled===false;
+        } else if(message.action==='enable') mainButton.disabled=false;
+        else if(message.action==='disable') mainButton.disabled=true;
+        return;
+      }
+      if(message.type==='HOVIYAT_MINIAPP_BACK_BUTTON') {
+        if(message.action==='show') backButton.hidden=false;
+        else if(message.action==='hide') backButton.hidden=true;
+      }
     };
-    window.addEventListener('message',handleClose);
-    runClose.addEventListener('click',()=>window.removeEventListener('message',handleClose),{once:true});
+    window.addEventListener('message',handleMessage);
+    runClose.addEventListener('click',()=>window.removeEventListener('message',handleMessage),{once:true});
   };
 
   const draw=(apps:MiniApp[])=>{
