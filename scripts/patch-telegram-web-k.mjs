@@ -563,6 +563,50 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
 });
 
 
+
+patch('src/lib/rootScope.ts', 'keep HOVIYAT root-scope events local and never forward to the disabled MTProto worker', (source) => {
+  const marker = "      super.dispatchEvent(e, ...args);";
+  if(!source.includes(marker)) throw new Error('RootScope dispatch override anchor changed upstream.');
+  const forwarded = [
+    marker,
+    "      if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;",
+    "      (async() => {",
+    "        const accountNumber = this.managers ? await this.managers.apiManager.getAccountNumber() : undefined;",
+    "        MTProtoMessagePort.getInstance().invokeVoid('event', {",
+    "          name: e as string,",
+    "          args,",
+    "          accountNumber",
+    "        });",
+    "      })();"
+  ].join('\n');
+  const original = [
+    marker,
+    "      (async() => {",
+    "        const accountNumber = this.managers ? await this.managers.apiManager.getAccountNumber() : undefined;"
+  ].join('\n');
+  if(!source.includes(original)) throw new Error('RootScope MTProto event forwarding block changed upstream.');
+  source = source.replace(original, [
+    marker,
+    "      if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;",
+    "      (async() => {",
+    "        const accountNumber = this.managers ? await this.managers.apiManager.getAccountNumber() : undefined;"
+  ].join('\n'));
+
+  const accountMarker = "    super.dispatchEvent(name, ...args);\n    MTProtoMessagePort.getInstance().invokeVoid('event', {name, args, accountNumber});";
+  if(!source.includes(accountMarker)) throw new Error('RootScope per-account MTProto event forwarding block changed upstream.');
+  source = source.replace(accountMarker, [
+    "    super.dispatchEvent(name, ...args);",
+    "    if(import.meta.env.VITE_HOVIYAT_MODE !== 'true') {",
+    "      MTProtoMessagePort.getInstance().invokeVoid('event', {name, args, accountNumber});",
+    "    }"
+  ].join('\n'));
+  if(!source.includes("if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;")
+    || !source.includes("if(import.meta.env.VITE_HOVIYAT_MODE !== 'true') {")) {
+    throw new Error('HOVIYAT local event-only RootScope mode was not installed.');
+  }
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/session.tsx', 'hide call and secret-chat toggles without HOVIYAT native service infrastructure', (source) => {
   const component = "  const authorization = () => tab.payload.authorization;";
   if(!source.includes(component)) throw new Error('Session tab authorization anchor changed upstream.');
