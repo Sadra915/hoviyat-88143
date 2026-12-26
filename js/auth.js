@@ -118,77 +118,104 @@ async function ensurePhoneLoginIdentity() {
   return row;
 }
 
+async function phoneLoginAlias(phone) {
+  const bytes = new TextEncoder().encode(normalizePhone(phone));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const hex = [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+  return hex + "@accounts.hoviyat.invalid";
+}
+
+async function registerPasswordPhoneAccount({phone,password,username,displayName}) {
+  const response = await fetch(supabase.supabaseUrl + "/functions/v1/hoviyat-password-auth", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: supabase.supabaseKey,
+    },
+    body: JSON.stringify({
+      action: "signup",
+      phone,
+      password,
+      username,
+      display_name: displayName || username,
+    }),
+  });
+  let payload = {};
+  try { payload = await response.json(); } catch {}
+  if (!response.ok || !payload.ok) {
+    throw new Error(payload.message || "ساخت حساب ممکن نشد. شماره یا شناسه ممکن است قبلاً استفاده شده باشد.");
+  }
+}
+
+function isPasswordPhoneAccount(user) {
+  return user?.app_metadata?.hoviyat_phone_login === true
+    && typeof user.email === "string"
+    && user.email.endsWith("@accounts.hoviyat.invalid");
+}
+
+function isLegacyVerifiedPhoneAccount(user,phone) {
+  return Boolean(user?.phone && user?.phone_confirmed_at && (!phone || user.phone === phone));
+}
+
+async function afterSuccessfulLogin(user) {
+  await syncCurrentDeviceSession();
+  startHoviyatSessionHeartbeat();
+  await supabase.from("profiles")
+    .update({ online: true, last_seen_at: new Date().toISOString() })
+    .eq("id", user.id);
+}
+
 export async function signUp({ phone, password, username, displayName }) {
   const normalizedPhone = normalizePhone(phone);
   const uname = String(username || "").trim().toLowerCase();
   if (!validateUsername(uname)) {
     throw new Error("شناسه کاربری باید ۳ تا ۲۰ حرف/عدد انگلیسی کوچک یا _ باشد.");
   }
-  if (String(password || "").length < 10 || String(password || "").length > 128) {
-    throw new Error("رمز عبور باید حداقل ۱۰ و حداکثر ۱۲۸ نویسه باشد.");
+  if (String(password || "").length < 8 || String(password || "").length > 128) {
+    throw new Error("رمز عبور باید بین ۸ تا ۱۲۸ نویسه باشد.");
   }
-
-  const { data, error } = await supabase.functions.invoke("hoviyat-auth", {
-    body: {
-      action: "signup",
-      phone: normalizedPhone,
-      password,
-      username: uname,
-      displayName: String(displayName || uname).trim().slice(0, 48),
-    },
-  });
-  if (error) throw new Error(error.message || "ساخت حساب انجام نشد.");
-  if (!data?.access_token || !data?.refresh_token) {
-    throw new Error(data?.message || "ساخت نشست ورود انجام نشد.");
-  }
-
-  const { error: sessionError } = await supabase.auth.setSession({
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-  });
-  if (sessionError) throw sessionError;
-  await ensurePhoneLoginIdentity();
-  await syncCurrentDeviceSession();
-  startHoviyatSessionHeartbeat();
-  return {
-    uid: data.user?.id || auth.currentUser?.uid,
+  await registerPasswordPhoneAccount({
     phone: normalizedPhone,
-    verified: false,
-  };
+    password,
+    username: uname,
+    displayName: String(displayName || uname).trim().slice(0,48),
+  });
+
+  // Supabase Auth uses a deterministic, private, non-deliverable email alias.
+  // The phone itself is stored only in private.hoviyat_phone_auth_accounts and is not verified.
+  const alias = await phoneLoginAlias(normalizedPhone);
+  const {data,error} = await supabase.auth.signInWithPassword({email:alias,password});
+  if (error || !data.session || !isPasswordPhoneAccount(data.user)) {
+    await supabase.auth.signOut({scope:"local"});
+    throw new Error("حساب ساخته شد، اما ورود خودکار کامل نشد. با همان شماره و رمز عبور وارد شو.");
+  }
+  await afterSuccessfulLogin(data.user);
+  return {uid:data.user.id,phone:normalizedPhone,phoneIdentifier:true,phoneVerified:false};
 }
 
 export async function logIn(identifier, password) {
   const phone = normalizePhone(String(identifier || "").trim());
-  const alias = await phoneLoginEmail(phone);
+  const alias = await phoneLoginAlias(phone);
 
-  let result = await supabase.auth.signInWithPassword({ email: alias, password });
-  if (result.error) {
-    // Compatibility for pre-migration accounts that use Supabase phone identities.
-    result = await supabase.auth.signInWithPassword({ phone, password });
-  }
-  if (result.error) {
-    if (/phone not confirmed|not confirmed/i.test(result.error.message || "")) {
-      throw new Error("این حساب قدیمی نیازمند انتقال امن است. در این نسخه کد OTP نمایش داده نمی‌شود؛ با پشتیبانی هویت تماس بگیر.");
+  const aliasResult = await supabase.auth.signInWithPassword({email:alias,password});
+  if (!aliasResult.error && aliasResult.data?.session) {
+    if (!isPasswordPhoneAccount(aliasResult.data.user)) {
+      await supabase.auth.signOut({scope:"local"});
+      throw new Error("اطلاعات ورود معتبر نیست.");
     }
-    throw new Error("شماره یا رمز عبور صحیح نیست.");
-  }
-  if (!result.data.session || !result.data.user) {
-    await supabase.auth.signOut({ scope: "local" });
-    throw new Error("نشست ورود ایجاد نشد.");
+    await afterSuccessfulLogin(aliasResult.data.user);
+    return {uid:aliasResult.data.user.id,phone,phoneIdentifier:true,phoneVerified:false};
   }
 
-  await ensurePhoneLoginIdentity();
-  await syncCurrentDeviceSession();
-  startHoviyatSessionHeartbeat();
-  await supabase.from("profiles")
-    .update({ online: true, last_seen_at: new Date().toISOString() })
-    .eq("id", result.data.user.id);
-
-  return {
-    uid: result.data.user.id,
-    phone,
-    verified: Boolean(result.data.user.phone_confirmed_at),
-  };
+  // Backward compatibility: already verified legacy phone accounts continue to work.
+  const legacy = await supabase.auth.signInWithPassword({phone,password});
+  if (legacy.error) throw new Error("شماره تلفن یا رمز عبور اشتباه است.");
+  if (!legacy.data?.session || !isLegacyVerifiedPhoneAccount(legacy.data.user,phone)) {
+    await supabase.auth.signOut({scope:"local"});
+    throw new Error("این حساب قدیمی شمارهٔ تأییدنشده دارد و بدون اثبات مالکیت قابل انتقال نیست. برای بازیابی با پشتیبانی هویت تماس بگیر.");
+  }
+  await afterSuccessfulLogin(legacy.data.user);
+  return {uid:legacy.data.user.id,phone,phoneIdentifier:false,phoneVerified:true};
 }
 
 export async function logOut() {
@@ -219,12 +246,7 @@ export function watchAuth(callback) {
   const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
     if (_event === "PASSWORD_RECOVERY" || window.__HOVIYAT_RECOVERY_MODE) return;
     const user = session?.user;
-    const legacyVerifiedPhone = Boolean(user?.phone && user?.phone_confirmed_at);
-    const hoviyatAlias = Boolean(
-      user?.email?.endsWith("@login.hoviyat.invalid")
-      && (user?.email_confirmed_at || user?.confirmed_at)
-    );
-    const allowed = legacyVerifiedPhone || hoviyatAlias;
+    const allowed = isPasswordPhoneAccount(user) || isLegacyVerifiedPhoneAccount(user);
     if (user && !allowed) {
       lastUid = null;
       callback(null);
@@ -235,23 +257,16 @@ export function watchAuth(callback) {
     if (uid === lastUid) return;
     lastUid = uid;
     callback(allowed ? {
-      uid: user.id,
-      email: null,
-      phone: legacyVerifiedPhone ? user.phone : null,
-      phoneVerified: legacyVerifiedPhone,
+      uid:user.id,
+      email:null,
+      phone:user.phone || null,
+      phoneVerified:isLegacyVerifiedPhoneAccount(user),
+      phoneIdentifier:isPasswordPhoneAccount(user)
     } : null);
     if (allowed) {
-      // The server verifies that this UUID owns a phone-login identifier;
-      // the identifier itself is not treated as phone-verified.
-      setTimeout(() => {
-        ensurePhoneLoginIdentity()
-          .then(() => syncCurrentDeviceSession())
-          .then(startHoviyatSessionHeartbeat)
-          .catch(error => {
-            console.warn("[HOVIYAT] phone identifier/session validation failed:", error?.message || error);
-            supabase.auth.signOut({ scope: "local" }).catch(() => {});
-          });
-      }, 0);
+      void syncCurrentDeviceSession().then(startHoviyatSessionHeartbeat).catch(error => {
+        console.warn("[HOVIYAT] device session registration failed:", error?.message || error);
+      });
     }
   });
   return () => sub.subscription.unsubscribe();
