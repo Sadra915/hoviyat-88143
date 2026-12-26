@@ -38,7 +38,7 @@ function toSafeInt(value:unknown):number|undefined {
 }
 
 export class HoviyatMessagesManager {
-  private messagesByPeer=new Map<number,Map<number,Message.message>>();
+  private messagesByPeer=new Map<number,Map<number,any>>();
   private uuidByPeerAndMid=new Map<number,Map<number,string>>();
   private loadedHistory=new Map<number,{count:number;isEnd:boolean}>();
   private selfUuid?:string;
@@ -287,7 +287,7 @@ export class HoviyatMessagesManager {
     senderPeerId:number,
     selfUuid:string,
     replyToId?:number
-  ):Message.message {
+  ):any {
     const conversation=this.dialogs.getConversationInfo(peerId);
     const peer:Peer=conversation?.kind==='group'
       ? {_:'peerChat',chat_id:Math.abs(peerId)}
@@ -296,8 +296,41 @@ export class HoviyatMessagesManager {
         : {_:'peerUser',user_id:peerId};
     const from:Peer={_:'peerUser',user_id:senderPeerId};
     const isOutgoing=row.sender_id===selfUuid;
+    const pFlags={
+      out:isOutgoing||undefined,
+      is_outgoing:isOutgoing||undefined,
+      unread:undefined
+    };
+
+    if(row.type==='service') {
+      let payload:any;
+      try {
+        payload=JSON.parse(String(row.body||''));
+      } catch {
+        throw new Error('HOVIYAT_SERVICE_MESSAGE_PAYLOAD_INVALID');
+      }
+      if(!payload?.action||typeof payload.action._!=='string') {
+        throw new Error('HOVIYAT_SERVICE_MESSAGE_ACTION_MISSING');
+      }
+      return {
+        _:'messageService',
+        id:messageId,
+        mid:messageId,
+        peer_id:peer,
+        from_id:from,
+        peerId:peerId as any,
+        fromId:senderPeerId as any,
+        date:unixDate(row.created_at),
+        pFlags,
+        action:payload.action,
+        hoviyat_uuid:messageUuid,
+        hoviyat_type:'service',
+        hoviyat_sender_uuid:row.sender_id
+      };
+    }
+
     const supportedText=row.type==='text'||row.type==='sticker';
-    const message={
+    return {
       _:'message',
       id:messageId,
       mid:messageId,
@@ -307,11 +340,7 @@ export class HoviyatMessagesManager {
       fromId:senderPeerId as any,
       date:unixDate(row.created_at),
       message:row.body||'',
-      pFlags:{
-        out:isOutgoing||undefined,
-        is_outgoing:isOutgoing||undefined,
-        unread:undefined
-      },
+      pFlags,
       media:supportedText?undefined:{_:'messageMediaUnsupported'},
       reactions:this.toReactionModel(row.reactions,selfUuid),
       hoviyat_reactions_raw:(row.reactions&&typeof row.reactions==='object'?row.reactions:{}),
@@ -328,7 +357,6 @@ export class HoviyatMessagesManager {
       hoviyat_media_url?:string;
       hoviyat_sender_uuid:string;
     };
-    return message;
   }
 
   async fillConversations():Promise<void> {
@@ -418,10 +446,10 @@ export class HoviyatMessagesManager {
     };
   }
 
-  getMessageByPeer(peerId:number,messageId:number):Message.message|undefined {
+  getMessageByPeer(peerId:number,messageId:number):any|undefined {
     return this.messagesByPeer.get(peerId)?.get(messageId);
   }
-  getMessageById(messageId:number):Message.message|undefined {
+  getMessageById(messageId:number):any|undefined {
     for(const messages of this.messagesByPeer.values()) {
       const found=messages.get(messageId);
       if(found) return found;
