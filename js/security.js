@@ -75,16 +75,14 @@ export function startCurrentSessionWatcher() {
     if (!uid) return;
     sessionCheckInFlight = true;
     try {
-      const { data, error } = await supabase.from("user_sessions")
-        .select("id,revoked_at")
-        .eq("uid", uid)
-        .eq("device_id", getDeviceId())
-        .maybeSingle();
+      const { data, error } = await supabase.rpc("touch_my_session", {
+        p_device_id: getDeviceId()
+      });
       if (error) {
         console.warn("[HOVIYAT] session validation unavailable:", error);
         return;
       }
-      if (!data || data.revoked_at) {
+      if (data !== true) {
         const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
         if (signOutError) {
           console.warn("[HOVIYAT] local sign-out after session revoke failed:", signOutError);
@@ -105,7 +103,7 @@ export function startCurrentSessionWatcher() {
   window.addEventListener("focus", () => void checkSession());
   window.setInterval(() => {
     if (document.visibilityState === "visible") void checkSession();
-  }, 30000);
+  }, 60000);
   void checkSession();
 }
 
