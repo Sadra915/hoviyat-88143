@@ -89,4 +89,14 @@ assert.ok(!loginValues.some(value=>value.includes('Telegram')||value.includes('t
 assert.ok(loginLocale.includes("'Login.Title': 'Sign in to HOVIYAT'"),'login title must use HOVIYAT');
 assert.ok(loginLocale.includes('message in HOVIYAT'),'in-app login code copy must use HOVIYAT');
 
+const ageSource=read('src/components/popups/ageVerification.tsx');
+assert.ok(!ageSource.includes('TelegramAge'),'age verification must not redirect users to the upstream Telegram bot');
+assert.ok(ageSource.includes('options.onVerify(false)'),'unavailable HOVIYAT age verification must fail closed');
+const automationSource=read('src/components/sidebarLeft/tabs/chatAutomation.tsx');
+assert.ok(automationSource.includes('hoviyat-feature-disabled'),'unported bot automation must show a HOVIYAT unavailable notice');
+assert.ok(!automationSource.includes('https://telegram.org'),'the bot automation UI must not link to Telegram');
+const dictionary=read('src/lang.ts');
+assert.ok(dictionary.includes('Age verification is not available in this HOVIYAT build.'),'age-verification messaging must not claim Telegram selfie handling');
+assert.ok(dictionary.includes('HOVIYAT bot services are not enabled in this build.'),'bot automation must not be presented as a working Telegram feature');
+
 console.log('HOVIYAT Web K source patch audit PASS');
