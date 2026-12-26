@@ -191,14 +191,25 @@ export class HoviyatPrivacyManager {
     return value;
   }
 
+  async getAutoDeletePeriodFor(peerId:number):Promise<number> {
+    if(!Number.isSafeInteger(Number(peerId))||Number(peerId)===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
+    const {data,error}=await this.supabase.rpc('get_hoviyat_history_ttl',{p_peer_id:Number(peerId)});
+    if(error) throw error;
+    return safePeriod(data||0);
+  }
+
   async setAutoDeletePeriodFor(peerId:number,period:number):Promise<void> {
     if(!Number.isSafeInteger(Number(peerId))||Number(peerId)===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
     const value=safePeriod(period);
+    const {error}=await this.supabase.rpc('set_hoviyat_history_ttl',{
+      p_peer_id:Number(peerId),
+      p_period_seconds:value
+    });
+    if(error) throw error;
     const row=await this.row();
     const next={...(row.auto_delete_by_peer||{})};
     if(value===0) delete next[String(peerId)];
     else next[String(peerId)]=value;
-    if(!safeJsonSize(next)) throw new Error('HOVIYAT_AUTO_DELETE_SETTINGS_TOO_LARGE');
     await this.patch({auto_delete_by_peer:next});
   }
 
