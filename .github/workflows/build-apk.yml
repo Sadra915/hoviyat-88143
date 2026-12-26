@@ -34,6 +34,8 @@ jobs:
           node tests/static-audit.mjs
           node tests/navigation-regression.mjs
           node tests/mobile-layout-settings-audit.mjs
+          node tests/admin-session-revoke-audit.mjs
+          node --check js/security.js
           node tests/story-feature-audit.mjs
           node tests/economy-push-audit.mjs
           node tests/branding-icon-audit.mjs
