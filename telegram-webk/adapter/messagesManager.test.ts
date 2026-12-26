@@ -63,6 +63,16 @@ function makeBackend() {
     }
   });
 
+  const realtimeHandlers:Array<{filter:any;callback:(payload:any)=>void}>=[];
+  const realtimeChannel:any={
+    on:vi.fn((_type:string,filter:any,callback:(payload:any)=>void)=>{
+      realtimeHandlers.push({filter,callback});
+      return realtimeChannel;
+    }),
+    subscribe:vi.fn(()=>realtimeChannel)
+  };
+  const channel=vi.fn(()=>realtimeChannel);
+
   const from=vi.fn((table:string)=>{
     const chain:any={
       select:vi.fn(()=>chain),
@@ -79,9 +89,10 @@ function makeBackend() {
   const client:any={
     auth:{getUser:vi.fn(async()=>({data:{user:{id:SELF_UUID}},error:null}))},
     rpc,
-    from
+    from,
+    channel
   };
-  return {client:client as SupabaseClient,rpc,from};
+  return {client:client as SupabaseClient,rpc,from,channel,realtimeHandlers};
 }
 
 function makeDialogs() {
@@ -95,6 +106,20 @@ function makeDialogs() {
 }
 
 describe('HOVIYAT Supabase messages manager',()=>{
+  it('subscribes the open private conversation to scoped Supabase Realtime changes',async()=>{
+    const {client,channel,realtimeHandlers}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const result=await manager.getHistory({peerId:42,limit:20});
+
+    expect(result.history).toContain(100);
+    expect(channel).toHaveBeenCalledWith('hoviyat-messages:'+SELF_UUID+':42');
+    expect(realtimeHandlers).toHaveLength(1);
+    expect(realtimeHandlers[0].filter).toMatchObject({
+      event:'*',schema:'public',table:'chat_messages',filter:'chat_id=eq.chat-uuid-1'
+    });
+  });
+
   it('loads private message history using the stable message identity RPC',async()=>{
     const {client,rpc}=makeBackend();
     const users=new HoviyatUsersManager(client);
