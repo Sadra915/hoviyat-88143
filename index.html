@@ -58,7 +58,7 @@
   <div class="auth-card welcome-card liquid-sheen">
     <div class="welcome-logo"><img src="./assets/icons/hoviyat-lock-logo.svg" alt="لوگوی هویت"></div>
     <h1 class="auth-logo">هویت</h1>
-    <p class="auth-tagline">خوش آمدید به هویت — هویت دیجیتال شما، بدون نیاز به شماره تلفن</p>
+    <p class="auth-tagline">خوش آمدید به هویت — ورود و ثبت‌نام با شماره تلفن و رمز عبور، بدون پیامک تأیید</p>
     <p class="hoviyat-security-credit">امنیت تأمین‌شده توسط تدافع سایبری هویت</p>
     <button id="welcomeSignupBtn" class="btn-primary full">حساب بسازید</button>
     <button id="welcomeLoginBtn" class="btn-outline full">حساب دارید؟ ورود</button>
@@ -69,7 +69,7 @@
   <div class="auth-card liquid-sheen">
     <button id="authBackToWelcome" class="icon-btn auth-back-btn"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <h1 class="auth-logo">هویت</h1>
-    <p class="auth-tagline">هویت دیجیتال تو، بدون شماره تلفن</p>
+    <p class="auth-tagline">حساب اصلی هویت با شماره تلفن و رمز عبور</p>
 
     <div class="auth-tabs">
       <button id="tabLogin" class="auth-tab active">ورود</button>
@@ -77,7 +77,7 @@
     </div>
 
     <form id="loginForm" class="auth-form">
-      <input type="email" id="loginEmail" placeholder="ایمیل" required autocomplete="email">
+      <input type="text" inputmode="tel" id="loginIdentifier" placeholder="شماره تلفن با کد کشور (+98…)" required autocomplete="username" dir="ltr">
       <input type="password" id="loginPassword" placeholder="رمز عبور" required autocomplete="current-password">
         <p class="auth-error" id="loginError"></p>
       <button type="submit" class="btn-primary full">ورود</button>
@@ -88,8 +88,8 @@
     <form id="signupForm" class="auth-form" hidden>
       <input type="text" id="signupName" placeholder="نام نمایشی" required>
       <input type="text" id="signupUsername" placeholder="شناسه کاربری (فقط انگلیسی، مثل: sadra_m)" required>
-      <input type="email" id="signupEmail" placeholder="ایمیل" required autocomplete="email">
-      <input type="password" id="signupPassword" placeholder="رمز عبور (حداقل ۶ کاراکتر)" required autocomplete="new-password">
+      <input type="tel" inputmode="tel" id="signupPhone" placeholder="شماره تلفن با کد کشور (+98…)" required autocomplete="tel" dir="ltr">
+      <input type="password" id="signupPassword" placeholder="رمز عبور (حداقل ۸ نویسه)" required minlength="8" autocomplete="new-password">
         <p class="auth-error" id="signupError"></p>
       <button type="submit" class="btn-primary full">ساخت حساب</button>
       <div class="auth-divider"><span>یا</span></div>
