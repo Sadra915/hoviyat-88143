@@ -11,6 +11,9 @@ on:
       - "scripts/verify-hoviyat-webk-dist.mjs"
       - "capacitor.config.json"
       - "scripts/patch-android-branding.mjs"
+      - "scripts/patch-android-contacts.mjs"
+      - "scripts/patch-android-native-shell.mjs"
+      - "tests/android-native-shell-audit.mjs"
       - "scripts/patch-android-deeplink.mjs"
       - ".github/workflows/telegram-webk-hoviyat-apk.yml"
 
@@ -95,6 +98,10 @@ jobs:
           grep -q '<title>هویت</title>' dist-app/index.html
           npx cap add android
           node scripts/patch-android-contacts.mjs
+          node scripts/patch-android-native-shell.mjs
+
+      - name: Audit native fullscreen Android shell
+        run: node tests/android-native-shell-audit.mjs
 
       - name: Configure HOVIYAT Android deep links
         run: node scripts/patch-android-deeplink.mjs
@@ -119,6 +126,8 @@ jobs:
           BUILD_TOOLS_DIR=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           test -x "$BUILD_TOOLS_DIR/apksigner"
           "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK"
+          unzip -p "$APK" classes.dex | strings | grep -q "applyHoviyatImmersiveMode"
+          unzip -p "$APK" classes.dex | strings | grep -q "BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE"
 
       - name: Verify packaged HOVIYAT launcher resources
         run: |
