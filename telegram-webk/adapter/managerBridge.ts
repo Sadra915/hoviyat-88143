@@ -84,7 +84,8 @@ export const HOVIYAT_APP_PAYMENT_METHODS=[
   'getCachedStarsStatus','getStarsStatus','getStarsStatusTon','getPeerStarsStatus',
   'getStarsTransactions','getStarsTransactionsByID','getStarsSubscriptions',
   'getStarsTopupOptions','getStarsGiftOptions','getPremiumPromo',
-  'getPremiumGiftCodeOptions','reportPremiumPromoShown','reportPremiumPromoAccepted'
+  'getPremiumGiftCodeOptions','reportPremiumPromoShown','reportPremiumPromoAccepted',
+  'createPremiumPurchaseRequest','purchasePremiumWithStars','createStarsTopupRequest','sendGift','giftPremium'
 ] as const;
 
 export const HOVIYAT_APP_GIFT_METHODS=[
