@@ -1,4 +1,4 @@
-import {createClient} from '@supabase/supabase-js';K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq';
+import {createClient} from '@supabase/supabase-js';
 
 // The Supabase publishable key is intentionally public. It is never a service-role key.
 // RLS and server-side RPC authorization remain the security boundary.
