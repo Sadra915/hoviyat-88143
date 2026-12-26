@@ -1004,7 +1004,7 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the first-party HO
     "            <Row.Title>{i18n('HOVIYAT.MiniApps')}</Row.Title>",
     "          </Row>",
     rowAnchor
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
