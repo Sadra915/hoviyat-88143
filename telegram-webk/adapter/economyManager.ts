@@ -308,6 +308,7 @@ export class HoviyatEconomyManager {
       sticker:null,
       hoviyat_emoji:item.emoji,
       hoviyat_animation_path:item.animation_path||undefined,
+      hoviyat_animation_asset:item.rarity==='epic'?'Gift12':item.rarity==='rare'?'Gift6':'Gift3',
       collectibleAttributes:undefined
     };
   }
