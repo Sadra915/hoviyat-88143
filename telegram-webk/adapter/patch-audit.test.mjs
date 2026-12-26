@@ -105,4 +105,11 @@ const viewport=read('src/index.ts');
 assert.ok(viewport.includes("VITE_HOVIYAT_MODE === 'true' && /Android/i.test(navigator.userAgent)"),'Android HOVIYAT WebView must measure the visual viewport');
 assert.ok(viewport.includes("(w as VisualViewport).addEventListener('resize', setVH)"),'Android WebView viewport changes must update the app height');
 
+
+const authGate=read('src/hoviyat/authGate.ts');
+assert.ok(authGate.includes('normalizePhone'),'HOVIYAT phone must be normalized');
+assert.ok(authGate.includes('signUp({') && authGate.includes('phone,'),'HOVIYAT registration must use phone + password');
+assert.ok(authGate.includes('signInWithPassword(credentials)'),'HOVIYAT login must use phone + password while preserving old email accounts');
+assert.ok(!authGate.includes('signInWithOtp') && !authGate.includes('verifyOtp'),'HOVIYAT phone auth must not implement an OTP flow');
+
 console.log('HOVIYAT Web K source patch audit PASS');
