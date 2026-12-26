@@ -115,17 +115,12 @@ assert.ok(viewport.includes("VITE_HOVIYAT_MODE === 'true' && /Android/i.test(nav
 assert.ok(viewport.includes("(w as VisualViewport).addEventListener('resize', setVH)"),'Android WebView viewport changes must update the app height');
 
 
-assert.ok(authGate.includes('normalizePhone'),'HOVIYAT phone identifier must be normalized');
-assert.ok(authGate.includes("functions.invoke('hoviyat-auth'"),'HOVIYAT registration must use the server-side no-OTP auth function');
-assert.ok(authGate.includes('phoneLoginEmail'),'HOVIYAT password login must use a deterministic phone identifier alias');
-assert.ok(authGate.includes('get_my_phone_login_identifier'),'server must bind the phone identifier to the authenticated UUID');
-assert.ok(authGate.includes('signInWithPassword({email:alias,password})'),'HOVIYAT password login must use the phone-derived alias');
-assert.ok(!authGate.includes('verifyOtp') && !authGate.includes('resend(') && !authGate.includes('one-time-code'),'HOVIYAT Web K auth must not implement an OTP flow');
-assert.ok(authGate.includes('sync_hoviyat_device_session'),'device sessions must still be registered after password login');
-assert.ok(authGate.includes('identity.phone_verified===false'),'phone-derived password login must explicitly remain phone-unverified');
-assert.ok(authGate.includes("endsWith('@login.hoviyat.invalid')"),'only HOVIYAT private login aliases may create a password session');
-assert.ok(authGate.includes('phone_verified') || authGate.includes('get_my_phone_login_identifier'),'phone verification must not be fabricated');
-assert.ok(!authGate.includes('signInAnonymously'),'HOVIYAT must not permit anonymous login');
+assert.ok(authGate.includes('signInAnonymously'),'new HOVIYAT installs must silently provision a device-scoped identity');
+assert.ok(authGate.includes('ensureSilentDeviceIdentity'),'auth gate must create an identity automatically without a login screen');
+assert.ok(authGate.includes('sync_hoviyat_device_session'),'silent identities must be registered as device sessions');
+assert.ok(authGate.includes('record_hoviyat_login_event'),'silent identities must retain HOVIYAT session logging');
+assert.ok(!authGate.includes('hv-auth-form')&&!authGate.includes('verifyOtp')&&!authGate.includes('one-time-code'),'Web K must not display a phone/password/OTP login form');
+assert.ok(!authGate.includes('createPasswordPhoneAccount')&&!authGate.includes('phoneLoginEmail'),'the new no-login path must not require a phone alias or password');
 
 
 const privacySettings=read('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx');
