@@ -67,3 +67,5 @@
 - کلاینت Web K و workflowها به Supabase publishable key مهاجرت کرده‌اند؛ کلید publishable برای کد کلاینت است و نباید با secret/service-role اشتباه شود.
 - وضعیت Storage زنده در `SECURITY.md` اصلاح شده است.
 - `managerBridge` هنوز شامل بعضی مسیرهای placeholder است؛ allowlist به معنی پیاده‌سازی کامل متد نیست.
+
+- The dedicated `src/langSign.ts` login/recovery dictionary is now patched too; its HOVIYAT labels are covered by source patch audit. English text and technical upstream identifiers are treated separately.
