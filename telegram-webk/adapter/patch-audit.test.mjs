@@ -30,7 +30,7 @@ assert.ok(background.includes('prepareHoviyatWallPaperUpload')&&background.inclu
 assert.ok(wallpaperPreview.includes('discardHoviyatWallPaperUpload'),'cancelled wallpaper uploads must be removed from HOVIYAT Storage');
 const settings=read('src/components/sidebarLeft/tabs/settings.tsx');
 const webAppUi=read('src/components/webApp.tsx');
-assert.ok(!settings.includes('openHoviyatMiniApps')&&!settings.includes('مینی‌اپ‌های هویت'),'do not replace Web K Settings with a new Mini Apps catalogue');
+assert.ok(settings.includes('makeSubTabConfig')&&settings.includes('onDevicesClick')&&settings.includes('openHoviyatMiniApps'),'preserve original Web K Settings and add the native HOVIYAT Mini Apps entry');
 assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App interface must remain intact');
 
 const topbar=read('src/components/chat/topbarPlates.ts');
