@@ -15,8 +15,9 @@ assert.match(auth, /supabase\.functions\.invoke\("hoviyat-auth"/);
 assert.match(auth, /supabase\.auth\.setSession/);
 assert.match(auth, /get_my_phone_login_identifier/);
 assert.match(auth, /signInWithPassword\(\{ email: alias, password \}\)/);
-assert.match(auth, /hoviyatAlias/);
-assert.match(auth, /phoneVerified: legacyVerifiedPhone/);
+assert.match(auth, /get_my_phone_login_identifier/);
+assert.match(auth, /identity\.phone_verified === false/);
+assert.match(auth, /phoneVerified: isLegacyVerifiedPhoneAccount/);
 assert.doesNotMatch(auth, /verifyOtp|resend\(\{\s*type:\s*["']sms|needsVerification|phoneVerificationForm/);
 
 assert.match(webkAuth, /phoneLoginEmail/);
