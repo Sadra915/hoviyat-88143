@@ -357,7 +357,7 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
   updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',\n  'HOVIYAT.PhoneDiscovery': 'Let people who have your number find you',\n  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users.'");
   updated = updated.replace("  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users.'", [
     "  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users. Phone numbers are not verified by SMS.',",
-    "  'HOVIYAT.SyncPhoneContacts': 'Sync phone contacts'"
+    "  'HOVIYAT.SyncPhoneContacts': 'Sync phone contacts',"
   ].join(String.fromCharCode(10)));
   if(rewrittenValues < 20) throw new Error('Expected broad locale branding changes; only ' + rewrittenValues + ' values changed.');
   if(updated.includes('https://telegram.org') || updated.includes('https://t.me/')) {
