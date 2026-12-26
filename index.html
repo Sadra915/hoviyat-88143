@@ -59,7 +59,7 @@
     <div class="welcome-logo"><img src="./assets/icons/hoviyat-lock-logo.svg" alt="لوگوی هویت"></div>
     <h1 class="auth-logo">هویت</h1>
     <p class="auth-tagline">خوش آمدید به هویت — ورود و ثبت‌نام با شماره تلفن و رمز عبور، بدون پیامک تأیید</p>
-    <p class="auth-security-note">ورود فقط با شمارهٔ تلفن تأییدشده و رمز عبور انجام می‌شود. برای تأیید مالکیت، کد یک‌بارمصرف پیامکی لازم است.</p>
+    <p class="auth-security-note">کد یک‌بارمصرف وجود ندارد؛ شماره فقط شناسه ورود است و تا تأیید مستقل مالکیت، برای کشف مخاطب یا نشان Verified استفاده نمی‌شود.</p>
     <p class="hoviyat-security-credit">امنیت تأمین‌شده توسط تدافع سایبری هویت</p>
     <button id="welcomeSignupBtn" class="btn-primary full">حساب بسازید</button>
     <button id="welcomeLoginBtn" class="btn-outline full">حساب دارید؟ ورود</button>
@@ -71,7 +71,7 @@
     <button id="authBackToWelcome" class="icon-btn auth-back-btn"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <h1 class="auth-logo">هویت</h1>
     <p class="auth-tagline">حساب اصلی هویت با شماره تلفن و رمز عبور</p>
-    <p class="auth-security-note">ورود فقط با شمارهٔ تلفن تأییدشده و رمز عبور انجام می‌شود. برای تأیید مالکیت، کد یک‌بارمصرف پیامکی لازم است.</p>
+    <p class="auth-security-note">کد یک‌بارمصرف وجود ندارد؛ شماره فقط شناسه ورود است و تا تأیید مستقل مالکیت، برای کشف مخاطب یا نشان Verified استفاده نمی‌شود.</p>
 
     <div class="auth-tabs">
       <button id="tabLogin" class="auth-tab active">ورود</button>
@@ -89,21 +89,12 @@
       <input type="text" id="signupName" placeholder="نام نمایشی" required>
       <input type="text" id="signupUsername" placeholder="شناسه کاربری (فقط انگلیسی، مثل: sadra_m)" required>
       <input type="tel" inputmode="tel" id="signupPhone" placeholder="شماره تلفن با کد کشور (+98…)" required autocomplete="tel" dir="ltr">
-      <input type="password" id="signupPassword" placeholder="رمز عبور (حداقل ۸ نویسه)" required minlength="8" autocomplete="new-password">
+      <input type="password" id="signupPassword" placeholder="رمز عبور (حداقل ۱۰ نویسه)" required minlength="10" autocomplete="new-password">
         <p class="auth-error" id="signupError"></p>
       <button type="submit" class="btn-primary full">ساخت حساب</button>
     </form>
 
-    <form id="phoneVerificationForm" class="auth-form" hidden>
-      <p class="auth-security-note">کد ۶ رقمی ارسال‌شده به شمارهٔ زیر را وارد کن تا حساب فعال شود.</p>
-      <strong id="phoneVerificationTarget" dir="ltr" style="text-align:center"></strong>
-      <input type="text" id="phoneVerificationCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9۰-۹٠-٩]{6}" placeholder="کد پیامکی ۶ رقمی" required dir="ltr">
-      <p class="auth-error" id="phoneVerificationError"></p>
-      <button type="submit" class="btn-primary full">تأیید شماره و ورود</button>
-      <button type="button" id="resendPhoneVerification" class="btn-outline full">ارسال دوبارهٔ کد</button>
-      <button type="button" id="backToAuthCredentials" class="btn-outline full">بازگشت</button>
-    </form>
-  </div>
+ </div>
 </section>
 
 
