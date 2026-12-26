@@ -1000,7 +1000,7 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the first-party HO
   if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
   source = source.replace(rowAnchor, [
     "          <Row clickable={() => { void openHoviyatMiniApps(); }}>",
-    "            <Row.Icon icon=\"apps_filled\" />",
+    "            <Row.Icon icon=\"apps\" />",
     "            <Row.Title>{i18n('HOVIYAT.MiniApps')}</Row.Title>",
     "          </Row>",
     rowAnchor
