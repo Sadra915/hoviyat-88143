@@ -354,7 +354,7 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
     return line.slice(0, colon + 3) + value + line.slice(close);
   });
   let updated = output.join(String.fromCharCode(10));
-  updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',");
+  updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',\\n  'HOVIYAT.PhoneDiscovery': 'Let people who have your number find you',\\n  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users.'");
   if(rewrittenValues < 20) throw new Error('Expected broad locale branding changes; only ' + rewrittenValues + ' values changed.');
   if(updated.includes('https://telegram.org') || updated.includes('https://t.me/')) {
     throw new Error('A user-facing Telegram destination remains in the locale dictionary.');
@@ -420,6 +420,78 @@ patch('src/components/popups/ageVerification.tsx', 'do not redirect age verifica
   const closeMarker='onClose={() => !switchedToWebApp && options.onClose?.()}';
   if(!source.includes(closeMarker)) throw new Error('Age verification close handler changed upstream.');
   return source.replace(closeMarker,'onClose={() => options.onClose?.()}');
+});
+
+
+patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'add explicit opt-in HOVIYAT phone discoverability privacy control', (source) => {
+  const marker = [
+    "        renderComponent({",
+    "          element: privacyContent,"
+  ].join('\n');
+  if(!source.includes(marker)) throw new Error('Privacy settings render anchor changed upstream.');
+  const setup = [
+    "        const phoneDiscoverySignal = createSignal(false);",
+    "        let updatePhoneDiscoverability: (enabled: boolean) => Promise<void> = async() => {};",
+    "        if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "          try {",
+    "            const {hoviyatSupabase} = await import('../../../hoviyat/supabaseClient');",
+    "            const {data, error} = await hoviyatSupabase.rpc('get_my_phone_discoverability');",
+    "            if(error) throw error;",
+    "            phoneDiscoverySignal[1](Boolean(data));",
+    "            updatePhoneDiscoverability = async(enabled: boolean) => {",
+    "              const previous = phoneDiscoverySignal[0]();",
+    "              phoneDiscoverySignal[1](enabled);",
+    "              const {error: saveError} = await hoviyatSupabase.rpc('set_my_phone_discoverability', {p_enabled: enabled});",
+    "              if(saveError) {",
+    "                phoneDiscoverySignal[1](previous);",
+    "                toastError(saveError as ApiError, 'HOVIYAT phone discoverability save error');",
+    "              }",
+    "            };",
+    "          } catch(error) {",
+    "            toastError(error as ApiError, 'HOVIYAT phone discoverability load error');",
+    "          }",
+    "        }",
+    ""
+  ].join('\n');
+  source = source.replace(marker, setup + marker);
+  const component = [
+    "          Component: () => (",
+    "            <For each={rows}>{(row) => (",
+    "              <Row clickable={row.clickable}>",
+    "                <Row.Title>{row.title}</Row.Title>",
+    "                <Row.Subtitle>{rowsByKeys[row.key][0]()}</Row.Subtitle>",
+    "              </Row>",
+    "            )}</For>",
+    "          ),"
+  ].join('\n');
+  const replacement = [
+    "          Component: () => (",
+    "            <>",
+    "              <Show when={import.meta.env.VITE_HOVIYAT_MODE === 'true'}>",
+    "                <Row>",
+    "                  <Row.CheckboxFieldToggle>",
+    "                    <CheckboxFieldTsx signal={phoneDiscoverySignal} toggle onChange={updatePhoneDiscoverability} />",
+    "                  </Row.CheckboxFieldToggle>",
+    "                  <Row.Title>{i18n('HOVIYAT.PhoneDiscovery')}</Row.Title>",
+    "                  <Row.Subtitle>{i18n('HOVIYAT.PhoneDiscoveryDescription')}</Row.Subtitle>",
+    "                </Row>",
+    "              </Show>",
+    "              <For each={rows}>{(row) => (",
+    "                <Row clickable={row.clickable}>",
+    "                  <Row.Title>{row.title}</Row.Title>",
+    "                  <Row.Subtitle>{rowsByKeys[row.key][0]()}</Row.Subtitle>",
+    "                </Row>",
+    "              )}</For>",
+    "            </>",
+    "          ),"
+  ].join('\n');
+  if(!source.includes(component)) throw new Error('Privacy settings list component anchor changed upstream.');
+  source = source.replace(component, replacement);
+  if(!source.includes('get_my_phone_discoverability') || !source.includes('set_my_phone_discoverability')
+    || !source.includes('HOVIYAT.PhoneDiscovery')) {
+    throw new Error('HOVIYAT phone discoverability privacy row was not installed.');
+  }
+  return source;
 });
 
 patch('src/components/sidebarLeft/tabs/chatAutomation.tsx', 'disable upstream bot automation UI until HOVIYAT bot backend exists', (source) => {
