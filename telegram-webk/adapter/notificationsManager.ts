@@ -1,5 +1,6 @@
 import type {PeerNotifySettings} from '@layer';
 import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
+import rootScope from '@lib/rootScope';
 
 type NotifyBucket='notifyPeer'|'notifyForumTopic'|'notifyUsers'|'notifyChats'|'notifyBroadcasts'|'notifyCommunity';
 type PeerOptions={peerId:number;threadId?:number};
@@ -13,7 +14,9 @@ const DEFAULT_SETTINGS:any={
 const DEFAULT_REACTIONS:any={
   _:'reactionsNotifySettings',
   messages_notify_from:{_:'reactionNotificationsFromAll'},
-  stories_notify_from:{_:'reactionNotificationsFromAll'},
+  stories_notify_from:{_:'reactionNotificationsFromContacts'},
+  poll_votes_notify_from:{_:'reactionNotificationsFromAll'},
+  sound:{_:'notificationSoundDefault'},
   show_previews:true
 };
 
@@ -110,46 +113,118 @@ export class HoviyatNotificationsManager {
   }
   async isPeerSoundOff(options:PeerOptions):Promise<boolean>{return this.isPeerLocalSoundOff(options);}
 
-  async editNotifySettings(peer:any,updates:Record<string,any>):Promise<PeerNotifySettings> {
+  private toPeerUpdate(peer:any):any {
+    const {bucket,key}=this.inputKey(peer);
+    if(bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts') {
+      return {_ : bucket};
+    }
+    const input=peer.peer||{};
+    let outputPeer:any;
+    if(input._==='inputPeerUser'||input._==='peerUser') outputPeer={_:'peerUser',user_id:Number(input.user_id)};
+    else if(input._==='inputPeerChat'||input._==='peerChat') outputPeer={_:'peerChat',chat_id:Number(input.chat_id)};
+    else if(input._==='inputPeerChannel'||input._==='peerChannel') outputPeer={_:'peerChannel',channel_id:Number(input.channel_id)};
+    else throw new Error('HOVIYAT_INVALID_NOTIFY_PEER');
+    if(peer._==='inputNotifyForumTopic') {
+      return {_:'notifyForumTopic',peer:outputPeer,top_msg_id:Number(peer.top_msg_id)};
+    }
+    return {_:'notifyPeer',peer:outputPeer};
+  }
+
+  private notifyBucketForPeer(peerId:number):'notifyUsers'|'notifyChats'|'notifyBroadcasts' {
+    return peerId>0?'notifyUsers':this.dialogs.isBroadcast(peerId)?'notifyBroadcasts':'notifyChats';
+  }
+
+  private peerExists(peerId:number):boolean {
+    if(peerId>0) {
+      const user=this.users?.getUser(peerId) as any;
+      return !!user && !user.pFlags?.deleted;
+    }
+    const chat=this.dialogs.getChat?.(peerId) as any;
+    return !!chat && chat._!=='chatForbidden' && chat._!=='channelForbidden' && !chat.pFlags?.deactivated;
+  }
+
+  private exceptionsFor(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):Array<{peerId:number;muted:boolean}> {
+    const selfId=Number((rootScope as any).myId || (rootScope as any).peerId || 0);
+    const entries=Object.entries(this.state().notifyPeer||{});
+    const result:Array<{peerId:number;muted:boolean}>=[];
+    for(const [key,value] of entries) {
+      const peerId=Number(key.split('_')[0]);
+      const settings=value as PeerNotifySettings;
+      if(!Number.isSafeInteger(peerId)||peerId===0||peerId===selfId||key.includes('_')) continue;
+      if(this.notifyBucketForPeer(peerId)!==bucket||settings?.mute_until===undefined) continue;
+      if(!this.peerExists(peerId)) continue;
+      result.push({peerId,muted:this.isMuted(settings)});
+    }
+    return result;
+  }
+
+  private dispatchExceptions(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):void {
+    rootScope.dispatchEvent('notify_exceptions',{key:bucket,exceptions:this.exceptionsFor(bucket)});
+  }
+
+  private async persistAndDispatch(peer:any,settings:any):Promise<void> {
+    const {bucket,key,peerId}=this.inputKey(peer);
+    const next=clone(this.state());
+    const replacement={...settings,_:'peerNotifySettings'};
+    if(bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts') {
+      next[bucket]=replacement;
+      await this.persist(next);
+      rootScope.dispatchEvent('notify_peer_type_settings',{key:bucket,settings:clone(replacement)});
+    } else {
+      next[bucket]={...(next[bucket]||{}),[key]:replacement};
+      await this.persist(next);
+      if(peerId!==undefined&&bucket==='notifyPeer') {
+        rootScope.dispatchEvent('notify_settings',{
+          _: 'updateNotifySettings',
+          peer:this.toPeerUpdate(peer),
+          notify_settings:clone(replacement)
+        });
+        this.dispatchExceptions(this.notifyBucketForPeer(peerId));
+      } else if(peerId!==undefined) {
+        rootScope.dispatchEvent('notify_settings',{
+          _: 'updateNotifySettings',
+          peer:this.toPeerUpdate(peer),
+          notify_settings:clone(replacement)
+        });
+      }
+    }
+  }
+
+  async editNotifySettings(peer:any,updates:Record<string,any>,local=false):Promise<PeerNotifySettings> {
     const {bucket,key}=this.inputKey(peer);
     const next=clone(this.state());
-    const existing=bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts'
+    const current=bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts'
       ? (next[bucket]||DEFAULT_SETTINGS)
-      : ((next[bucket]||{})[key]||DEFAULT_SETTINGS);
-    const merged:any={...existing};
-    for(const [field,value] of Object.entries(updates||{})){
+      : ((next[bucket]||{})[key]||{_:'peerNotifySettings'});
+    const merged:any={...current};
+    for(const [field,value] of Object.entries(updates||{})) {
       if(field==='sound') merged.other_sound=value;
       else if(field==='stories_sound') merged.stories_other_sound=value;
       else if(value===undefined) delete merged[field];
       else merged[field]=value;
     }
     merged._='peerNotifySettings';
-    if(bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts') next[bucket]=merged;
-    else next[bucket]={...(next[bucket]||{}),[key]:merged};
-    await this.persist(next);
+    await this.persistAndDispatch(peer,merged);
     return clone(merged);
   }
 
-  async updateNotifySettings(peer:any,settings:any):Promise<void>{
+  async updateNotifySettings(peer:any,settings:any):Promise<void> {
     if(!settings||settings._!=='inputPeerNotifySettings') throw new Error('HOVIYAT_INVALID_NOTIFY_SETTINGS');
-    const {bucket,key}=this.inputKey(peer);
-    const next=clone(this.state());
-    const replacement:any={_: 'peerNotifySettings'};
+    const replacement:any={_:'peerNotifySettings'};
     for(const field of [
-      'mute_until','silent','show_previews','stories_muted','mute_stories','ios_sound','android_sound','other_sound',
-      'stories_ios_sound','stories_android_sound','stories_other_sound','other_sound','flags'
-    ]){
+      'mute_until','silent','show_previews','stories_muted','mute_stories','stories_hide_sender',
+      'ios_sound','android_sound','other_sound','stories_ios_sound','stories_android_sound','stories_other_sound',
+      'flags'
+    ]) {
       if(settings[field]!==undefined) replacement[field]=settings[field];
     }
     if(settings.sound!==undefined) replacement.other_sound=settings.sound;
     if(settings.stories_sound!==undefined) replacement.stories_other_sound=settings.stories_sound;
-    if(bucket==='notifyUsers'||bucket==='notifyChats'||bucket==='notifyBroadcasts') next[bucket]=replacement;
-    else next[bucket]={...(next[bucket]||{}),[key]:replacement};
-    await this.persist(next);
+    await this.persistAndDispatch(peer,replacement);
   }
 
   generateLocalNotifySettingsUpdate(peer:any,settings:any):void {
-    void this.updateNotifySettings(peer,settings);
+    void this.updateNotifySettings(peer,settings).catch(error=>console.warn('[HOVIYAT] local notification settings update failed:',error));
   }
 
   async setPeerSoundOff(options:PeerOptions,off:boolean):Promise<PeerNotifySettings>{
@@ -162,43 +237,44 @@ export class HoviyatNotificationsManager {
     return this.editNotifySettings(peer,{sound:{_:'notificationSound'+(off?'None':'Default')}});
   }
 
-  async getNotifyExceptions(inputKey:any):Promise<Array<{peerId:number;muted:boolean}>>{
+  async getNotifyExceptions(inputKey:any):Promise<Array<{peerId:number;muted:boolean}>> {
     const ctor=typeof inputKey==='string'?inputKey:inputKey?._;
     const bucket=ctor==='inputNotifyUsers'?'notifyUsers':ctor==='inputNotifyChats'?'notifyChats':ctor==='inputNotifyBroadcasts'?'notifyBroadcasts':undefined;
     if(!bucket) throw new Error('HOVIYAT_INVALID_NOTIFY_EXCEPTION_TYPE');
-    const entries=Object.entries(this.state().notifyPeer||{});
-    const result:Array<{peerId:number;muted:boolean}>=[];
-    for(const [key,value] of entries){
-      const peerId=Number(key.split('_')[0]);
-      if(!Number.isSafeInteger(peerId)||peerId===0) continue;
-      const type=this.peerTypeBucket(peerId);
-      if(type!==bucket) continue;
-      const settings=value as PeerNotifySettings;
-      const hasOwnMute=Boolean(settings&&(
-        Number(settings.mute_until||0)>0||settings.silent===true||
-        (settings as any).other_sound?._==='notificationSoundNone'
-      ));
-      if(hasOwnMute) result.push({peerId,muted:this.isMuted(settings)});
-    }
-    return result.sort((a,b)=>Number(b.muted)-Number(a.muted));
+    return this.exceptionsFor(bucket);
   }
 
-  async resetPeersNotifySettings(peerIds:number[]):Promise<void>{
+  async resetPeersNotifySettings(peerIds:number[]):Promise<void> {
     const next=clone(this.state());
-    for(const idValue of peerIds||[]){
+    for(const idValue of peerIds||[]) {
       const id=Number(idValue);
       if(!Number.isSafeInteger(id)||id===0) continue;
       delete next.notifyPeer?.[String(id)];
-      if(next.notifyForumTopic){
-        for(const key of Object.keys(next.notifyForumTopic)){
+      if(next.notifyForumTopic) {
+        for(const key of Object.keys(next.notifyForumTopic)) {
           if(key.startsWith(String(id)+'_')) delete next.notifyForumTopic[key];
         }
       }
     }
     await this.persist(next);
+    for(const idValue of peerIds||[]) {
+      const id=Number(idValue);
+      if(!Number.isSafeInteger(id)||id===0) continue;
+      const peer=id>0
+        ? {_:'inputNotifyPeer',peer:{_:'inputPeerUser',user_id:id}}
+        : this.dialogs.isBroadcast(id)
+          ? {_:'inputNotifyPeer',peer:{_:'inputPeerChannel',channel_id:Math.abs(id)}}
+          : {_:'inputNotifyPeer',peer:{_:'inputPeerChat',chat_id:Math.abs(id)}};
+      rootScope.dispatchEvent('notify_settings',{
+        _: 'updateNotifySettings',
+        peer:this.toPeerUpdate(peer),
+        notify_settings:{_:'peerNotifySettings'}
+      });
+      this.dispatchExceptions(this.notifyBucketForPeer(id));
+    }
   }
 
-  async resetNotifySettings():Promise<void>{
+  async resetNotifySettings():Promise<void> {
     const next:Record<string,any>={
       notifyUsers:clone(DEFAULT_SETTINGS),
       notifyChats:clone(DEFAULT_SETTINGS),
@@ -210,6 +286,11 @@ export class HoviyatNotificationsManager {
       notifyContactsSignUp:true
     };
     await this.persist(next);
+    rootScope.dispatchEvent('notify_settings_reset');
+    for(const bucket of ['notifyUsers','notifyChats','notifyBroadcasts'] as const) {
+      rootScope.dispatchEvent('notify_peer_type_settings',{key:bucket,settings:clone(DEFAULT_SETTINGS)});
+      rootScope.dispatchEvent('notify_exceptions',{key:bucket,exceptions:[]});
+    }
   }
 
   async getContactSignUpNotification():Promise<boolean>{
