@@ -1,7 +1,6 @@
 import {hoviyatSupabase} from './supabaseClient';
 
 let heartbeatStarted=false;
-let lastRecordedAuthSession='';
 
 function deviceId():string {
   const key='hoviyat_device_id';
@@ -35,14 +34,9 @@ async function syncHoviyatDeviceSession():Promise<string> {
 async function recordHoviyatLoginEvent():Promise<void> {
   const {data,error}=await hoviyatSupabase.auth.getSession();
   if(error) throw error;
-  const sessionId=String((data.session?.user as any)?.id||'')+':'+String((data.session as any)?.user?.id||'');
   if(!data.session) throw new Error('HOVIYAT_AUTH_SESSION_MISSING');
-  const authSessionId=String((data.session as any).access_token||'').slice(-48);
-  if(lastRecordedAuthSession===authSessionId) return;
   const result=await hoviyatSupabase.rpc('record_hoviyat_login_event');
   if(result.error) throw result.error;
-  lastRecordedAuthSession=authSessionId;
-  void sessionId;
 }
 
 function startHoviyatSessionHeartbeat():void {
