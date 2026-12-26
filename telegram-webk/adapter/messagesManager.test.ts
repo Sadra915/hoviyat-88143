@@ -230,7 +230,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     const {client}=makeBackend();
     const users=new HoviyatUsersManager(client);
     const manager=new HoviyatMessagesManager(client,users,makeDialogs());
-    const action={
+    const action:any={
       _:'messageActionStarGift',
       pFlags:{},
       gift:{
@@ -247,7 +247,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
       },
       message:{_:'textWithEntities',text:'برای تو',entities:[]}
     };
-    const row={
+    const row:any={
       id:'00000000-0000-4000-8000-000000000303',
       chat_id:'chat-uuid-1',
       sender_id:SELF_UUID,
