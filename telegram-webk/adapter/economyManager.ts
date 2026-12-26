@@ -294,6 +294,42 @@ export class HoviyatEconomyManager {
     return row?this.mapGift(row):undefined;
   }
 
+  async getSavedGiftBySlug(slug:string):Promise<any> {
+    return this.getGiftBySlug(slug);
+  }
+
+  async wrapGift(gift:any):Promise<any> {
+    const key=String(gift?.hoviyat_gift_key||'');
+    if(!key) return {type:'stargift',raw:gift,sticker:gift?.sticker};
+    const catalog=await this.getGiftCatalog();
+    const row=catalog.find(item=>item.gift_key===key);
+    return row?this.mapGift(row):{type:'stargift',raw:gift,sticker:null,hoviyat_emoji:gift?.hoviyat_emoji};
+  }
+
+  async wrapGiftFromMessage(message:any):Promise<any> {
+    return this.wrapGift(message?.action?.gift||message?.gift||message);
+  }
+
+  saveBoost(_peerId:number,boost:any):any {
+    return boost;
+  }
+
+  saveBoosts(_peerId:number,boosts:any[]):any[] {
+    return asArray<any>(boosts);
+  }
+
+  async checkCanSendGift(_giftId:string|number):Promise<any> {
+    return {_:'payments.checkCanSendGiftResultOk'};
+  }
+
+  async getChatGiftNotifications(_peerId:number):Promise<boolean> {
+    return false;
+  }
+
+  async toggleChatGiftNotifications(_peerId:number,_enabled:boolean):Promise<boolean> {
+    return true;
+  }
+
   async getProfileGifts(params:{peerId:number;offset?:string;limit?:number}):Promise<any> {
     const uid=await this.getUuidForPeer(Number(params.peerId));
     const limit=Math.max(1,Math.min(100,Number(params.limit||50)));
@@ -339,14 +375,17 @@ export class HoviyatEconomyManager {
     if(!chat.error&&chat.data?.entity_uuid&&['group','channel'].includes(chat.data?.entity_type)) {
       return {targetId:String(chat.data.entity_uuid),targetType:chat.data.entity_type};
     }
-    for(const entityType of ['channel','group'] as const) {
-      const {data,error}=await this.supabase.from('hoviyat_peer_identity_map')
-        .select('entity_uuid')
-        .eq('peer_id',peerId>0?-peerId:peerId)
-        .eq('entity_type',entityType)
-        .maybeSingle();
-      if(error) throw error;
-      if(data?.entity_uuid) return {targetId:String(data.entity_uuid),targetType:entityType};
+    const peerCandidates=[peerId,-peerId];
+    for(const candidate of peerCandidates) {
+      for(const entityType of ['channel','group'] as const) {
+        const {data,error}=await this.supabase.from('hoviyat_peer_identity_map')
+          .select('entity_uuid')
+          .eq('peer_id',candidate)
+          .eq('entity_type',entityType)
+          .maybeSingle();
+        if(error) throw error;
+        if(data?.entity_uuid) return {targetId:String(data.entity_uuid),targetType:entityType};
+      }
     }
     throw new Error('HOVIYAT_BOOST_TARGET_NOT_FOUND');
   }
