@@ -78,11 +78,11 @@ async function ensureSilentDeviceIdentity():Promise<void> {
   const accessToken=String(data?.session?.access_token||'');
   const refreshToken=String(data?.session?.refresh_token||'');
   if(!accessToken||!refreshToken) throw new Error('نشست خودکار هویت از سرور دریافت نشد.');
-  const {error:sessionError}=await hoviyatSupabase.auth.setSession({
+  const {error:setSessionError}=await hoviyatSupabase.auth.setSession({
     access_token:accessToken,
     refresh_token:refreshToken
   });
-  if(sessionError) throw sessionError;
+  if(setSessionError) throw setSessionError;
 }
 
 export async function ensureHoviyatAuthenticated():Promise<boolean> {
