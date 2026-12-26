@@ -1,6 +1,6 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
-const backend=vi.hoisted(()=>({state:{filtersArr:[],pinnedOrders:{}}}));
+const backend=vi.hoisted(()=>({state:{filtersArr:[] as any[],pinnedOrders:{} as Record<string,number[]>}}));
 vi.mock('./stateStore',()=>({readHoviyatState:()=>backend.state}));
 
 import {HoviyatDialogsManager} from './dialogsManager';
