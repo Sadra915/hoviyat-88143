@@ -377,6 +377,21 @@ patch('src/langSign.ts', 'rebrand the dedicated login and recovery copy', (sourc
   return updated;
 });
 
+
+patch('src/lib/langPack.ts', 'rebrand downloaded locale strings at the final display formatter', (source) => {
+  const marker = '    const result = superFormatter(input, args);';
+  if(!source.includes(marker)) throw new Error('The active language formatter changed upstream.');
+  const replacement = String.raw\`    // HOVIYAT: downloaded translation packs must use our product identity too.
+    if(typeof input === 'string') {
+      input = input
+        .replace(/\\\\[([^\\\\]]+)\\\\]\\\\((?:https?:\\\\/\\\\/)?(?:telegram\\\\.org|t\\\\.me|telegram\\\\.me|telegram\\\\.dog)[^)]*\\\\)/gi, '$1')
+        .replace(/https?:\\\\/\\\\/(?:telegram\\\\.org|t\\\\.me|telegram\\\\.me|telegram\\\\.dog)\\\\S*/gi, '')
+        .replace(/\\\\bTelegram\\\\b/gi, 'HOVIYAT');
+    }
+\` + marker;
+  return source.replace(marker, replacement);
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
