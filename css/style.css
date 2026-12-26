@@ -137,6 +137,7 @@ html[data-theme="dark"] .auth-view::before{
 @keyframes cardIn{from{opacity:0;transform:translateY(14px) scale(.98);}to{opacity:1;transform:translateY(0) scale(1);}}
 .auth-logo{font-size:2rem;font-weight:800;color:var(--orange);margin:0 0 4px;}
 .auth-tagline{color:var(--text-mid);font-size:.85rem;margin-bottom:22px;}
+.auth-security-note{color:var(--text-dim,var(--text-mid));font-size:.72rem;line-height:1.6;margin:-12px 0 18px;text-align:center;}
 .welcome-card{position:relative;}
 .welcome-logo{width:84px;height:84px;margin:0 auto 14px;border-radius:22px;overflow:hidden;box-shadow:0 8px 20px rgba(240,101,30,.35);animation:welcomeLogoGlow 2.6s ease-in-out infinite;}
 .welcome-logo img{width:100%;height:100%;object-fit:cover;display:block;}
