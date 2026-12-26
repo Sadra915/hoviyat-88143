@@ -6,7 +6,7 @@ const root=process.cwd();
 const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const app=fs.readFileSync(path.join(root,"js/app.js"),"utf8");
 const layout=fs.readFileSync(path.join(root,"css/hoviyat-edge-to-edge-fix.css"),"utf8");
-const migration=fs.readFileSync(path.join(root,"supabase/migrations/20261226140000_hoviyat_app_preferences_theme.sql"),"utf8");
+const migration=fs.readFileSync(path.join(root,"supabase/migrations/20261226141644_hoviyat_app_preferences_theme.sql"),"utf8");
 
 assert.ok(html.includes('href="./css/hoviyat-edge-to-edge-fix.css"'),"final mobile layout CSS must load after legacy overrides");
 assert.ok(html.indexOf('href="./css/hoviyat-edge-to-edge-fix.css"')>html.indexOf('href="./css/hoviyat-v9-bugfix.css"'),"final layout correction must be last in CSS cascade");
