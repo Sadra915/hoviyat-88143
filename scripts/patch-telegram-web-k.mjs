@@ -352,6 +352,31 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
   return updated;
 });
 
+
+patch('src/langSign.ts', 'rebrand the dedicated login and recovery copy', (source) => {
+  const lines=source.split(String.fromCharCode(10));
+  let changed=0;
+  const output=lines.map((line)=>{
+    if(line.trimStart().startsWith('//')) return line;
+    const colon=line.indexOf(": ");
+    if(colon<0) return line;
+    const quote=line[colon+2];
+    if(quote!=="'" && quote!=='"') return line;
+    const close=line.lastIndexOf(quote);
+    if(close<=colon+2) return line;
+    const suffix=line.slice(close+1).trim();
+    if(suffix!=='' && suffix!==',') return line;
+    const before=line.slice(colon+3,close);
+    const after=before.replace(/Telegram/gi,'HOVIYAT').replace(/t\\.me\\/[A-Za-z0-9_./-]+/gi,'HOVIYAT public link');
+    if(after!==before) changed++;
+    return line.slice(0,colon+3)+after+line.slice(close);
+  });
+  const updated=output.join(String.fromCharCode(10));
+  if(changed<6) throw new Error('Expected to rebrand login and recovery strings; changed only '+changed);
+  if(updated.includes('Telegram') || updated.includes('telegram')) throw new Error('Login dictionary still contains Telegram user-facing copy.');
+  return updated;
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
