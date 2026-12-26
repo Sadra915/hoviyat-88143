@@ -138,6 +138,29 @@ const sdkSource = String.raw`(() => {
     secondary_bg_color: '#f3f4f6'
   });
 
+  const eventHandlers = new Map();
+  function onEvent(eventType, handler) {
+    if (typeof handler !== 'function') return;
+    let handlers = eventHandlers.get(String(eventType));
+    if (!handlers) eventHandlers.set(String(eventType), handlers = new Set());
+    handlers.add(handler);
+  }
+  function offEvent(eventType, handler) {
+    const handlers = eventHandlers.get(String(eventType));
+    if (!handlers) return;
+    if (handler) handlers.delete(handler);
+    else handlers.clear();
+    if (!handlers.size) eventHandlers.delete(String(eventType));
+  }
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || !parentOrigin || event.origin !== parentOrigin) return;
+    if (event.data?.type !== 'HOVIYAT_MINIAPP_EVENT') return;
+    const handlers = eventHandlers.get(String(event.data.eventType || ''));
+    if (handlers) for (const handler of [...handlers]) {
+      try { handler(event.data.eventData); } catch (error) { console.error('[HOVIYAT Mini App]', error); }
+    }
+  });
+
   const webApp = Object.freeze({
     version: '1.0',
     platform: 'web',
@@ -148,6 +171,9 @@ const sdkSource = String.raw`(() => {
     MainButton,
     BackButton,
     ready: () => ready.then(() => undefined),
+    onEvent,
+    offEvent,
+    sendData: data => call('data.send', { data: String(data ?? '').slice(0, 4096) }),
     expand: () => postToHost({ type: 'HOVIYAT_MINIAPP_EXPAND' }),
     close: () => postToHost({ type: 'HOVIYAT_MINIAPP_CLOSE' }),
     openLink: url => {
@@ -166,6 +192,7 @@ const sdkSource = String.raw`(() => {
     get: key => call('storage.get', { key: String(key) }),
     set: (key, value) => call('storage.set', { key: String(key), value }),
     requestPremium: planKey => call('premium.request', { planKey: String(planKey) }),
+    sendData: data => call('data.send', { data: String(data ?? '').slice(0, 4096) }),
     requestStarsTopup: (packageKey, note = '') => call('stars.topup.request', { packageKey: String(packageKey), note: String(note).slice(0, 500) }),
     sendGift: (recipientId, giftKey, note = '') => call('gift.send', {
       recipientId: String(recipientId), giftKey: String(giftKey), note: String(note).slice(0, 240)
@@ -316,6 +343,15 @@ Deno.serve(async(req:Request)=>{
         });
         if(error) throw error;
         data=theme;
+        break;
+      }
+      case "data.send": {
+        const {data:accepted,error}=await admin.rpc("hoviyat_mini_app_send_data",{
+          p_session_id:session.session_id,
+          p_data:String(body.data??"").slice(0,4096)
+        });
+        if(error) throw error;
+        data=accepted;
         break;
       }
       default:
