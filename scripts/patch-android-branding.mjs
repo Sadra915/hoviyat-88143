@@ -100,7 +100,7 @@ fs.writeFileSync(path.join(valuesDir, "hoviyat_launcher_colors.xml"), colors, "u
 // Capacitor's stock density PNGs contain its default mark. Prefer the HOVIYAT
 // vector resources for every supported Android API instead of shipping stale PNG fallbacks.
 for (const entry of fs.readdirSync(res, { withFileTypes: true })) {
-  if (!entry.isDirectory() || !/^mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v\\d+)?$/.test(entry.name)) continue;
+  if (!entry.isDirectory() || !/^mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v\d+)?$/.test(entry.name)) continue;
   const densityDir = path.join(res, entry.name);
   for (const file of ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png", "ic_launcher_background.png"]) {
     const target = path.join(densityDir, file);
@@ -154,7 +154,7 @@ for (const resource of [
   if (!fs.existsSync(resource)) throw new Error(`Missing generated launcher resource: ${resource}`);
 }
 for (const entry of fs.readdirSync(res, { withFileTypes: true })) {
-  if (!entry.isDirectory() || !/^mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v\\d+)?$/.test(entry.name)) continue;
+  if (!entry.isDirectory() || !/^mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v\d+)?$/.test(entry.name)) continue;
   for (const file of ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png", "ic_launcher_background.png"]) {
     if (fs.existsSync(path.join(res, entry.name, file))) {
       throw new Error(`Stale Capacitor launcher asset remains: ${entry.name}/${file}`);
