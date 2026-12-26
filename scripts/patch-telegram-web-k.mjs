@@ -355,6 +355,7 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
   });
   let updated = output.join(String.fromCharCode(10));
   updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',\n  'HOVIYAT.PhoneDiscovery': 'Let people who have your number find you',\n  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users.'");
+  updated = updated.replace("  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users.'", "  'HOVIYAT.PhoneDiscoveryDescription': 'Off by default. Your phone number is not shown to other users. Phone numbers are not verified by SMS.',\\n  'HOVIYAT.SyncPhoneContacts': 'Sync phone contacts'");
   if(rewrittenValues < 20) throw new Error('Expected broad locale branding changes; only ' + rewrittenValues + ' values changed.');
   if(updated.includes('https://telegram.org') || updated.includes('https://t.me/')) {
     throw new Error('A user-facing Telegram destination remains in the locale dictionary.');
@@ -492,6 +493,43 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'add explicit op
     throw new Error('HOVIYAT phone discoverability privacy row was not installed.');
   }
   return source;
+});
+
+
+patch('src/components/sidebarLeft/tabs/contacts.tsx', 'request Android phonebook access only after an explicit sync tap', (source) => {
+  const marker = "import ContactsList from '@components/sidebarLeft/contactsList';";
+  if(!source.includes(marker)) throw new Error('Contacts tab import anchor changed upstream.');
+  source = source.replace(marker, marker + "\nimport toastError from '@components/toastError';");
+  const header = "    tab.header.append(sortButton);";
+  if(!source.includes(header)) throw new Error('Contacts header sort button anchor changed upstream.');
+  source = source.replace(header, [
+    header,
+    "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true' && (window as any).Capacitor?.isNativePlatform?.()) {",
+    "      const syncButton = ButtonIcon('refresh sidebar-header-right', {noRipple: true, ariaLabel: 'HOVIYAT.SyncPhoneContacts'});",
+    "      attachClickEvent(syncButton, () => {",
+    "        if(syncButton.disabled) return;",
+    "        syncButton.disabled = true;",
+    "        (tab.managers.appUsersManager as any).syncPhoneContacts()",
+    "          .then(() => window.dispatchEvent(new Event('hoviyat_contacts_updated')))",
+    "          .catch((error: unknown) => toastError(error as ApiError, 'HOVIYAT contacts sync error'))",
+    "          .finally(() => syncButton.disabled = false);",
+    "      }, {listenerSetter: tab.listenerSetter});",
+    "      tab.header.append(syncButton);",
+    "    }"
+  ].join('\n'));
+  if(!source.includes('syncPhoneContacts()') || !source.includes('hoviyat_contacts_updated')) {
+    throw new Error('Explicit phonebook sync control was not inserted.');
+  }
+  return source;
+});
+
+patch('src/components/sidebarLeft/contactsList.tsx', 'reload contacts after explicit HOVIYAT phonebook matching', (source) => {
+  const marker = "  createEffect(on(() => props.query, () => load()));";
+  if(!source.includes(marker)) throw new Error('Contacts list reactive reload anchor changed upstream.');
+  return source.replace(marker, [
+    "  listenerSetter.add(window)('hoviyat_contacts_updated', () => load(true));",
+    marker
+  ].join('\n'));
 });
 
 patch('src/components/sidebarLeft/tabs/chatAutomation.tsx', 'disable upstream bot automation UI until HOVIYAT bot backend exists', (source) => {
