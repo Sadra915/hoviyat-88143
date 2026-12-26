@@ -96,7 +96,7 @@ let manifest = fs.readFileSync(manifestPath, "utf8");
 manifest = manifest.replace(/android:icon="[^"]+"/, 'android:icon="@mipmap/ic_launcher"');
 manifest = manifest.replace(/android:label="[^"]+"/, 'android:label="@string/app_name"');
 if (!manifest.includes('android:label="@string/app_name"')) {
-  manifest = manifest.replace(/<application\\b([^>]*)>/, (whole, attrs) =>
+  manifest = manifest.replace(/<application\b([^>]*)>/, (whole, attrs) =>
     `<application${attrs} android:label="@string/app_name">`
   );
 }
