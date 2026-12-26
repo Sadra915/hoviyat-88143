@@ -64,7 +64,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
 
 export const HOVIYAT_APP_PRIVACY_METHODS=[
   'getPrivacy','setPrivacy','getGlobalPrivacySettings','setGlobalPrivacySettings',
-  'getDefaultAutoDeletePeriod','setDefaultAutoDeletePeriod','setAutoDeletePeriodFor',
+  'getDefaultAutoDeletePeriod','setDefaultAutoDeletePeriod','getAutoDeletePeriodFor','setAutoDeletePeriodFor',
   'getContentSettings','setContentSettings','isSensitiveBlocked','getIgnoredRestrictionReasons','notifyAgeVerified'
 ] as const;
 
