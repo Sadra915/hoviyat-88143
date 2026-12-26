@@ -143,7 +143,7 @@ export class HoviyatEconomyManager {
       return this.cachedStarsStatus;
     }
     const [economy,history]=await Promise.all([this.getMyEconomy(),this.ledger(0,30)]);
-    const status={
+    const status:any={
       _:'payments.starsStatus',
       balance:makeStarAmount(Number(economy.stars_balance||0)),
       subscriptions:[],
