@@ -59,10 +59,26 @@ const foregroundVector = `<?xml version="1.0" encoding="utf-8"?>
 </vector>
 `;
 
+const monochromeVector = `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M256,70 C157,70 77,146 77,240 C77,297 107,348 154,379 L137,428 C133,440 146,450 157,444 L221,406 C233,409 244,410 256,410 C355,410 435,334 435,240 C435,146 355,70 256,70 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M202,228 V198 C202,168 226,144 256,144 C286,144 310,168 310,198 V228 H282 V198 C282,183 271,172 256,172 C241,172 230,183 230,198 V228 Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M202,215 H310 C326,215 338,227 338,243 V325 C338,341 326,353 310,353 H202 C186,353 174,341 174,325 V243 C174,227 186,215 202,215 Z" />
+</vector>
+`;
+
 const adaptiveIcon = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/hoviyat_launcher_background" />
     <foreground android:drawable="@drawable/hoviyat_launcher_foreground" />
+    <monochrome android:drawable="@drawable/hoviyat_launcher_monochrome" />
 </adaptive-icon>
 `;
 const colors = `<?xml version="1.0" encoding="utf-8"?>
@@ -78,7 +94,19 @@ for (const name of ["ic_launcher.xml", "ic_launcher_round.xml"]) {
   fs.writeFileSync(path.join(adaptiveDir, name), adaptiveIcon, "utf8");
 }
 fs.writeFileSync(path.join(drawableDir, "hoviyat_launcher_foreground.xml"), foregroundVector, "utf8");
+fs.writeFileSync(path.join(drawableDir, "hoviyat_launcher_monochrome.xml"), monochromeVector, "utf8");
 fs.writeFileSync(path.join(valuesDir, "hoviyat_launcher_colors.xml"), colors, "utf8");
+
+// Capacitor's stock density PNGs contain its default mark. Prefer the HOVIYAT
+// vector resources for every supported Android API instead of shipping stale PNG fallbacks.
+for (const entry of fs.readdirSync(res, { withFileTypes: true })) {
+  if (!entry.isDirectory() || !/^mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v\\d+)?$/.test(entry.name)) continue;
+  const densityDir = path.join(res, entry.name);
+  for (const file of ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png", "ic_launcher_background.png"]) {
+    const target = path.join(densityDir, file);
+    if (fs.existsSync(target)) fs.rmSync(target);
+  }
+}
 
 // The Android launcher label is independent of the web document title.
 const stringsPath = path.join(valuesDir, "strings.xml");
@@ -119,9 +147,19 @@ for (const resource of [
   path.join(adaptiveDir, "ic_launcher.xml"),
   path.join(adaptiveDir, "ic_launcher_round.xml"),
   path.join(drawableDir, "hoviyat_launcher_foreground.xml"),
+  path.join(drawableDir, "hoviyat_launcher_monochrome.xml"),
   path.join(valuesDir, "hoviyat_launcher_colors.xml"),
   path.join(valuesDir, "strings.xml")
 ]) {
   if (!fs.existsSync(resource)) throw new Error(`Missing generated launcher resource: ${resource}`);
 }
-console.log("✅ HOVIYAT legacy and adaptive Android launcher icons generated.");
+for (const entry of fs.readdirSync(res, { withFileTypes: true })) {
+  if (!entry.isDirectory() || !/^mipmap-(mdpi|hdpi|xhdpi|xxhdpi|xxxhdpi)(-v\\d+)?$/.test(entry.name)) continue;
+  for (const file of ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png", "ic_launcher_background.png"]) {
+    if (fs.existsSync(path.join(res, entry.name, file))) {
+      throw new Error(`Stale Capacitor launcher asset remains: ${entry.name}/${file}`);
+    }
+  }
+}
+
+console.log("✅ HOVIYAT vector, adaptive and monochrome Android launcher icons generated.");
