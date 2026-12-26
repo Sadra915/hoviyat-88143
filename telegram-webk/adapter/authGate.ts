@@ -210,7 +210,7 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
     '<label for="hv-phone">شماره تلفن با کد کشور</label>',
     '<input id="hv-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+98912XXXXXXX" dir="ltr" required />',
     '<label for="hv-password">رمز عبور</label>',
-    '<input id="hv-password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required />',
+    '<input id="hv-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required />',
     '<div id="hv-signup-fields" hidden>',
     '<label for="hv-username">شناسه کاربری</label>',
     '<input id="hv-username" type="text" autocomplete="username" minlength="3" maxlength="20" />',
@@ -252,7 +252,7 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
     try{
       const phone=normalizePhone(phoneInput.value);
       const password=passwordInput.value;
-      if(password.length<8||password.length>128) throw new Error('رمز عبور باید بین ۸ تا ۱۲۸ نویسه باشد.');
+      if(password.length<10||password.length>128) throw new Error('رمز عبور باید بین ۱۰ تا ۱۲۸ نویسه باشد.');
       if(mode==='signup'){
         const handle=username.value.trim().toLowerCase();
         if(!/^[a-z0-9_]{3,20}$/.test(handle)) throw new Error('شناسه باید ۳ تا ۲۰ نویسه و شامل حروف کوچک انگلیسی، عدد یا _ باشد.');
