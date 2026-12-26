@@ -309,6 +309,44 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
   return source;
 });
 
+
+patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegram destinations', (source) => {
+  const appNameMarker = "  'AppName': 'Telegram',";
+  if(!source.includes(appNameMarker)) throw new Error('The active English AppName locale marker changed upstream.');
+  const lines = source.split(String.fromCharCode(10));
+  let rewrittenValues = 0;
+  const output = lines.map((line) => {
+    if(/^\\s*\\/\\//.test(line)) return line;
+    const match = line.match(/^(\\s*'[^']+'\\s*:\\s*)'((?:\\\\.|[^'\\\\])*)'(\\s*,?\\s*)$/)
+      || line.match(/^(\\s*'[^']+'\\s*:\\s*)\\"((?:\\\\.|[^"\\\\])*)\\"(\\s*,?\\s*)$/);
+    if(!match) return line;
+    let value = match[2];
+    const before = value;
+    value = value.replace(/\\[([^\\]]+)\\]\\((?:https?:\\/\\/)\\S+?\\)/gi, (whole, label) =>
+      /telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog/i.test(whole) ? label : whole
+    );
+    value = value.replace(/https?:\\/\\/[^\\s)\\\\']+/gi, (url) =>
+      /telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog/i.test(url) ? '' : url
+    );
+    value = value.replace(/\\bt\\.me\\/[A-Za-z0-9_./-]+/gi, 'HOVIYAT public link');
+    value = value.replace(/\\bTelegram\\b/gi, 'HOVIYAT');
+    const key = match[1].trim().match(/^'([^']+)'/)?.[1];
+    if(key === 'ChatAutomation.BotDescription') value = 'Bot automation is not available in this HOVIYAT build yet.';
+    if(key === 'EditBot.Buttons.Caption') value = 'Bot management is not available in this HOVIYAT build yet.';
+    if(key === 'Ads.Reported') value = 'Sponsored advertising is disabled in HOVIYAT.';
+    if(key === 'RevenueSharingAdsInfo4SubtitleLearnMore1') value = '';
+    if(value !== before) rewrittenValues++;
+    return match[1] + match[0].slice(match[1].length, match[1].length + 1) + value + match[3];
+  });
+  let updated = output.join(String.fromCharCode(10));
+  updated = updated.replace("  'AppName': 'HOVIYAT',", "  'AppName': 'هویت',");
+  if(rewrittenValues < 20) throw new Error('Expected broad locale branding changes; only ' + rewrittenValues + ' values changed.');
+  if(/https?:\\/\\/[^\\s)'"]*(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)/i.test(updated)) {
+    throw new Error('A user-facing Telegram destination remains in the locale dictionary.');
+  }
+  return updated;
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
