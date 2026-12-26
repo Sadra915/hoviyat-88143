@@ -79,6 +79,12 @@ assert.ok(economy.includes('payments.starsStatus')&&economy.includes('starsTrans
 assert.ok(economy.includes('getStarGiftOptions')&&economy.includes('getPremiumGiftCodeOptions')&&economy.includes('getBoostsStatus'),'HOVIYAT must provide native gifts, premium and boost manager methods');
 assert.ok(starsPopup.includes('create_hoviyat_stars_topup_request')&&starsPopup.includes('transfer_hoviyat_stars'),'the original Stars popup must top up and transfer using HOVIYAT');
 assert.ok(giftPopup.includes('send_hoviyat_gift')&&giftPopup.includes('gift_hoviyat_premium'),'the original Send Gift flow must use HOVIYAT gift and Premium RPCs');
+assert.ok(!giftPopup.includes('managers.appMessagesManager.sendText({peerId: props.peerId'),'gift delivery must use the atomic service-message row, not a second fake text message');
+assert.ok(giftPopup.includes("rootScope.dispatchEvent('history_reload', props.peerId as any)"),'both native gift sends must refresh the committed HOVIYAT service message');
+assert.ok(!premiumPopup.includes('https://t.me/PremiumBot')&&!premiumPopup.includes('selected?.bot_url'),'HOVIYAT Premium requests must not send users to PremiumBot');
+assert.ok(read('src/components/sidebarLeft/tabs/settings.tsx').includes('openHoviyatMiniApps'),'HOVIYAT Mini Apps must be reachable from the original Settings page');
+assert.ok(read('src/hoviyat/miniAppsUi.ts').includes('HOVIYAT_MINIAPP_MAIN_BUTTON_CLICK'),'the host Mini App bridge must process first-party main-button actions');
+
 assert.ok(premiumPopup.includes('createPremiumPurchaseRequest'),'the native Premium popup must create a HOVIYAT purchase request');
 assert.ok(giftGrid.includes('wrapLocalSticker')&&giftGrid.includes('hoviyat_animation_asset'),'the original gift picker must play bundled HOVIYAT gift animations');
 assert.ok(giftBubble.includes('HoviyatStarGiftAnimation')&&giftBubble.includes('wrapLocalSticker'),'gift messages must render inside the native Telegram service bubble');
