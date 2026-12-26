@@ -1493,8 +1493,9 @@ if(!window.__HOVIYAT_SETTINGS_RUNTIME_BOUND){
       if(!records.some(record=>record.addedNodes.length)) return;
       applyMediaPlaybackPreferences();
     });
-    const mediaRoot=document.getElementById("messagesHolder");
-    if(mediaRoot) mediaObserver.observe(mediaRoot,{childList:true,subtree:true});
+    for(const mediaRoot of [document.getElementById("messagesHolder"),document.getElementById("secretMessagesHolder")]){
+      if(mediaRoot) mediaObserver.observe(mediaRoot,{childList:true,subtree:true});
+    }
     window.__HOVIYAT_MEDIA_PREF_OBSERVER=mediaObserver;
   }
 }
@@ -1963,11 +1964,16 @@ function loadThemePref() {
   const saved = localStorage.getItem("hoviyat_theme") || "light";
   applyAppPreferences({theme:saved});
 }
-$("#darkModeToggle")?.addEventListener("click", () => {
+$("#darkModeToggle")?.addEventListener("click", async () => {
   const cur = document.documentElement.getAttribute("data-theme");
   const next = cur === "dark" ? "light" : "dark";
-  applyAppPreferences({...{},theme:next});
-  saveAppPrefs({theme:next}).catch(error=>console.warn("[HOVIYAT] theme preference sync failed:",error));
+  try{
+    const prefs=await getAppPrefs();
+    applyAppPreferences({...prefs,theme:next});
+    await saveAppPrefs({theme:next});
+  }catch(error){
+    toast(error?.message||"ذخیره تم ناموفق بود.","error");
+  }
 });
 
 /* ==================== Service Worker (PWA) ==================== */
