@@ -40,6 +40,62 @@ async function recordHoviyatLoginEvent() {
   if(error) console.warn('[HOVIYAT] login event could not be recorded:', error.message);
 }
 
+function deviceId():string {
+  const key='hoviyat_device_id';
+  try {
+    let value=localStorage.getItem(key);
+    if(value&&/^[a-zA-Z0-9._:-]{12,128}$/.test(value)) return value;
+    value=globalThis.crypto?.randomUUID?.()||('hv-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    localStorage.setItem(key,value);
+    return value;
+  } catch {
+    return globalThis.crypto?.randomUUID?.()||('hv-'+Date.now().toString(36));
+  }
+}
+
+async function syncHoviyatDeviceSession():Promise<string> {
+  const ua=navigator.userAgent||'';
+  const platform=/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':/Windows/i.test(ua)?'Windows':/Mac OS/i.test(ua)?'macOS':'Web';
+  const {data,error}=await hoviyatSupabase.rpc('sync_hoviyat_device_session',{
+    p_device_id:deviceId(),
+    p_device_label:platform==='Android'?'هویت · Android':platform==='iOS'?'هویت · iOS':'هویت · '+platform,
+    p_platform:platform,
+    p_system_version:ua.slice(0,64),
+    p_app_version:'HOVIYAT Web K'
+  });
+  if(error) throw error;
+  if(typeof data!=='string') throw new Error('HOVIYAT_SESSION_SYNC_FAILED');
+  (window as any).__hoviyatSessionId=data;
+  return data;
+}
+
+function startHoviyatSessionHeartbeat():void {
+  const w=window as any;
+  if(w.__hoviyatSessionHeartbeat) return;
+  let running=false;
+  const tick=async() => {
+    if(running||!hoviyatSupabase.auth.getSession) return;
+    running=true;
+    try {
+      await syncHoviyatDeviceSession();
+    } catch(error) {
+      const message=error instanceof Error?error.message:String(error);
+      if(/session has been revoked|HOVIYAT_SESSION_REVOKED|Verified phone required/i.test(message)) {
+        await hoviyatSupabase.auth.signOut({scope:'local'});
+        w.__hoviyatSessionHeartbeat=null;
+        location.reload();
+      } else {
+        console.warn('[HOVIYAT] device session heartbeat failed:',message);
+      }
+    } finally { running=false; }
+  };
+  w.__hoviyatSessionHeartbeat=setInterval(tick,30000);
+  document.addEventListener('visibilitychange',() => {
+    if(document.visibilityState==='visible') void tick();
+  });
+  void tick();
+}
+
 export async function ensureHoviyatAuthenticated(): Promise<boolean> {
   document.title = 'هویت';
   const {data:sessionData,error:sessionError} = await hoviyatSupabase.auth.getSession();
@@ -49,6 +105,8 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
     const {data:userData,error:userError} = await hoviyatSupabase.auth.getUser();
     if(userError) throw userError;
     if(isPhoneVerified(userData.user)) {
+      await syncHoviyatDeviceSession();
+      startHoviyatSessionHeartbeat();
       await recordHoviyatLoginEvent();
       return true;
     }
