@@ -53,7 +53,60 @@ export async function registerCurrentSession() {
     p_user_agent: navigator.userAgent || "",
   });
   if (error) { console.error(error); return false; }
+  startCurrentSessionWatcher();
   return !!data;
+}
+
+let sessionWatcherStarted = false;
+let sessionCheckInFlight = false;
+
+/**
+ * Checks the app-specific device session when the app returns to foreground
+ * and periodically while visible. This is an app-level logout request, not
+ * an immediate Supabase Auth JWT revocation.
+ */
+export function startCurrentSessionWatcher() {
+  if (sessionWatcherStarted) return;
+  sessionWatcherStarted = true;
+
+  const checkSession = async () => {
+    if (sessionCheckInFlight || document.visibilityState === "hidden") return;
+    const uid = auth.currentUser?.uid;
+    if (!uid) return;
+    sessionCheckInFlight = true;
+    try {
+      const { data, error } = await supabase.from("user_sessions")
+        .select("id,revoked_at")
+        .eq("uid", uid)
+        .eq("device_id", getDeviceId())
+        .maybeSingle();
+      if (error) {
+        console.warn("[HOVIYAT] session validation unavailable:", error);
+        return;
+      }
+      if (!data || data.revoked_at) {
+        const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+        if (signOutError) {
+          console.warn("[HOVIYAT] local sign-out after session revoke failed:", signOutError);
+          return;
+        }
+        window.location.reload();
+      }
+    } catch (error) {
+      console.warn("[HOVIYAT] session validation failed:", error);
+    } finally {
+      sessionCheckInFlight = false;
+    }
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void checkSession();
+  });
+  window.addEventListener("focus", () => void checkSession());
+  window.setInterval(() => {
+    if (document.visibilityState === "visible") void checkSession();
+  }, 30000);
+  void checkSession();
 }
 
 export async function listMySessions() {
