@@ -2,9 +2,9 @@ import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 import rootScope from '@lib/rootScope';
 
 type DialogFilterLike = {
-  _:string;
+  _:'dialogFilter';
   id:number;
-  title:{_:string;text:string;entities:any[]};
+  title:{_:'textWithEntities';text:string;entities:any[]};
   pFlags:Record<string,boolean|undefined>;
   pinnedPeerIds:number[];
   includePeerIds:number[];
@@ -125,8 +125,8 @@ export class HoviyatFiltersManager {
       normalized.localId=normalized.localId??Math.max(1,...all.map((f)=>Number(f.localId||0)))+1;
       all.push(normalized);
     }
-    void dispatchHoviyatStateManager('pushToState',['filtersArr',all]);
-    if(!silent) rootScope.dispatchEvent(index>=0&&update?'filter_update':'filter_new',normalized);
+    void dispatchHoviyatStateManager('pushToState',['filtersArr',all]).catch(()=>undefined);
+    if(!silent) (rootScope as any).dispatchEvent(index>=0&&update?'filter_update':'filter_new',normalized);
     return normalized;
   }
 
