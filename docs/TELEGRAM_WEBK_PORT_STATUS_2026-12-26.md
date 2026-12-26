@@ -6,7 +6,7 @@
 - اسکریپت دریافت: `scripts/fetch-telegram-web-k.sh`
 - اسکریپت پورت: `scripts/patch-telegram-web-k.mjs`
 - Adapterها: `telegram-webk/adapter/`
-- بیلد وب + TypeScript + تست: [GitHub Actions #74](https://github.com/Sadra915/hoviyat-88143/actions/runs/51867144731)
+- بیلد وب + TypeScript + تست: [GitHub Actions #75](https://github.com/Sadra915/hoviyat-88143/actions/runs/51867897123)
 - بیلد APK رابط اصلی Web K: [GitHub Actions #4](https://github.com/Sadra915/hoviyat-88143/actions/runs/51867084683)
 - بیلد APK پنل مدیریت: [GitHub Actions #22](https://github.com/Sadra915/hoviyat-88143/actions/runs/51865088131)
 
@@ -22,7 +22,7 @@
 - گفتگوی سیستمی اختصاصی «هویت»؛ رویداد ورود به‌صورت idempotent در Supabase ثبت می‌شود، از فهرست چت قابل مشاهده است و از همان مسیر read/unread استفاده می‌کند.
 - پیام‌های سیستمی Telegram در HOVIYAT mode غیرفعال‌اند؛ فرستندهٔ ورود هویت Telegram نیست.
 - Sponsored chat plate و واکنش‌های Sponsored Telegram حذف/مسدود شده‌اند.
-- عنوان، رنگ، لوگوی صفحهٔ ورود، favicon و Avatar حساب سیستمی با هویت جایگزین شده‌اند.
+- عنوان، رنگ، لوگوی صفحهٔ ورود، favicon و Avatar حساب سیستمی با هویت جایگزین شده‌اند. برچسب‌های فعال locale انگلیسی نیز در مرحلهٔ build با هویت جایگزین می‌شوند؛ localeهای خارجی و مسیرهای کمتر دیده‌شدهٔ UI هنوز ممیزی کامل می‌خواهند.
 - فرم‌های گزارش پیام، کاربر، استوری و عکس پروفایل حفظ شده‌اند؛ فقط نقطهٔ ورود گزارش تبلیغ غیرفعال است.
 
 ## پنل مدیریت
@@ -59,4 +59,11 @@
 
 ## انتشار
 - APK رابط اصلی Web K و APK پنل مدیریت در این تاریخ Debug-signed هستند؛ Release keystore و امضای انتشار/Play Store هنوز انجام نشده است.
-- مخزن همچنان Private است و تغییرات در شاخهٔ توسعه و Pull Request پیش‌نویس نگهداری می‌شوند؛ merge یا public کردن انجام نشده است.
+- در بازبینی زندهٔ ۲۶ دسامبر ۲۰۲۶، مخزن Public تشخیص داده شد (این وضعیت باید آگاهانه تأیید شود). PR شمارهٔ ۱ همچنان Draft و ادغام‌نشده است؛ هیچ تغییری در visibility یا merge انجام نشده است.
+
+## اصلاحات ممیزی ۲۶ دسامبر ۲۰۲۶
+- CI شمارهٔ ۷۵ برای Web K build، adapter tests، TypeScript و Vite موفق است.
+- خروج پنل مدیریت به‌صورت local scope تنظیم شده تا نشست‌های دستگاه‌های دیگر ناخواسته revoke نشوند.
+- کلاینت Web K و workflowها به Supabase publishable key مهاجرت کرده‌اند؛ کلید publishable برای کد کلاینت است و نباید با secret/service-role اشتباه شود.
+- وضعیت Storage زنده در `SECURITY.md` اصلاح شده است.
+- `managerBridge` هنوز شامل بعضی مسیرهای placeholder است؛ allowlist به معنی پیاده‌سازی کامل متد نیست.
