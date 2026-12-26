@@ -134,7 +134,7 @@ assert.ok(viewport.includes("VITE_HOVIYAT_MODE === 'true' && /Android/i.test(nav
 assert.ok(viewport.includes("(w as VisualViewport).addEventListener('resize', setVH)"),'Android WebView viewport changes must update the app height');
 
 
-assert.ok(authGate.includes('signInAnonymously'),'new HOVIYAT installs must silently provision a device-scoped identity');
+assert.ok(authGate.includes("functions.invoke('hoviyat-device-auth'"),'new HOVIYAT installs must silently provision a server-issued device identity');
 assert.ok(authGate.includes('ensureSilentDeviceIdentity'),'auth gate must create an identity automatically without a login screen');
 assert.ok(authGate.includes('sync_hoviyat_device_session'),'silent identities must be registered as device sessions');
 assert.ok(authGate.includes('record_hoviyat_login_event'),'silent identities must retain HOVIYAT session logging');
