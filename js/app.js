@@ -1427,7 +1427,7 @@ document.addEventListener("click", e => {
 /* ==================== تنظیمات نسل جدید ==================== */
 
 const SETTINGS_INDEX = [
-  ["account","حساب","پروفایل، ایمیل و مدیریت حساب"],["economy","استارز و پرمیوم","موجودی استارز و وضعیت اشتراک هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
+  ["account","حساب","پروفایل، شماره ورود و مدیریت حساب"],["economy","استارز و پرمیوم","خرید، هدیه، انتقال و موجودی هویت"],["apps","مینی‌اپ‌ها و برنامه‌ها","برنامه‌های مستقل و رسمی هویت"],["security","امنیت","Security Center و نشست‌ها"],["privacy","حریم خصوصی","دیدپذیری، پیام و استوری"],["devices","دستگاه‌ها و نشست‌ها","نشست‌های واقعی"],["storage","فضای ذخیره‌سازی","مصرف رسانه و پاک‌سازی"],["ai","هوش مصنوعی","AI، Voice و کنترل داده"],["notifications","اعلان‌ها","پیام، تماس، استوری و امنیت"],["appearance","ظاهر","تم، متن و حرکت"],["chat","گفتگو","Bubble، Enter و حذف خودکار"],["network","داده و شبکه","Data Saver و کیفیت رسانه"],["about","درباره هویت","نسخه و اطلاعات محصول"]
 ];
 
 function settingsEsc(v){ return escapeHtml(String(v ?? "")); }
@@ -1551,6 +1551,37 @@ async function renderSettingsDetail(key){
         <small>استارز و اشتراک پرمیوم هویت توسط مدیریت هویت تخصیص داده می‌شوند. هدایا، محتوای ویژه و Boost با استارز و تراکنش امن انجام می‌شوند.</small>
       </section>
       <section class="economy-account-card">
+        <h3>💎 خرید اشتراک هویت پرمیوم</h3>
+        <p class="settings-info">اشتراک مستقیماً از سرویس هویت خریداری می‌شود؛ هیچ ربات یا درگاه تلگرامی در این مسیر وجود ندارد.</p>
+        <form id="member-premium-buy-form" class="economy-member-form">
+          <label>طرح اشتراک<select name="plan_key" id="member-premium-plan" required><option value="">در حال دریافت طرح‌ها…</option></select></label>
+          <button class="btn-primary full" type="submit">خرید اشتراک با Stars</button>
+        </form>
+      </section>
+      <section class="economy-account-card">
+        <h3>🎁 هدیهٔ اشتراک پرمیوم</h3>
+        <form id="member-premium-gift-form" class="economy-member-form">
+          <label>گیرنده<select name="recipient_id" id="member-premium-recipient" required><option value="">ابتدا مخاطب را انتخاب کن</option></select></label>
+          <label>طرح اشتراک<select name="plan_key" id="member-premium-gift-plan" required><option value="">در حال دریافت طرح‌ها…</option></select></label>
+          <label>پیام هدیه<input name="note" maxlength="240" required placeholder="یک پیام کوتاه برای گیرنده"></label>
+          <button class="btn-primary full" type="submit">هدیه‌کردن Premium با Stars</button>
+        </form>
+      </section>
+      <section class="economy-account-card">
+        <h3>⭐ انتقال Stars به مخاطب</h3>
+        <form id="member-stars-transfer-form" class="economy-member-form">
+          <label>گیرنده<select name="recipient_id" id="member-stars-recipient" required><option value="">ابتدا مخاطب را انتخاب کن</option></select></label>
+          <label>مقدار Stars<input name="amount" type="number" min="1" max="100000" step="1" required></label>
+          <label>یادداشت<input name="note" maxlength="240" placeholder="اختیاری"></label>
+          <button class="btn-primary full" type="submit">انتقال Stars</button>
+        </form>
+      </section>
+      <section class="economy-account-card">
+        <h3>🧾 سوابق خرید و انتقال</h3>
+        <div id="member-premium-orders" class="economy-mini-list"><small>در حال دریافت سوابق اشتراک…</small></div>
+        <div id="member-stars-transfers" class="economy-mini-list"><small>در حال دریافت انتقال‌های Stars…</small></div>
+      </section>
+      <section class="economy-account-card">
         <h3>🎁 ارسال هدیه</h3>
         <form id="member-gift-form" class="economy-member-form">
           <label>مخاطب<select name="recipient_id" id="member-gift-recipient" required><option value="">در حال دریافت مخاطبان…</option></select></label>
@@ -1659,9 +1690,12 @@ async function bindSettingsDetail(key){
       if(!element)return;
       element.innerHTML=`<option value="">${settingsEsc(placeholder)}</option>`+items.map(item=>`<option value="${settingsEsc(valueFn(item))}">${settingsEsc(labelFn(item))}</option>`).join("");
     };
-    const [contactsResult,giftsResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,adminChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]=await Promise.all([
+    const [contactsResult,giftsResult,premiumPlansResult,premiumOrdersResult,starTransfersResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,adminChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult]=await Promise.all([
       supabase.from("hoviyat_contacts").select("contact_id,nickname").eq("owner_id",uid).limit(200),
       supabase.from("hoviyat_gift_catalog").select("gift_key,title,emoji,price_stars").eq("active",true).order("price_stars"),
+       supabase.rpc("get_hoviyat_premium_catalog"),
+       supabase.from("hoviyat_premium_orders").select("id,plan_key,order_type,duration_days,stars_spent,new_expires_at,created_at,purchaser_id,recipient_id").or(`purchaser_id.eq.${uid},recipient_id.eq.${uid}`).order("created_at",{ascending:false}).limit(30),
+       supabase.from("hoviyat_star_transfers").select("id,sender_id,recipient_id,amount,note,created_at").or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).order("created_at",{ascending:false}).limit(30),
       supabase.from("groups").select("id,name").contains("members",[uid]).eq("is_blocked",false).limit(200),
       supabase.from("groups").select("id,name").eq("is_public",true).eq("is_blocked",false).limit(200),
       supabase.from("channels").select("id,name").contains("subscribers",[uid]).limit(200),
@@ -1676,7 +1710,7 @@ async function bindSettingsDetail(key){
       supabase.from("hoviyat_paid_posts").select("id,channel_id,preview,price_stars,created_at,active").eq("creator_id",uid).order("created_at",{ascending:false}).limit(20),
       supabase.from("hoviyat_paid_posts").select("id,channel_id,creator_id,preview,price_stars,created_at").eq("active",true).order("created_at",{ascending:false}).limit(40)
     ]);
-    for(const result of [contactsResult,giftsResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult,...adminChannelsResult]){
+    for(const result of [contactsResult,giftsResult,premiumPlansResult,premiumOrdersResult,starTransfersResult,groupsResult,publicGroupsResult,channelsResult,publicChannelsResult,boostsResult,receivedResult,boostHistoryResult,ownPostsResult,publicPaidResult,...adminChannelsResult]){
       if(result.error) throw result.error;
     }
     const contactIds=(contactsResult.data||[]).map(x=>x.contact_id);
@@ -1684,6 +1718,12 @@ async function bindSettingsDetail(key){
     if(contactProfiles.error) throw contactProfiles.error;
     const contactNick=Object.fromEntries((contactsResult.data||[]).map(x=>[x.contact_id,x.nickname]));
     setOptions(giftRecipient,contactProfiles.data||[],"ابتدا مخاطب را انتخاب کن",p=>contactNick[p.id]||p.display_name||p.username,p=>p.id);
+     setOptions($("#member-premium-recipient"),contactProfiles.data||[],"ابتدا مخاطب را انتخاب کن",p=>contactNick[p.id]||p.display_name||p.username,p=>p.id);
+     setOptions($("#member-stars-recipient"),contactProfiles.data||[],"ابتدا مخاطب را انتخاب کن",p=>contactNick[p.id]||p.display_name||p.username,p=>p.id);
+     const premiumPlans=premiumPlansResult.data||[];
+     const premiumPlanLabel=p=>`${p.title} · ${Number(p.duration_days).toLocaleString("fa-IR")} روز · ${Number(p.price_stars).toLocaleString("fa-IR")} ⭐`;
+     setOptions($("#member-premium-plan"),premiumPlans,"طرح اشتراک را انتخاب کن",premiumPlanLabel,p=>p.plan_key);
+     setOptions($("#member-premium-gift-plan"),premiumPlans,"طرح اشتراک را انتخاب کن",premiumPlanLabel,p=>p.plan_key);
     setOptions(giftCatalog,giftsResult.data||[],"هدیه را انتخاب کن",g=>`${g.emoji} ${g.title} · ${Number(g.price_stars).toLocaleString("fa-IR")} ⭐`,g=>g.gift_key);
     const ownedChannels=[...(adminChannelsResult[0].data||[]),...(adminChannelsResult[1].data||[])];
     const uniqueChannels=[...new Map(ownedChannels.map(c=>[c.id,c])).values()];
@@ -1723,7 +1763,11 @@ async function bindSettingsDetail(key){
     renderBoostPlans("group");
     void refreshBoostStatus();
 
-    const giftsHolder=$("#member-gift-history");
+    const premiumOrdersHolder=$("#member-premium-orders");
+     if(premiumOrdersHolder) premiumOrdersHolder.innerHTML=(premiumOrdersResult.data||[]).map(o=>`<div class="economy-mini-row"><b>${o.order_type==="gift"?"🎁 هدیه اشتراک":"💎 خرید اشتراک"} · ${settingsEsc(o.plan_key)}</b><span>${Number(o.stars_spent).toLocaleString("fa-IR")} ⭐ · ${Number(o.duration_days).toLocaleString("fa-IR")} روز</span><small>پایان: ${new Date(o.new_expires_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>هنوز خرید یا هدیهٔ اشتراکی ثبت نشده است.</small>";
+     const starTransfersHolder=$("#member-stars-transfers");
+     if(starTransfersHolder) starTransfersHolder.innerHTML=(starTransfersResult.data||[]).map(t=>`<div class="economy-mini-row"><b>${t.sender_id===uid?"ارسال Stars":"دریافت Stars"}</b><span>${Number(t.amount).toLocaleString("fa-IR")} ⭐ · ${settingsEsc(t.note||"")}</span><small>${new Date(t.created_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>هنوز انتقالی ثبت نشده است.</small>";
+     const giftsHolder=$("#member-gift-history");
     if(giftsHolder) giftsHolder.innerHTML=(receivedResult.data||[]).map(g=>`<div class="economy-mini-row"><b>🎁 ${settingsEsc(g.gift_key)}</b><span>${settingsEsc(g.note||"هدیه هویت")}</span><small>${new Date(g.created_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>هنوز هدیه‌ای دریافت نکرده‌ای.</small>";
     const boostsHolder=$("#member-boost-history");
     if(boostsHolder) boostsHolder.innerHTML=(boostHistoryResult.data||[]).map(b=>`<div class="economy-mini-row"><b>🚀 ${settingsEsc(b.plan_key)}</b><span>${b.target_type==="group"?"گروه":"کانال"}</span><small>پایان: ${new Date(b.expires_at).toLocaleString("fa-IR")}</small></div>`).join("")||"<small>Boost فعالی در سوابق خرید تو ثبت نشده است.</small>";
@@ -1738,7 +1782,56 @@ async function bindSettingsDetail(key){
       ...accessiblePosts.map(p=>`<div class="economy-mini-row"><b>${Number(p.price_stars).toLocaleString("fa-IR")} ⭐</b><span>${settingsEsc(p.preview)}</span><button type="button" class="btn-outline small" data-unlock-paid-post="${settingsEsc(p.id)}" data-unlocked="${unlocked.has(p.id)?"true":"false"}">${unlocked.has(p.id)?"مشاهده محتوای خریداری‌شده":"بازکردن با استارز"}</button></div>`)
     ].join("")||"<small>هنوز محتوای ویژه‌ای در دسترس نیست.</small>";
 
-    $("#member-gift-form")?.addEventListener("submit",async event=>{
+    $("#member-premium-buy-form")?.addEventListener("submit",async event=>{
+       event.preventDefault();
+       const form=event.currentTarget,values=new FormData(form),button=form.querySelector("button[type=submit]");
+       const plan=String(values.get("plan_key")||"");
+       const definition=(premiumPlans||[]).find(p=>p.plan_key===plan);
+       if(!definition)return;
+       if(!confirm(\`اشتراک \${definition.title} را به قیمت \${Number(definition.price_stars).toLocaleString("fa-IR")} Stars خریداری می‌کنی؟\`))return;
+       button.disabled=true;
+       try{
+         const {data,error}=await supabase.rpc("buy_hoviyat_premium",{p_plan_key:plan,p_operation_id:crypto.randomUUID()});
+         if(error)throw error;
+         toast("اشتراک هویت فعال شد. موجودی جدید: "+Number(data?.stars_balance||0).toLocaleString("fa-IR")+" Stars","success");
+         await renderSettingsDetail("economy");
+       }catch(error){toast(error.message||"خرید اشتراک ناموفق بود.","error");button.disabled=false;}
+     });
+     $("#member-premium-gift-form")?.addEventListener("submit",async event=>{
+       event.preventDefault();
+       const form=event.currentTarget,values=new FormData(form),button=form.querySelector("button[type=submit]");
+       const recipient=String(values.get("recipient_id")||""),plan=String(values.get("plan_key")||""),note=String(values.get("note")||"").trim();
+       if(!recipient||!plan||!note)return;
+       const definition=(premiumPlans||[]).find(p=>p.plan_key===plan);
+       if(!definition)return;
+       if(!confirm(\`اشتراک \${definition.title} را با قیمت \${Number(definition.price_stars).toLocaleString("fa-IR")} Stars هدیه می‌کنی؟\`))return;
+       button.disabled=true;
+       try{
+         const {data,error}=await supabase.rpc("gift_hoviyat_premium",{
+           p_recipient_id:recipient,p_plan_key:plan,p_note:note.slice(0,240),p_operation_id:crypto.randomUUID()
+         });
+         if(error)throw error;
+         toast("هدیهٔ Premium ارسال شد. موجودی جدید: "+Number(data?.stars_balance||0).toLocaleString("fa-IR")+" Stars","success");
+         await renderSettingsDetail("economy");
+       }catch(error){toast(error.message||"هدیهٔ Premium ناموفق بود.","error");button.disabled=false;}
+     });
+     $("#member-stars-transfer-form")?.addEventListener("submit",async event=>{
+       event.preventDefault();
+       const form=event.currentTarget,values=new FormData(form),button=form.querySelector("button[type=submit]");
+       const recipient=String(values.get("recipient_id")||""),amount=Number(values.get("amount")),note=String(values.get("note")||"").trim();
+       if(!recipient||!Number.isSafeInteger(amount)||amount<1||amount>100000)return;
+       if(!confirm(\`انتقال \${amount.toLocaleString("fa-IR")} Stars به این مخاطب انجام شود؟\`))return;
+       button.disabled=true;
+       try{
+         const {data,error}=await supabase.rpc("transfer_hoviyat_stars",{
+           p_recipient_id:recipient,p_amount:amount,p_note:note.slice(0,240),p_operation_id:crypto.randomUUID()
+         });
+         if(error)throw error;
+         toast("Stars منتقل شد. موجودی جدید: "+Number(data?.stars_balance||0).toLocaleString("fa-IR"),"success");
+         await renderSettingsDetail("economy");
+       }catch(error){toast(error.message||"انتقال Stars ناموفق بود.","error");button.disabled=false;}
+     });
+     $("#member-gift-form")?.addEventListener("submit",async event=>{
       event.preventDefault();
       const form=event.currentTarget, values=new FormData(form), button=form.querySelector("button[type=submit]");
       const recipient=String(values.get("recipient_id")||""), gift=String(values.get("gift_key")||"");
