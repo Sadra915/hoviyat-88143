@@ -15,6 +15,7 @@ on:
       - "scripts/patch-android-native-shell.mjs"
       - "tests/android-native-shell-audit.mjs"
       - "scripts/patch-android-deeplink.mjs"
+      - "supabase/migrations/**"
       - ".github/workflows/telegram-webk-hoviyat-apk.yml"
 
 permissions:
