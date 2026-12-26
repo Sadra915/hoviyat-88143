@@ -413,13 +413,13 @@ export class HoviyatUsersManager {
     const {data,error}=await this.supabase.rpc('set_my_user_block',{
       p_target_user:identity.entity_uuid,
       p_blocked:Boolean(block),
-      p_block_my_stories_from:blockMyStoriesFrom===undefined?null:Boolean(blockMyStoriesFrom)
+      p_block_my_stories_from:blockMyStoriesFrom===undefined?null:true
     });
     if(error) throw error;
     rootScope.dispatchEventSingle('peer_block',{
       peerId:numeric,
       blocked:Boolean(data),
-      blockedMyStoriesFrom:blockMyStoriesFrom===undefined?undefined:Boolean(blockMyStoriesFrom)
+      blockedMyStoriesFrom:blockMyStoriesFrom===undefined?undefined:Boolean(block)
     });
   }
 
