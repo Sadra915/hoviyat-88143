@@ -203,7 +203,7 @@ async function renderReports(panel) {
 
 async function renderUsers(panel) {
   panel.innerHTML = `
-    <div class="section-head"><h2>مدیریت کاربران</h2><span class="muted">جستجو بر اساس شناسه یا نام کاربری</span></div>
+    <div class="section-head"><h2>مدیریت کاربران</h2><span class="muted">جستجو بر اساس شناسه، نام کاربری یا شماره تلفن</span></div>
     <form id="user-search" class="row">
       <input name="q" minlength="2" maxlength="40" placeholder="شناسه یا نام کاربری" required />
       <button class="primary">جستجو</button>
@@ -217,18 +217,23 @@ async function renderUsers(panel) {
     const results = panel.querySelector('#user-results');
     results.innerHTML = '<div class="empty">در حال جستجو…</div>';
     try {
-      const [byUsername, byName] = await Promise.all([
-        supabase.from('profiles').select('id,username,display_name,verified,online,suspended_until,suspension_reason')
+      const qPhone = q.replace(/[۰-۹٠-٩]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.includes(digit) ? String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)) : String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+      const fields = 'id,username,display_name,phone,verified,online,suspended_until,suspension_reason';
+      const [byUsername, byName, byPhone] = await Promise.all([
+        supabase.from('profiles').select(fields)
           .ilike('username', `%${q}%`).order('created_at', { ascending: false }).limit(30),
-        supabase.from('profiles').select('id,username,display_name,verified,online,suspended_until,suspension_reason')
-          .ilike('display_name', `%${q}%`).order('created_at', { ascending: false }).limit(30)
+        supabase.from('profiles').select(fields)
+          .ilike('display_name', `%${q}%`).order('created_at', { ascending: false }).limit(30),
+        supabase.from('profiles').select(fields)
+          .ilike('phone', `%${qPhone}%`).order('created_at', { ascending: false }).limit(30)
       ]);
       if (byUsername.error) throw byUsername.error;
       if (byName.error) throw byName.error;
-      const data = [...new Map([...(byUsername.data || []), ...(byName.data || [])].map(user => [user.id, user])).values()].slice(0,30);
+      if (byPhone.error) throw byPhone.error;
+      const data = [...new Map([...(byUsername.data || []), ...(byName.data || []), ...(byPhone.data || [])].map(user => [user.id, user])).values()].slice(0,30);
       results.innerHTML = (data || []).map((user) => `
         <article class="item">
-          <div class="item-head"><div><strong>${esc(user.display_name || user.username)}</strong><div class="meta"><span dir="ltr">@${esc(user.username)}</span><span>${user.verified?'تأییدشده':'تأییدنشده'}</span><span>${user.online?'آنلاین':'آفلاین'}</span></div></div><small dir="ltr">${esc(user.id.slice(0,8))}</small></div>
+          <div class="item-head"><div><strong>${esc(user.display_name || user.username)}</strong><div class="meta"><span dir="ltr">@${esc(user.username)}</span>${user.phone ? `<span dir="ltr">${esc(user.phone)}</span>` : ''}<span>${user.verified?'تأییدشده':'تأییدنشده'}</span><span>${user.online?'آنلاین':'آفلاین'}</span></div></div><small dir="ltr">${esc(user.id.slice(0,8))}</small></div>
           <p>${user.suspended_until ? `محدود تا ${date(user.suspended_until)} · ${esc(user.suspension_reason || '')}` : 'بدون تعلیق فعال'}</p>
           <div class="row">
             <button class="danger" data-suspend="${esc(user.id)}" ${user.suspended_until?'disabled':''}>تعلیق ۷ روزه</button>
