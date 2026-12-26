@@ -268,7 +268,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(decoded.action._).toBe('messageActionStarGift');
     expect(decoded.action.gift.hoviyat_gift_key).toBe('gift_test');
     expect(decoded.action.message.text).toBe('برای تو');
-    expect(decoded.pFlags.out).toBeUndefined();
+    expect(decoded.pFlags.out).toBe(true);
   });
 
   it('decodes a HOVIYAT Premium Gift as the native messageActionGiftPremium service contract',()=>{
