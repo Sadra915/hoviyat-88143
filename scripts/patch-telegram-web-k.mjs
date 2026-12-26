@@ -458,22 +458,23 @@ patch('src/index.ts', 'track the Android WebView visual viewport to prevent perm
   );
 
   const bindMarker = [
-    '    win.addEventListener(\\'resize\\', setVH);',
-    '    setVH();'
-  ].join('\\n');
+    "    win.addEventListener('resize', setVH);",
+    "    setVH();"
+  ].join('\n');
   if(!source.includes(bindMarker)) throw new Error('Viewport resize binding anchor changed upstream.');
   source = source.replace(
     bindMarker,
     [
-      '    win.addEventListener(\\'resize\\', setVH);',
+      "    win.addEventListener('resize', setVH);",
       "    if(setViewportVH && w !== win && 'addEventListener' in w) {",
       "      (w as VisualViewport).addEventListener('resize', setVH);",
-      '    }',
-      '    setVH();'
-    ].join('\\n')
+      "    }",
+      "    setVH();"
+    ].join('\n')
   );
   return source;
 });
+
 
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
