@@ -369,7 +369,7 @@ function switchAuthTab(tab) {
 $("#loginForm").addEventListener("submit", async e => {
   e.preventDefault();
   $("#loginError").textContent = "";
-  try { await logIn($("#loginEmail").value.trim(), $("#loginPassword").value); }
+  try { await logIn($("#loginIdentifier").value.trim(), $("#loginPassword").value); }
   catch (err) { $("#loginError").textContent = translateAuthError(err); }
 });
 
@@ -378,7 +378,7 @@ $("#signupForm").addEventListener("submit", async e => {
   $("#signupError").textContent = "";
   const username = $("#signupUsername").value.trim().toLowerCase();
   if (!validateUsername(username)) { $("#signupError").textContent = "شناسه کاربری باید ۳ تا ۲۰ حرف/عدد انگلیسی کوچک یا _ باشد."; return; }
-  try { await signUp({ email: $("#signupEmail").value.trim(), password: $("#signupPassword").value, username, displayName: $("#signupName").value.trim() }); }
+  try { await signUp({ phone: $("#signupPhone").value.trim(), password: $("#signupPassword").value, username, displayName: $("#signupName").value.trim() }); }
   catch (err) { $("#signupError").textContent = translateAuthError(err); }
 });
 
@@ -389,9 +389,11 @@ $("#signupForm").addEventListener("submit", async e => {
 function translateAuthError(err) {
   const msg = err?.message || "";
   const rules = [
-    [/already registered/i, "این ایمیل قبلاً ثبت شده است."],
-    [/invalid login credentials/i, "ایمیل یا رمز عبور اشتباه است."],
-    [/email.*invalid|invalid.*email/i, "ایمیل معتبر نیست."],
+    [/already registered|phone.*exists/i, "این شماره تلفن قبلاً ثبت شده است."],
+    [/invalid login credentials/i, "شماره تلفن یا رمز عبور اشتباه است."],
+    [/phone.*invalid|invalid.*phone/i, "شماره تلفن معتبر نیست؛ کد کشور را با + وارد کن."],
+    [/phone_provider_disabled/i, "ورود با شماره تلفن در تنظیمات Supabase فعال نشده است."],
+    [/phone not confirmed/i, "تأیید شماره در Supabase هنوز فعال است؛ برای ورود بدون OTP باید خاموش شود."],
     [/password should be at least/i, "رمز عبور باید حداقل ۶ کاراکتر باشد."],
     [/email not confirmed/i, "ایمیل شما هنوز تایید نشده — صندوق ورودی خود را بررسی کنید."],
     [/rate limit|only request this after/i, "درخواست‌های زیاد — کمی صبر کن و دوباره امتحان کن."],
