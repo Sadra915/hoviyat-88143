@@ -607,6 +607,36 @@ patch('src/lib/rootScope.ts', 'keep HOVIYAT root-scope events local and never fo
   return source;
 });
 
+
+patch('src/components/sidebarLeft/tabs/settings.tsx', 'add HOVIYAT Mini Apps and replace Telegram Premium/Stars popups with HOVIYAT commerce', (source) => {
+  const marker = "import {isWalletAvailable, isWalletReleased} from '@components/wallet/release';";
+  if(!source.includes(marker)) throw new Error('Settings imports anchor changed upstream.');
+  source = source.replace(marker, marker + "\nimport {openHoviyatMiniApps} from '@/hoviyat/miniAppsUi';\nimport {openHoviyatPremium} from '@/hoviyat/premiumUi';");
+
+  const profileRow = "          <Row clickable={onDevicesClick}>";
+  if(!source.includes(profileRow)) throw new Error('Settings devices row anchor changed upstream.');
+  source = source.replace(profileRow, [
+    "          <Row clickable={() => void openHoviyatMiniApps()}>",
+    "            <Row.Icon icon=\"apps\" />",
+    "            <Row.Title>مینی‌اپ‌های هویت</Row.Title>",
+    "          </Row>",
+    profileRow
+  ].join('\n'));
+
+  const premiumAction = "<Row clickable={() => hotReloadGuard.showPremiumPopup()}>";
+  if(!source.includes(premiumAction)) throw new Error('Settings Premium row anchor changed upstream.');
+  source = source.replace(premiumAction, "<Row clickable={() => void openHoviyatPremium()}>");
+
+  const starsAction = "<Row clickable={() => hotReloadGuard.showStarsPopup()}>";
+  if(!source.includes(starsAction)) throw new Error('Settings Stars row anchor changed upstream.');
+  source = source.replace(starsAction, "<Row clickable={() => void import('@/hoviyat/premiumUi').then(({openHoviyatPremium}) => openHoviyatPremium())}>");
+
+  if(source.includes("hotReloadGuard.showPremiumPopup()") || source.includes("hotReloadGuard.showStarsPopup()")) {
+    throw new Error('A settings row still opens a Telegram-owned Premium/Stars popup in HOVIYAT mode.');
+  }
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/session.tsx', 'hide call and secret-chat toggles without HOVIYAT native service infrastructure', (source) => {
   const component = "  const authorization = () => tab.payload.authorization;";
   if(!source.includes(component)) throw new Error('Session tab authorization anchor changed upstream.');
