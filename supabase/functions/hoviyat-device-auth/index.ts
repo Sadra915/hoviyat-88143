@@ -107,6 +107,18 @@ Deno.serve(async (req: Request) => {
     return respond(503, { error: "DEVICE_SESSION_CREATE_FAILED" }, origin);
   }
 
+  if (body.probe === true) {
+    const { error: deleteError } = await admin.auth.admin.deleteUser(created.user.id);
+    if (deleteError) return respond(503, { error: "DEVICE_PROBE_CLEANUP_FAILED" }, origin);
+    return respond(200, {
+      ok: true,
+      probe: true,
+      identity_mode: "device",
+      session_issued: true,
+      account_deleted: true,
+    }, origin);
+  }
+
   return respond(200, {
     ok: true,
     identity_mode: "device",
