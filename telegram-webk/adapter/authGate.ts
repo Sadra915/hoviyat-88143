@@ -48,6 +48,16 @@ async function getPhoneLoginIdentity():Promise<{phone:string;phone_verified:bool
   return row;
 }
 
+function isLegacyVerifiedPhoneAccount(user:any,expectedPhone?:string):boolean {
+  if(typeof user?.phone!=='string'||!user.phone_confirmed_at) return false;
+  try {
+    const phone=normalizePhone(user.phone);
+    return expectedPhone?phone===normalizePhone(expectedPhone):true;
+  } catch {
+    return false;
+  }
+}
+
 async function isPasswordPhoneAccount(user:any,expectedPhone?:string):Promise<boolean> {
   if(typeof user?.email!=='string'||!user.email.endsWith('@login.hoviyat.invalid')) return false;
   try {
