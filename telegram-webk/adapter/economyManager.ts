@@ -433,7 +433,7 @@ export class HoviyatEconomyManager {
       return [{...gift,ownerId:params.peerId,input:undefined,isIncoming:true}];
     });
     const offset=Math.max(0,Number.parseInt(params.offset||'0',10)||0);
-    return {next:gifts.length===limit?String(offset+limit):'',gifts,count:Number(count||gifts.length),collections:[],chatNotificationsEnabled:true};
+    return {next:gifts.length===limit?String(offset+limit):'',gifts,count:Number(count||gifts.length),collections:[],chatNotificationsEnabled:await this.getChatGiftNotifications(params.peerId)};
   }
 
   async getPinnedGifts(peerId:number):Promise<any[]> {
