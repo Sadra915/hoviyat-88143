@@ -10,10 +10,11 @@ if (!fs.existsSync(manifestPath)) {
 }
 
 const legacyDir = path.join(res, "mipmap-anydpi");
+const legacyV21Dir = path.join(res, "mipmap-anydpi-v21");
 const adaptiveDir = path.join(res, "mipmap-anydpi-v26");
 const drawableDir = path.join(res, "drawable");
 const valuesDir = path.join(res, "values");
-for (const dir of [legacyDir, adaptiveDir, drawableDir, valuesDir]) {
+for (const dir of [legacyDir, legacyV21Dir, adaptiveDir, drawableDir, valuesDir]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -72,13 +73,28 @@ const colors = `<?xml version="1.0" encoding="utf-8"?>
 
 for (const name of ["ic_launcher.xml", "ic_launcher_round.xml"]) {
   fs.writeFileSync(path.join(legacyDir, name), legacyVector, "utf8");
+  // Override the more-specific Capacitor API 21 vector resources too.
+  fs.writeFileSync(path.join(legacyV21Dir, name), legacyVector, "utf8");
   fs.writeFileSync(path.join(adaptiveDir, name), adaptiveIcon, "utf8");
 }
 fs.writeFileSync(path.join(drawableDir, "hoviyat_launcher_foreground.xml"), foregroundVector, "utf8");
 fs.writeFileSync(path.join(valuesDir, "hoviyat_launcher_colors.xml"), colors, "utf8");
 
+// The Android launcher label is independent of the web document title.
+const stringsPath = path.join(valuesDir, "strings.xml");
+let stringsXml = fs.existsSync(stringsPath)
+  ? fs.readFileSync(stringsPath, "utf8")
+  : '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n';
+if (/<string\\s+name="app_name">[\\s\\S]*?<\\/string>/.test(stringsXml)) {
+  stringsXml = stringsXml.replace(/<string\\s+name="app_name">[\\s\\S]*?<\\/string>/, '<string name="app_name">هویت</string>');
+} else {
+  stringsXml = stringsXml.replace('</resources>', '    <string name="app_name">هویت</string>\\n</resources>');
+}
+fs.writeFileSync(stringsPath, stringsXml, "utf8");
+
 let manifest = fs.readFileSync(manifestPath, "utf8");
 manifest = manifest.replace(/android:icon="[^"]+"/, 'android:icon="@mipmap/ic_launcher"');
+manifest = manifest.replace(/android:label="[^"]+"/, 'android:label="@string/app_name"');
 manifest = manifest.replace(/android:roundIcon="[^"]+"/, 'android:roundIcon="@mipmap/ic_launcher_round"');
 if (!manifest.includes('android:icon="@mipmap/ic_launcher"')) {
   throw new Error("Could not configure the Android launcher icon resource.");
@@ -93,10 +109,13 @@ fs.writeFileSync(manifestPath, manifest, "utf8");
 for (const resource of [
   path.join(legacyDir, "ic_launcher.xml"),
   path.join(legacyDir, "ic_launcher_round.xml"),
+  path.join(legacyV21Dir, "ic_launcher.xml"),
+  path.join(legacyV21Dir, "ic_launcher_round.xml"),
   path.join(adaptiveDir, "ic_launcher.xml"),
   path.join(adaptiveDir, "ic_launcher_round.xml"),
   path.join(drawableDir, "hoviyat_launcher_foreground.xml"),
-  path.join(valuesDir, "hoviyat_launcher_colors.xml")
+  path.join(valuesDir, "hoviyat_launcher_colors.xml"),
+  path.join(valuesDir, "strings.xml")
 ]) {
   if (!fs.existsSync(resource)) throw new Error(`Missing generated launcher resource: ${resource}`);
 }
