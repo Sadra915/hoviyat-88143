@@ -72,6 +72,10 @@ const localeValues=locale.split(String.fromCharCode(10)).filter(line=>!line.trim
 assert.ok(!localeValues.some(value=>value.includes('Telegram')||value.includes('telegram.org')||value.includes('t.me/')),'active English UI values must not mention Telegram or its URLs');
 assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build yet.'),'Telegram-only bot automation must not be presented as an active HOVIYAT feature');
 
+const langPackSource=read('src/lib/langPack.ts');
+assert.ok(langPackSource.includes('HOVIYAT: downloaded translation packs must use our product identity too.'),'downloaded locale packs must pass through the HOVIYAT brand transformer');
+assert.ok(langPackSource.includes(".replace(/\\\\bTelegram\\\\b/gi, 'HOVIYAT')"),'downloaded locale strings must replace the Telegram brand name');
+
 const loginLocale=read('src/langSign.ts');
 const loginValues=loginLocale.split(String.fromCharCode(10)).filter(line=>!line.trimStart().startsWith('//')).map(line=>{
   const colon=line.indexOf(": ");
