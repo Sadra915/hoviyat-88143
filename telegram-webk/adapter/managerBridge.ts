@@ -4,6 +4,7 @@ import {HoviyatDialogsManager} from './dialogsManager';
 import {HoviyatMessagesManager} from './messagesManager';
 import {dispatchHoviyatStateManager} from './stateStore';
 import {HoviyatFiltersManager} from './filtersManager';
+import {HoviyatNotificationsManager} from './notificationsManager';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
   readonly code='HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
@@ -42,7 +43,10 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'isSavedDialog','noForwards','getDialogType','canManageDirectMessages','canPinMessage',
     'getPeerMigratedTo','peerId'
   ],
-  appNotificationsManager:['getNotifyPeerTypeSettings','getNotifySettings','isMuted','isPeerLocalMuted','isPeerSoundOff'],
+  appNotificationsManager:[
+    'getNotifyPeerTypeSettings','getNotifySettings','isMuted','isPeerLocalMuted','isPeerLocalSoundOff',
+    'isPeerSoundOff','setPeerSoundOff','editNotifySettings'
+  ],
   filtersStorage:[
     'getDialogFiltersToStart','getDialogFilters','getFilter','getFilters','syncDialogFilters',
     'getSuggestedDialogsFilters','testDialogForFilter','saveDialogFilter','createDialogFilter',
@@ -55,6 +59,7 @@ const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
 const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
 const filtersManager=new HoviyatFiltersManager(dialogsManager,usersManager);
+const notificationsManager=new HoviyatNotificationsManager(dialogsManager);
 const methodSets=new Map<string,Set<string>>(
   Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)])
 );
@@ -159,8 +164,9 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
       if(methodName==='getPeerMigratedTo') return id;
     }
     if(managerName==='appNotificationsManager') {
-      if(methodName==='getNotifyPeerTypeSettings'||methodName==='getNotifySettings') return {_:'peerNotifySettings',mute_until:0,show_previews:true,silent:false};
-      if(methodName==='isMuted'||methodName==='isPeerLocalMuted'||methodName==='isPeerSoundOff') return false;
+      const method=(notificationsManager as any)[methodName];
+      if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+      return await method.apply(notificationsManager,args);
     }
     if(managerName==='filtersStorage'){
       if(!['getDialogFiltersToStart','getDialogFilters','getFilter','getFilters','syncDialogFilters','getSuggestedDialogsFilters','testDialogForFilter','saveDialogFilter','createDialogFilter','updateDialogFilter','updateDialogFiltersOrder','getOutputDialogFilter','toggleDialogPin','toggleDialogsPin','reorderPinnedDialogs','isFilterIdAvailable'].includes(methodName)) {
