@@ -59,7 +59,7 @@
     <div class="welcome-logo"><img src="./assets/icons/hoviyat-lock-logo.svg" alt="لوگوی هویت"></div>
     <h1 class="auth-logo">هویت</h1>
     <p class="auth-tagline">خوش آمدید به هویت — ورود و ثبت‌نام با شماره تلفن و رمز عبور، بدون پیامک تأیید</p>
-    <p class="auth-security-note">شماره فقط شناسهٔ حساب است و مالکیت آن با پیامک تأیید نمی‌شود؛ برای ورود به حساب، رمز عبور لازم است.</p>
+    <p class="auth-security-note">ورود فقط با شمارهٔ تلفن تأییدشده و رمز عبور انجام می‌شود. برای تأیید مالکیت، کد یک‌بارمصرف پیامکی لازم است.</p>
     <p class="hoviyat-security-credit">امنیت تأمین‌شده توسط تدافع سایبری هویت</p>
     <button id="welcomeSignupBtn" class="btn-primary full">حساب بسازید</button>
     <button id="welcomeLoginBtn" class="btn-outline full">حساب دارید؟ ورود</button>
@@ -71,7 +71,7 @@
     <button id="authBackToWelcome" class="icon-btn auth-back-btn"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <h1 class="auth-logo">هویت</h1>
     <p class="auth-tagline">حساب اصلی هویت با شماره تلفن و رمز عبور</p>
-    <p class="auth-security-note">شماره فقط شناسهٔ حساب است و مالکیت آن با پیامک تأیید نمی‌شود؛ برای ورود به حساب، رمز عبور لازم است.</p>
+    <p class="auth-security-note">ورود فقط با شمارهٔ تلفن تأییدشده و رمز عبور انجام می‌شود. برای تأیید مالکیت، کد یک‌بارمصرف پیامکی لازم است.</p>
 
     <div class="auth-tabs">
       <button id="tabLogin" class="auth-tab active">ورود</button>
@@ -83,8 +83,6 @@
       <input type="password" id="loginPassword" placeholder="رمز عبور" required autocomplete="current-password">
         <p class="auth-error" id="loginError"></p>
       <button type="submit" class="btn-primary full">ورود</button>
-      <div class="auth-divider"><span>یا</span></div>
-      <button type="button" id="googleLoginBtn" class="google-auth-btn full"><span class="google-g">G</span><span>ورود با Google</span></button>
     </form>
 
     <form id="signupForm" class="auth-form" hidden>
@@ -94,8 +92,16 @@
       <input type="password" id="signupPassword" placeholder="رمز عبور (حداقل ۸ نویسه)" required minlength="8" autocomplete="new-password">
         <p class="auth-error" id="signupError"></p>
       <button type="submit" class="btn-primary full">ساخت حساب</button>
-      <div class="auth-divider"><span>یا</span></div>
-      <button type="button" id="googleSignupBtn" class="google-auth-btn full"><span class="google-g">G</span><span>ثبت‌نام با Google</span></button>
+    </form>
+
+    <form id="phoneVerificationForm" class="auth-form" hidden>
+      <p class="auth-security-note">کد ۶ رقمی ارسال‌شده به شمارهٔ زیر را وارد کن تا حساب فعال شود.</p>
+      <strong id="phoneVerificationTarget" dir="ltr" style="text-align:center"></strong>
+      <input type="text" id="phoneVerificationCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9۰-۹٠-٩]{6}" placeholder="کد پیامکی ۶ رقمی" required dir="ltr">
+      <p class="auth-error" id="phoneVerificationError"></p>
+      <button type="submit" class="btn-primary full">تأیید شماره و ورود</button>
+      <button type="button" id="resendPhoneVerification" class="btn-outline full">ارسال دوبارهٔ کد</button>
+      <button type="button" id="backToAuthCredentials" class="btn-outline full">بازگشت</button>
     </form>
   </div>
 </section>
