@@ -61,10 +61,15 @@ assert.ok(messageAdapter.includes('get_hoviyat_system_messages')&&messageAdapter
 
 const locale=read('src/lang.ts');
 assert.ok(locale.includes("'AppName': 'هویت'"),'the active app name must be HOVIYAT');
-const localeValues=locale.split('\\n').filter(line=>!/^\\s*\\/\\//.test(line)).map(line=>{
-  const match=line.match(/^\\s*'[^']+'\\s*:\\s*'((?:\\\\.|[^'\\\\])*)'/);
-  return match?.[1]||'';
+const localeValues=locale.split(String.fromCharCode(10)).filter(line=>!line.trimStart().startsWith('//')).map(line=>{
+  const colon=line.indexOf(": ");
+  if(colon<0) return '';
+  const quote=line[colon+2];
+  if(quote!=="'" && quote!=='"') return '';
+  const close=line.lastIndexOf(quote);
+  return close>colon+2 ? line.slice(colon+3,close) : '';
 });
-assert.ok(!localeValues.some(value=>/\\bTelegram\\b|telegram\\.org|t\\.me\\//i.test(value)),'user-facing English locale values must not mention Telegram or its links');
+assert.ok(!localeValues.some(value=>value.includes('Telegram')||value.includes('telegram.org')||value.includes('t.me/')),'active English UI values must not mention Telegram or its URLs');
 assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build yet.'),'Telegram-only bot automation must not be presented as an active HOVIYAT feature');
-\nconsole.log('HOVIYAT Web K source patch audit PASS');
+
+console.log('HOVIYAT Web K source patch audit PASS');
