@@ -84,7 +84,7 @@ function renderShell() {
       <footer class="security-credit footer-credit">امنیت تأمین‌شده توسط تدافع سایبری هویت</footer>
     </main>`;
   root.querySelector('#logout').addEventListener('click', async () => {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     currentUser = null;
     adminRole = null;
     showAuth();
@@ -112,7 +112,7 @@ async function ensureAdmin() {
   const { data, error } = await supabase.rpc('get_my_admin_status');
   if (error) throw error;
   if (!data?.enabled) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     currentUser = null;
     showAuth('این حساب در فهرست مدیران مجاز هویت نیست.');
     return false;
@@ -947,7 +947,7 @@ async function boot() {
     renderShell();
     await refreshAll();
   } catch (error) {
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     showAuth(messageOf(error));
   }
 }
