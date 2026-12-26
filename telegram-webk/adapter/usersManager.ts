@@ -416,7 +416,7 @@ export class HoviyatUsersManager {
       p_block_my_stories_from:blockMyStoriesFrom===undefined?null:Boolean(blockMyStoriesFrom)
     });
     if(error) throw error;
-    rootScope.dispatchEvent('peer_block',{
+    rootScope.dispatchEventSingle('peer_block',{
       peerId:numeric,
       blocked:blockMyStoriesFrom===undefined?Boolean(block):false,
       blockedMyStoriesFrom:blockMyStoriesFrom===undefined?undefined:Boolean(blockMyStoriesFrom)
