@@ -115,6 +115,15 @@ jobs:
           unzip -t "$APK" >/dev/null
           file "$APK"
 
+      - name: Verify packaged HOVIYAT launcher resources
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          unzip -p "$APK" resources.arsc | strings | grep -q 'hoviyat_launcher_foreground'
+          unzip -p "$APK" resources.arsc | strings | grep -q 'hoviyat_launcher_background'
+          unzip -p "$APK" resources.arsc | strings | grep -q 'app_name'
+          unzip -l "$APK" | grep -q 'res/mipmap-anydpi-v26/ic_launcher.xml'
+          unzip -l "$APK" | grep -q 'res/mipmap-anydpi-v21/ic_launcher.xml'
+
       - name: Upload original Web K HOVIYAT APK
         uses: actions/upload-artifact@v4
         with:
