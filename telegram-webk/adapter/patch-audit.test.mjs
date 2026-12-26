@@ -111,4 +111,16 @@ assert.ok(authGate.includes('signUp({') && authGate.includes('phone,'),'HOVIYAT 
 assert.ok(authGate.includes('signInWithPassword(credentials)'),'HOVIYAT login must use phone + password while preserving old email accounts');
 assert.ok(!authGate.includes('signInWithOtp') && !authGate.includes('verifyOtp'),'HOVIYAT phone auth must not implement an OTP flow');
 
+
+const privacySettings=read('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx');
+const contactsTab=read('src/components/sidebarLeft/tabs/contacts.tsx');
+const contactsList=read('src/components/sidebarLeft/contactsList.tsx');
+assert.ok(privacySettings.includes('get_my_phone_discoverability')&&privacySettings.includes('set_my_phone_discoverability'),'phone discoverability must be user-controlled in privacy settings');
+assert.ok(privacySettings.includes('HOVIYAT.PhoneDiscoveryDescription'),'phone discovery privacy description must be visible');
+assert.ok(contactsTab.includes('syncPhoneContacts()')&&contactsTab.includes('isNativePlatform'),'Android contacts sync must require an explicit native user action');
+assert.ok(contactsList.includes('hoviyat_contacts_updated'),'contacts list must refresh after an explicit phonebook sync');
+assert.ok(users.includes('async syncPhoneContacts()'),'phonebook sync must be an explicit manager method');
+assert.ok(!users.includes('await this.syncNativePhoneContacts();'),'opening the contacts list must not request phonebook permission automatically');
+assert.ok(bridge.includes("'syncPhoneContacts'"),'explicit contact sync must be exposed through manager dispatch');
+
 console.log('HOVIYAT Web K source patch audit PASS');
