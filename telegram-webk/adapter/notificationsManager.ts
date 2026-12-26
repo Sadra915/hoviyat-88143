@@ -39,7 +39,7 @@ export class HoviyatNotificationsManager {
     return threadId!==undefined?String(id)+'_'+String(Number(threadId)):String(id);
   }
 
-  private inputKey(peer:any):{bucket:NotifyBucket;key:string} {
+  private inputKey(peer:any):{bucket:NotifyBucket;key:string;peerId?:number;threadId?:number} {
     if(!peer||typeof peer!=='object') throw new Error('HOVIYAT_INVALID_NOTIFY_TARGET');
     if(peer._==='inputNotifyUsers') return {bucket:'notifyUsers',key:'notifyUsers'};
     if(peer._==='inputNotifyChats') return {bucket:'notifyChats',key:'notifyChats'};
@@ -58,7 +58,7 @@ export class HoviyatNotificationsManager {
       else if(Number.isSafeInteger(Number(input.peerId))) peerId=Number(input.peerId);
       if(!peerId||!Number.isSafeInteger(peerId)) throw new Error('HOVIYAT_INVALID_NOTIFY_TARGET');
       const threadId=peer._==='inputNotifyForumTopic'?Number(peer.top_msg_id):undefined;
-      return {bucket:peer._==='inputNotifyForumTopic'?'notifyForumTopic':'notifyPeer',key:this.keyForPeer(peerId,threadId)};
+      return {bucket:peer._==='inputNotifyForumTopic'?'notifyForumTopic':'notifyPeer',key:this.keyForPeer(peerId,threadId),peerId,threadId};
     }
     throw new Error('HOVIYAT_UNSUPPORTED_NOTIFY_TARGET:'+String(peer._));
   }
