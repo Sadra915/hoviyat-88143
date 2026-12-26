@@ -418,7 +418,7 @@ export class HoviyatUsersManager {
     if(error) throw error;
     rootScope.dispatchEventSingle('peer_block',{
       peerId:numeric,
-      blocked:blockMyStoriesFrom===undefined?Boolean(block):false,
+      blocked:Boolean(data),
       blockedMyStoriesFrom:blockMyStoriesFrom===undefined?undefined:Boolean(blockMyStoriesFrom)
     });
   }
