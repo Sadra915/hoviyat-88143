@@ -8,6 +8,7 @@ import {HoviyatNotificationsManager} from './notificationsManager';
 import {HoviyatPrivacyManager} from './privacyManager';
 import {HoviyatAccountManager} from './accountManager';
 import {HoviyatThemesManager} from './themesManager';
+import {HoviyatEconomyManager} from './economyManager';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
   readonly code='HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
@@ -21,7 +22,7 @@ export const HOVIYAT_USER_MANAGER_METHODS=[
   'getSelf','getUser','getUsers','getApiUsers','resolveUsername','resolveUserByUsername',
   'hasUser','isContact','isRegularUser','isNonContactUser','isBot','getUserStatus',
   'getUserStatusForSort','isUserOnlineVisible','getUserSearchText','getContacts',
-  'getContactsPeerIds','syncPhoneContacts','getBlocked','toggleBlock','getUserString','getUserId'
+  'getContactsPeerIds','syncPhoneContacts','getBlocked','toggleBlock','getUserString','getUserId','getHoviyatUserUuid'
 ] as const;
 
 export const HOVIYAT_DIALOG_MANAGER_METHODS={
@@ -79,6 +80,23 @@ export const HOVIYAT_APP_THEMES_METHODS=[
   'getWallPapers','getThemes','setChatWallPaper','setChatTheme','getUniqueGiftChatThemes'
 ] as const;
 
+export const HOVIYAT_APP_PAYMENT_METHODS=[
+  'getCachedStarsStatus','getStarsStatus','getStarsStatusTon','getPeerStarsStatus',
+  'getStarsTransactions','getStarsTransactionsByID','getStarsSubscriptions',
+  'getStarsTopupOptions','getStarsGiftOptions','getPremiumPromo',
+  'getPremiumGiftCodeOptions','reportPremiumPromoShown','reportPremiumPromoAccepted'
+] as const;
+
+export const HOVIYAT_APP_GIFT_METHODS=[
+  'getStarGiftOptions','getPremiumGiftOptions','getProfileGifts','getPinnedGifts',
+  'getGiftBySlug','getSavedGiftBySlug','getChatGiftNotifications',
+  'toggleChatGiftNotifications','checkCanSendGift','wrapGift','wrapGiftFromMessage'
+] as const;
+
+export const HOVIYAT_APP_BOOST_METHODS=[
+  'saveBoost','saveBoosts','getBoostsList','getMyBoosts','getBoostsStatus','applyBoost'
+] as const;
+
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
 const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
@@ -87,11 +105,15 @@ const notificationsManager=new HoviyatNotificationsManager(dialogsManager,usersM
 const privacyManager=new HoviyatPrivacyManager(hoviyatSupabase);
 const accountManager=new HoviyatAccountManager(hoviyatSupabase);
 const themesManager=new HoviyatThemesManager(hoviyatSupabase);
+const economyManager=new HoviyatEconomyManager(hoviyatSupabase);
 const methodSets=new Map<string,Set<string>>([
   ...Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)] as [string,Set<string>]),
   ['appPrivacyManager',new Set<string>(HOVIYAT_APP_PRIVACY_METHODS)],
   ['appAccountManager',new Set<string>(HOVIYAT_APP_ACCOUNT_METHODS)],
-  ['appThemesManager',new Set<string>(HOVIYAT_APP_THEMES_METHODS)]
+  ['appThemesManager',new Set<string>(HOVIYAT_APP_THEMES_METHODS)],
+  ['appPaymentsManager',new Set<string>(HOVIYAT_APP_PAYMENT_METHODS)],
+  ['appGiftsManager',new Set<string>(HOVIYAT_APP_GIFT_METHODS)],
+  ['appBoostsManager',new Set<string>(HOVIYAT_APP_BOOST_METHODS)]
 ]);
 const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
 
@@ -111,6 +133,14 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     const method=(themesManager as any)[methodName];
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
     return await method.apply(themesManager,args);
+  }
+  if(
+    (managerName==='appPaymentsManager'||managerName==='appGiftsManager'||managerName==='appBoostsManager')
+    && methodSets.get(managerName)?.has(methodName)
+  ) {
+    const method=(economyManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(economyManager,args);
   }
   if(managerName==='rootScope' && methodName==='getPremium'){
     const {data,error}=await hoviyatSupabase.rpc('get_my_economy');
