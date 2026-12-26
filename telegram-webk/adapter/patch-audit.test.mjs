@@ -58,4 +58,13 @@ assert.ok(authGate.includes('record_hoviyat_login_event'),'login must create the
 assert.ok(dialogsAdapter.includes('get_hoviyat_system_unread_count'),'service conversation unread state must come from Supabase');
 assert.ok(messageAdapter.includes('get_hoviyat_system_messages')&&messageAdapter.includes('mark_hoviyat_system_messages_read'),'service history and read state must use Supabase');
 
-console.log('HOVIYAT Web K source patch audit PASS');
+
+const locale=read('src/lang.ts');
+assert.ok(locale.includes("'AppName': 'هویت'"),'the active app name must be HOVIYAT');
+const localeValues=locale.split('\\n').filter(line=>!/^\\s*\\/\\//.test(line)).map(line=>{
+  const match=line.match(/^\\s*'[^']+'\\s*:\\s*'((?:\\\\.|[^'\\\\])*)'/);
+  return match?.[1]||'';
+});
+assert.ok(!localeValues.some(value=>/\\bTelegram\\b|telegram\\.org|t\\.me\\//i.test(value)),'user-facing English locale values must not mention Telegram or its links');
+assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build yet.'),'Telegram-only bot automation must not be presented as an active HOVIYAT feature');
+\nconsole.log('HOVIYAT Web K source patch audit PASS');
