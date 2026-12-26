@@ -14,7 +14,7 @@ const persistedKeys=new Set([
   'hiddenPinnedMessages','closedReplyKeyboards','droppedForceReplies',
   'hideChatJoinRequests','confirmedWebViews','confirmedGames',
   'hiddenSimilarChannels','birthdayContactsDismissedDayKey',
-  'dontShowPaidMessageWarningFor','notifySettings','chatThemes'
+  'dontShowPaidMessageWarningFor','notifySettings','chatThemes','chatWallpapers'
 ]);
 
 function safeStateValue(value:unknown):boolean {
