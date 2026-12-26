@@ -5,9 +5,9 @@
 
 - مخزن: `Sadra915/hoviyat-88143`
 - شاخه: `hoviyat-economy-notifications`
-- آخرین commit build‌شده و بررسی‌شده در این به‌روزرسانی: `7d38009a94b37a46c84aac8a29ec4bb810479701`
+- آخرین commit Web K بررسی‌شده: `447a8de95b03d0b5c367ef577dba3d489de1240e`
 - upstream Web K: `9d427e76a688569596e495ab43873bf05513c45e`
-- Web K CI: [run #104](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308281) موفق؛ APK [run #34](https://github.com/Sadra915/hoviyat-88143/actions/runs/51939308226) موفق
+- Web K CI: [run #108](https://github.com/Sadra915/hoviyat-88143/actions/runs/51940134691) موفق؛ APK [run #38](https://github.com/Sadra915/hoviyat-88143/actions/runs/51940134711) در حال نهایی‌سازی در زمان ثبت این سند
 - PR #1: Draft، باز و ادغام‌نشده
 - وضعیت visibility از GitHub API: Public؛ هیچ تغییری در visibility انجام نشده است.
 
@@ -103,3 +103,12 @@ ZIP قدیمی بارگذاری‌شده ۵۸ Manager و ۹۷۳ قرارداد �
 - `langSign` شامل Sign in to HOVIYAT و متن QR HOVIYAT است.
 - `langPack` در formatter ترجمهٔ دریافت‌شده، Telegram و مقصدهای Telegram را در متن نمایشی به HOVIYAT/no-link تبدیل می‌کند.
 - با این وجود، presence strings و identifiers فنی upstream در باندل باقی می‌مانند؛ حفظ آن‌ها برای سازگاری و انتساب کد لازم است.
+
+## به‌روزرسانی آداپتور اعلان‌ها — ۲۶ دسامبر ۲۰۲۶
+
+- `telegram-webk/adapter/notificationsManager.ts` اضافه شد و از `managerBridge` فراخوانی می‌شود.
+- ترجیحات mute، sound off، تنظیمات عمومی کاربران/گروه‌ها/کانال‌ها، تنظیم per-peer و thread/topic در `notifySettings` حساب کاربر ذخیره می‌شوند؛ کلید state از قبل در allowlist و RLS محافظت می‌شد.
+- تست‌های Unit و TypeScript در Web K Build #108 موفق شدند؛ Vite و verification خروجی نیز موفق بود.
+- این feature ترجیح اعلان را ذخیره می‌کند؛ Web Push/Native FCM و تحویل اعلان در background موضوع جداگانه است.
+- topic id mapping هنوز نیازمند تست E2E با topicهای واقعی است؛ در تست فعلی، کلید topic با شناسهٔ ورودی ذخیره می‌شود.
+- APK مبتنی بر همین head: [run #38](https://github.com/Sadra915/hoviyat-88143/actions/runs/51940134711) در زمان نوشتن این سند هنوز در مرحلهٔ Gradle بود؛ APK #34 قبلی Build #104 کامل و سالم بود.
