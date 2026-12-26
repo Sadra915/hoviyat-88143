@@ -94,6 +94,7 @@ jobs:
           test -f dist-app/index.html
           grep -q '<title>هویت</title>' dist-app/index.html
           npx cap add android
+          node scripts/patch-android-contacts.mjs
 
       - name: Configure HOVIYAT Android deep links
         run: node scripts/patch-android-deeplink.mjs
