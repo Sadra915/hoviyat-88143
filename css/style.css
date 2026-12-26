@@ -152,6 +152,8 @@ html[data-theme="dark"] .auth-tabs{background:#181818;}
 .auth-tab{flex:1;padding:9px;border-radius:100px;font-size:.85rem;color:var(--text-mid);transition:all var(--dur) var(--ease);position:relative;overflow:hidden;}
 .auth-tab.active{background:var(--orange);color:#fff;font-weight:700;}
 .auth-form{display:flex;flex-direction:column;gap:12px;animation:fadeIn .25s var(--ease);}
+.auth-view [hidden]{display:none!important;}
+#phoneVerificationTarget{display:block;color:var(--orange);font-size:.92rem;margin:6px 0 14px;}
 @keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
 .auth-form input{
   padding:13px 16px;border-radius:var(--radius-md);border:1.5px solid rgba(46,46,46,.10);
