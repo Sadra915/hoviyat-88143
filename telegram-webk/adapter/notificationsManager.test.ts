@@ -20,10 +20,10 @@ describe('HOVIYAT notifications preferences',()=>{
     manager=new HoviyatNotificationsManager({isBroadcast:(id:number)=>id===-9});
   });
 
-  it('uses the account-specific defaults until settings are changed',()=>{
+  it('uses the account-specific defaults until settings are changed',async()=>{
     expect(manager.isMuted(manager.getNotifySettings({_:'inputNotifyUsers'}))).toBe(false);
     expect(manager.isPeerLocalMuted({peerId:42})).toBe(false);
-    expect(manager.isPeerSoundOff({peerId:42})).resolves.toBe(false);
+    await expect(manager.isPeerSoundOff({peerId:42})).resolves.toBe(false);
   });
 
   it('stores per-peer mute and applies it only to that peer',async()=>{
