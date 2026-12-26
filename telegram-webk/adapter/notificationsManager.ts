@@ -139,17 +139,18 @@ export class HoviyatNotificationsManager {
     return peerId>0?'notifyUsers':this.dialogs.isBroadcast(peerId)?'notifyBroadcasts':'notifyChats';
   }
 
-  private peerExists(peerId:number):boolean {
+  private async peerExists(peerId:number):Promise<boolean> {
     if(peerId>0) {
-      const user=this.users?.getUser(peerId) as any;
+      const user=await this.users?.getUser(peerId) as any;
       return !!user && !user.pFlags?.deleted;
     }
     const chat=this.dialogs.getChat?.(peerId) as any;
     return !!chat && chat._!=='chatForbidden' && chat._!=='channelForbidden' && !chat.pFlags?.deactivated;
   }
 
-  private exceptionsFor(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):Array<{peerId:number;muted:boolean}> {
-    const selfId=Number((rootScope as any).myId || (rootScope as any).peerId || 0);
+  private async exceptionsFor(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):Promise<Array<{peerId:number;muted:boolean}>> {
+    const self=await this.users?.getSelf?.().catch(()=>undefined);
+    const selfId=Number(self?.id||0);
     const entries=Object.entries(this.state().notifyPeer||{});
     const result:Array<{peerId:number;muted:boolean}>=[];
     for(const [key,value] of entries) {
@@ -157,14 +158,15 @@ export class HoviyatNotificationsManager {
       const settings=value as PeerNotifySettings;
       if(!Number.isSafeInteger(peerId)||peerId===0||peerId===selfId||key.includes('_')) continue;
       if(this.notifyBucketForPeer(peerId)!==bucket||settings?.mute_until===undefined) continue;
-      if(!this.peerExists(peerId)) continue;
+      if(!await this.peerExists(peerId)) continue;
       result.push({peerId,muted:this.isMuted(settings)});
     }
     return result;
   }
 
-  private dispatchExceptions(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):void {
-    rootScope.dispatchEvent('notify_exceptions',{key:bucket,exceptions:this.exceptionsFor(bucket)});
+  private async dispatchExceptions(bucket:'notifyUsers'|'notifyChats'|'notifyBroadcasts'):Promise<void> {
+    const exceptions=await this.exceptionsFor(bucket);
+    rootScope.dispatchEvent('notify_exceptions',{key:bucket,exceptions});
   }
 
   private async persistAndDispatch(peer:any,settings:any):Promise<void> {
@@ -184,7 +186,7 @@ export class HoviyatNotificationsManager {
         notify_settings:clone(replacement)
       });
       if(peerId!==undefined&&bucket==='notifyPeer') {
-        void this.dispatchExceptions(this.notifyBucketForPeer(peerId));
+        await this.dispatchExceptions(this.notifyBucketForPeer(peerId));
       }
     }
   }
@@ -240,7 +242,7 @@ export class HoviyatNotificationsManager {
     const ctor=typeof inputKey==='string'?inputKey:inputKey?._;
     const bucket=ctor==='inputNotifyUsers'?'notifyUsers':ctor==='inputNotifyChats'?'notifyChats':ctor==='inputNotifyBroadcasts'?'notifyBroadcasts':undefined;
     if(!bucket) throw new Error('HOVIYAT_INVALID_NOTIFY_EXCEPTION_TYPE');
-    return this.exceptionsFor(bucket);
+    return await this.exceptionsFor(bucket);
   }
 
   async resetPeersNotifySettings(peerIds:number[]):Promise<void> {
@@ -269,7 +271,7 @@ export class HoviyatNotificationsManager {
         peer:this.toPeerUpdate(peer),
         notify_settings:{_:'peerNotifySettings'}
       });
-      this.dispatchExceptions(this.notifyBucketForPeer(id));
+      await this.dispatchExceptions(this.notifyBucketForPeer(id));
     }
   }
 
