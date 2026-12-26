@@ -64,7 +64,7 @@ assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange 
 assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID')&&avatar.includes('HOVIYAT_SERVICE_LOGO'),'service avatar must render the bundled HOVIYAT logo');
 assert.ok(bundledLogo.includes('#f47721')&&bundledLogo.includes('>ه</text>'),'bundled HOVIYAT logo SVG must exist inside the Vite source graph');
 assert.ok(authGate.includes('record_hoviyat_login_event'),'login must create the HOVIYAT system event');
-assert.ok(authGate.includes('signInAnonymously'),'first-run identity must be created silently by Supabase Auth');
+assert.ok(authGate.includes("functions.invoke('hoviyat-device-auth'"),'first-run identity must be created silently by the server bootstrap function');
 assert.ok(authGate.includes('sync_hoviyat_device_session'),'silent account must register a device session');
 assert.ok(!authGate.includes('verifyOtp')&&!authGate.includes('signInWithPassword')&&!authGate.includes('createPasswordPhoneAccount'),'the original UI must not show phone OTP or password verification');
 
