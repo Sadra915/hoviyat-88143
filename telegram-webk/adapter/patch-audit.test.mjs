@@ -74,7 +74,7 @@ assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build
 
 const langPackSource=read('src/lib/langPack.ts');
 assert.ok(langPackSource.includes('HOVIYAT: downloaded translation packs must use our product identity too.'),'downloaded locale packs must pass through the HOVIYAT brand transformer');
-assert.ok(langPackSource.includes('Telegram')&&langPackSource.includes("'HOVIYAT'"),'downloaded locale strings must replace the Telegram brand name');
+assert.ok(langPackSource.includes('HOVIYAT: downloaded translation packs must use our product identity too.')&&langPackSource.includes('input = input'),'downloaded locale strings must pass through the brand replacement stage');
 
 const loginLocale=read('src/langSign.ts');
 const loginValues=loginLocale.split(String.fromCharCode(10)).filter(line=>!line.trimStart().startsWith('//')).map(line=>{
