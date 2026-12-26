@@ -98,13 +98,17 @@ export class HoviyatUsersManager {
 
   constructor(private readonly supabase: SupabaseClient) {}
 
-  private async syncNativePhoneContacts(): Promise<void> {
-    if(typeof window === 'undefined') return;
+  private async syncNativePhoneContacts(): Promise<number> {
+    if(typeof window === 'undefined') return 0;
     const capacitor=(window as any).Capacitor;
-    if(!capacitor?.isNativePlatform?.()) return;
+    if(!capacitor?.isNativePlatform?.()) return 0;
     const nativeContacts=capacitor?.Plugins?.HoviyatContacts;
-    if(typeof nativeContacts?.getContacts !== 'function') return;
-    if(Date.now()-this.lastPhonebookSyncAt < PHONEBOOK_SYNC_INTERVAL_MS) return;
+    if(typeof nativeContacts?.getContacts !== 'function') {
+      throw new Error('HOVIYAT_NATIVE_CONTACTS_PLUGIN_UNAVAILABLE');
+    }
+    if(Date.now()-this.lastPhonebookSyncAt < PHONEBOOK_SYNC_INTERVAL_MS) {
+      return 0;
+    }
 
     const result=await nativeContacts.getContacts();
     const byPhone=new Map<string,DevicePhoneContact>();
@@ -118,13 +122,20 @@ export class HoviyatUsersManager {
       if(byPhone.size>=500) break;
     }
 
+    let matchCount=0;
     if(byPhone.size) {
-      const {error}=await this.supabase.rpc('match_hoviyat_phone_contacts',{
+      const {data,error}=await this.supabase.rpc('match_hoviyat_phone_contacts',{
         p_contacts:[...byPhone.values()]
       });
       if(error) throw error;
+      matchCount=Array.isArray(data) ? data.length : 0;
     }
     this.lastPhonebookSyncAt=Date.now();
+    return matchCount;
+  }
+
+  async syncPhoneContacts(): Promise<number> {
+    return await this.syncNativePhoneContacts();
   }
 
   private getHoviyatSystemUser(): MTUser.user {
@@ -313,7 +324,6 @@ export class HoviyatUsersManager {
   }
 
   async getContacts(query = '', includeSaved = false, sortBy: 'name' | 'online' | 'none' | 'rating' = 'name'): Promise<number[]> {
-    await this.syncNativePhoneContacts();
     const ownerId = await this.currentUserUuid();
     const {data, error} = await this.supabase
       .from('hoviyat_contacts')
