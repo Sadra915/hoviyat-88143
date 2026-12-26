@@ -216,17 +216,17 @@ export class HoviyatEconomyManager {
   }
 
   async getStarsGiftOptions(_userId?:number):Promise<any[]> {
-    const {data,error}=await this.supabase.rpc('get_hoviyat_gift_catalog');
+    const {data,error}=await this.supabase.rpc('get_hoviyat_stars_packages');
     if(error) throw error;
-    return asArray<GiftRow>(data).map(item=>({
+    return asArray<StarsPackage>(data).map(item=>({
       _:'starsGiftOption',
       pFlags:{},
-      stars:String(item.price_stars),
+      stars:String(item.stars_amount),
+      store_product:item.package_key,
       currency:'XTR',
-      amount:String(item.price_stars),
-      hoviyat_gift_key:item.gift_key,
-      title:item.title,
-      emoji:item.emoji
+      amount:String(item.price_minor??0),
+      hoviyat_package_key:item.package_key,
+      hoviyat_price_label:item.price_label||'استارز از موجودی هویت منتقل می‌شود'
     }));
   }
 
@@ -301,6 +301,7 @@ export class HoviyatEconomyManager {
         hoviyat_emoji:item.emoji,
         hoviyat_asset_path:item.asset_path||undefined,
         hoviyat_animation_path:item.animation_path||undefined,
+        hoviyat_animation_asset:item.rarity==='epic'?'Gift12':item.rarity==='rare'?'Gift6':'Gift3',
         hoviyat_background_path:item.background_path||undefined,
         hoviyat_rarity:item.rarity||'common'
       },
