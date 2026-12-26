@@ -225,6 +225,7 @@ export class HoviyatThemesManager {
 
     const state=structuredClone(this.chatWallpaperState());
     if(options.revert||!wallPaper) delete state[String(id)];
+    else if(wallPaper._==='wallPaperNoFile') state[String(id)]={...NO_WALLPAPER};
     else state[String(id)]={
       _: 'wallPaper',
       id:wallPaper.id,
