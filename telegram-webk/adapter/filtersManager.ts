@@ -128,7 +128,7 @@ export class HoviyatFiltersManager {
       const order=[0,1,saved.id,...all.map((f)=>f.id)];
       await this.updateDialogFiltersOrder(order);
     } else {
-      rootScope.dispatchEvent('filter_new',saved);
+      (rootScope as any).dispatchEvent('filter_new',saved);
     }
     return saved;
   }
@@ -145,11 +145,11 @@ export class HoviyatFiltersManager {
     }
     await dispatchHoviyatStateManager('pushToState',['filtersArr',next]);
     if(remove) {
-      rootScope.dispatchEvent('filter_delete',previous||{id});
+      (rootScope as any).dispatchEvent('filter_delete',previous||{id});
       return undefined;
     }
     const saved=next.find((f)=>f.id===id)!;
-    rootScope.dispatchEvent(previous?'filter_update':'filter_new',saved);
+    (rootScope as any).dispatchEvent(previous?'filter_update':'filter_new',saved);
     if(prepend) {
       await this.updateDialogFiltersOrder([0,1,id,...next.filter((f)=>f.id!==id).map((f)=>f.id)]);
     }
@@ -164,7 +164,7 @@ export class HoviyatFiltersManager {
     for(const filter of all) if(!sorted.some((f)=>f.id===filter.id)) sorted.push(filter);
     sorted.forEach((f,index)=>{f.localId=index+2;});
     await dispatchHoviyatStateManager('pushToState',['filtersArr',sorted]);
-    rootScope.dispatchEvent('filter_order',[0,1,...sorted.map((f)=>f.id)]);
+    (rootScope as any).dispatchEvent('filter_order',[0,1,...sorted.map((f)=>f.id)]);
   }
 
   getOutputDialogFilter(filter:any):DialogFilterLike {
