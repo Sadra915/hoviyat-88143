@@ -2,7 +2,14 @@ import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 import rootScope from '@lib/rootScope';
 import type {MyDialogFilter} from '@lib/storages/filters';
 
-type DialogFilterLike = MyDialogFilter;
+type DialogFilterLike = Omit<MyDialogFilter,'id'|'pFlags'|'title'|'includePeerIds'|'pinnedPeerIds'> & {
+  id:number;
+  title:{_:'textWithEntities';text:string;entities:any[]};
+  pFlags:Record<string,boolean|undefined>;
+  includePeerIds:number[];
+  excludePeerIds:number[];
+  pinnedPeerIds:number[];
+};
 
 
 const emptyFilter=(id:number,flag:string,localId:number):DialogFilterLike=>({
