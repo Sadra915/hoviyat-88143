@@ -55,43 +55,66 @@ export async function signInWithGoogle() {
   return data;
 }
 
-export async function signUp({ email, password, username, displayName }) {
+const PHONE_DIGIT_MAP = {
+  "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9",
+  "٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9",
+};
+
+export function normalizePhone(value) {
+  let phone = String(value || "").replace(/[۰-۹٠-٩]/g, digit => PHONE_DIGIT_MAP[digit] || digit)
+    .trim().replace(/[\s().-]/g, "");
+  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
+  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+    throw new Error("شماره را با کد کشور وارد کن؛ مثال: +98912XXXXXXX");
+  }
+  return phone;
+}
+
+export async function signUp({ phone, password, username, displayName }) {
+  const normalizedPhone = normalizePhone(phone);
   const uname = username.trim().toLowerCase();
   if (!validateUsername(uname)) {
     throw new Error("شناسه کاربری باید ۳ تا ۲۰ حرف/عدد انگلیسی کوچک یا _ باشد.");
   }
+  if (String(password || "").length < 8) {
+    throw new Error("رمز عبور باید حداقل ۸ نویسه باشد.");
+  }
 
   const { data, error } = await supabase.auth.signUp({
-    email,
+    phone: normalizedPhone,
     password,
     options: {
-      data: {
-        username: uname,
-        display_name: displayName || uname,
-      },
+      data: { username: uname, display_name: displayName || uname },
     },
   });
   if (error) {
-    if (error.code === "23505" || /duplicate|unique/i.test(error.message || "")) {
-      throw new Error("این شناسه کاربری قبلاً گرفته شده است.");
+    if (error.code === "23505" || /duplicate|unique|phone.*exists/i.test(error.message || "")) {
+      throw new Error("این شماره تلفن یا شناسه کاربری قبلاً استفاده شده است.");
+    }
+    if (/phone_provider_disabled/i.test(error.message || "")) {
+      throw new Error("ورود با شماره تلفن هنوز در تنظیمات Auth پروژه Supabase فعال نشده است.");
     }
     throw error;
   }
   const user = data.user;
-  if (!user) throw new Error("ثبت‌نام انجام شد؛ لطفاً ایمیل خود را برای تایید حساب بررسی کنید.");
-
-  return { uid: user.id, email: user.email };
+  if (!user) throw new Error("ساخت حساب هویت ناموفق بود.");
+  if (!data.session) {
+    throw new Error("حساب ایجاد شد، اما Phone Confirmations در Supabase روشن است. برای ورود بدون OTP باید تأیید شماره در Auth خاموش شود.");
+  }
+  return { uid: user.id, phone: user.phone || normalizedPhone };
 }
 
-export async function logIn(email, password) {
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email, password,
-  });
+export async function logIn(identifier, password) {
+  const value = String(identifier || "").trim();
+  const credentials = value.includes("@")
+    ? { email: value.toLowerCase(), password }
+    : { phone: normalizePhone(value), password };
+  const { data, error } = await supabase.auth.signInWithPassword(credentials);
   if (error) throw error;
   await supabase.from("profiles")
     .update({ online: true, last_seen_at: new Date().toISOString() })
     .eq("id", data.user.id);
-  return { uid: data.user.id, email: data.user.email };
+  return { uid: data.user.id, email: data.user.email, phone: data.user.phone };
 }
 
 export async function logOut() {
@@ -124,7 +147,7 @@ export function watchAuth(callback) {
     const uid = session?.user?.id || null;
     if (uid === lastUid) return;
     lastUid = uid;
-    callback(session ? { uid: session.user.id, email: session.user.email } : null);
+    callback(session ? { uid: session.user.id, email: session.user.email, phone: session.user.phone } : null);
   });
   return () => sub.subscription.unsubscribe();
 }
