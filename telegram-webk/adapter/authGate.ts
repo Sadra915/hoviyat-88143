@@ -31,32 +31,60 @@ function normalizePhone(value:string):string {
   return phone;
 }
 
-async function phoneLoginAlias(phone:string):Promise<string> {
-  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(normalizePhone(phone)));
-  const hex=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('');
-  return hex+'@accounts.hoviyat.invalid';
+async function phoneLoginEmail(phone:string):Promise<string> {
+  const digest=await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode('HOVIYAT_PHONE_LOGIN_V1:'+normalizePhone(phone))
+  );
+  const hash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  return 'p'+hash+'@login.hoviyat.invalid';
 }
 
-function isPasswordPhoneAccount(user:any):boolean {
-  return user?.app_metadata?.hoviyat_phone_login===true
-    && typeof user.email==='string'
-    && user.email.endsWith('@accounts.hoviyat.invalid');
+async function getPhoneLoginIdentity():Promise<{phone:string;phone_verified:boolean;phone_discoverable:boolean}> {
+  const {data,error}=await hoviyatSupabase.rpc('get_my_phone_login_identifier');
+  if(error) throw error;
+  const row=Array.isArray(data)?data[0]:data;
+  if(!row?.phone) throw new Error('شناسهٔ شماره برای این حساب ثبت نشده است.');
+  return row;
 }
 
-function isLegacyVerifiedPhoneAccount(user:any,phone?:string):boolean {
-  return Boolean(user?.phone&&user?.phone_confirmed_at&&(!phone||user.phone===phone));
+async function isPasswordPhoneAccount(user:any,expectedPhone?:string):Promise<boolean> {
+  if(typeof user?.email!=='string'||!user.email.endsWith('@login.hoviyat.invalid')) return false;
+  try {
+    const identity=await getPhoneLoginIdentity();
+    const phone=normalizePhone(identity.phone);
+    if(expectedPhone&&phone!==normalizePhone(expectedPhone)) return false;
+    return user.email===await phoneLoginEmail(phone) && identity.phone_verified===false;
+  } catch {
+    return false;
+  }
 }
 
 async function createPasswordPhoneAccount(phone:string,password:string,username:string,displayName:string):Promise<void> {
-  const response=await fetch(hoviyatSupabase.supabaseUrl+'/functions/v1/hoviyat-password-auth',{
-    method:'POST',
-    headers:{'Content-Type':'application/json',apikey:hoviyatSupabase.supabaseKey},
-    body:JSON.stringify({action:'signup',phone,password,username,display_name:displayName})
+  const {data,error}=await hoviyatSupabase.functions.invoke('hoviyat-auth',{
+    body:{
+      action:'signup',
+      phone:normalizePhone(phone),
+      password,
+      username,
+      displayName
+    }
   });
-  let payload:any={};
-  try{payload=await response.json();}catch{}
-  if(!response.ok||!payload.ok) throw new Error(payload.message||'ساخت حساب ممکن نشد. شماره یا شناسه ممکن است قبلاً استفاده شده باشد.');
+  if(error) throw new Error(error.message||'ساخت حساب هویت انجام نشد.');
+  if(!data?.access_token||!data?.refresh_token) throw new Error(data?.message||'پاسخ ساخت حساب معتبر نیست.');
+  const {data:sessionData,error:sessionError}=await hoviyatSupabase.auth.setSession({
+    access_token:data.access_token,
+    refresh_token:data.refresh_token
+  });
+  if(sessionError||!sessionData.session) throw new Error('حساب ساخته شد، اما نشست ورود برقرار نشد.');
+  const identity=await getPhoneLoginIdentity();
+  if(normalizePhone(identity.phone)!==normalizePhone(phone)||identity.phone_verified!==false){
+    await hoviyatSupabase.auth.signOut({scope:'local'});
+    throw new Error('نگاشت امن شمارهٔ ورود تأیید نشد؛ حساب وارد برنامه نشد.');
+  }
+  await finishLogin(sessionData.user);
 }
+
 
 async function syncHoviyatDeviceSession():Promise<string> {
   const ua=navigator.userAgent||'';
@@ -117,23 +145,23 @@ async function finishLogin(user:any):Promise<void> {
 }
 
 async function signInWithPhoneIdentifier(phone:string,password:string):Promise<any> {
-  const alias=await phoneLoginAlias(phone);
+  const normalized=normalizePhone(phone);
+  const alias=await phoneLoginEmail(normalized);
   const aliasResult=await hoviyatSupabase.auth.signInWithPassword({email:alias,password});
   if(!aliasResult.error&&aliasResult.data.session){
-    if(!isPasswordPhoneAccount(aliasResult.data.user)){
+    if(!await isPasswordPhoneAccount(aliasResult.data.user,normalized)){
       await hoviyatSupabase.auth.signOut({scope:'local'});
-      throw new Error('اطلاعات ورود معتبر نیست.');
+      throw new Error('شناسهٔ شماره با حساب ورود مطابقت ندارد.');
     }
     await finishLogin(aliasResult.data.user);
     return aliasResult.data.user;
   }
 
-  // Existing confirmed phone-auth accounts remain backward compatible.
-  const legacy=await hoviyatSupabase.auth.signInWithPassword({phone,password});
+  const legacy=await hoviyatSupabase.auth.signInWithPassword({phone:normalized,password});
   if(legacy.error) throw new Error('شماره تلفن یا رمز عبور اشتباه است.');
-  if(!legacy.data.session||!isLegacyVerifiedPhoneAccount(legacy.data.user,phone)){
+  if(!legacy.data.session||!isLegacyVerifiedPhoneAccount(legacy.data.user,normalized)){
     await hoviyatSupabase.auth.signOut({scope:'local'});
-    throw new Error('این حساب قدیمی شمارهٔ تأییدنشده دارد و بدون اثبات مالکیت قابل انتقال نیست. برای بازیابی با پشتیبانی هویت تماس بگیر.');
+    throw new Error('این حساب قدیمی شمارهٔ تأییدنشده دارد. در هویت کد OTP نداریم و انتقال آن بدون اثبات مالکیت مجاز نیست.');
   }
   await finishLogin(legacy.data.user);
   return legacy.data.user;
@@ -146,7 +174,7 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
   if(sessionData.session){
     const {data:userData,error:userError}=await hoviyatSupabase.auth.getUser();
     if(userError) throw userError;
-    if(isPasswordPhoneAccount(userData.user)||isLegacyVerifiedPhoneAccount(userData.user)){
+    if(isLegacyVerifiedPhoneAccount(userData.user)||await isPasswordPhoneAccount(userData.user)){
       await syncHoviyatDeviceSession();
       startHoviyatSessionHeartbeat();
       await recordHoviyatLoginEvent();
@@ -219,7 +247,6 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
         const handle=username.value.trim().toLowerCase();
         if(!/^[a-z0-9_]{3,20}$/.test(handle)) throw new Error('شناسه باید ۳ تا ۲۰ نویسه و شامل حروف کوچک انگلیسی، عدد یا _ باشد.');
         await createPasswordPhoneAccount(phone,password,handle,displayName.value.trim()||handle);
-        await signInWithPhoneIdentifier(phone,password);
         location.reload();
         return;
       }
