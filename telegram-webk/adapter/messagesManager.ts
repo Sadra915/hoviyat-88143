@@ -3,6 +3,7 @@ import type {Message,Peer} from '@layer';
 import type {HoviyatUsersManager} from './usersManager';
 import type {HoviyatDialogsManager} from './dialogsManager';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
+import rootScope from '@lib/rootScope';
 
 type ConversationInfo={kind:'user'|'group'|'channel'|'system';entityUuid:string};
 type SystemMessageRow={message_id:number|string;event_id:string;title:string;body:string;created_at:string;read_at:string|null;event_type:string};
@@ -43,6 +44,10 @@ export class HoviyatMessagesManager {
   private loadedHistory=new Map<number,{count:number;isEnd:boolean}>();
   private selfUuid?:string;
   private selfPeerId?:number;
+  private realtimeChannels=new Map<number,any>();
+  private realtimeRefreshTimers=new Map<number,ReturnType<typeof setTimeout>>();
+  private realtimeRefreshInFlight=new Set<number>();
+  private realtimeRefreshPending=new Set<number>();
 
   constructor(
     private readonly supabase:SupabaseClient,
@@ -104,6 +109,57 @@ export class HoviyatMessagesManager {
     return info.kind==='channel'
       ? {kind:'channel',conversationKey:info.entityUuid,rows:(data||[]) as ChannelPostRow[]}
       : {kind:'group',conversationKey:info.entityUuid,rows:(data||[]) as GroupMessageRow[]};
+  }
+
+  private async ensureRealtimeSubscription(peerId:number,kind:'chat'|'group'|'channel',conversationKey:string):Promise<void> {
+    if(this.realtimeChannels.has(peerId)) return;
+    const {uuid}=await this.getSelf();
+    const table=kind==='chat'?'chat_messages':kind==='group'?'group_messages':'channel_posts';
+    const column=kind==='chat'?'chat_id':kind==='group'?'group_id':'channel_id';
+    const channel=this.supabase
+      .channel('hoviyat-messages:'+uuid+':'+peerId)
+      .on('postgres_changes',{
+        event:'*',
+        schema:'public',
+        table,
+        filter:column+'=eq.'+conversationKey
+      },()=>this.scheduleRealtimeRefresh(peerId))
+      .subscribe((status:string)=>{
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT') {
+          console.warn('[HOVIYAT] Realtime subscription unavailable:',table,peerId,status);
+        }
+      });
+    this.realtimeChannels.set(peerId,channel);
+  }
+
+  private scheduleRealtimeRefresh(peerId:number):void {
+    const current=this.realtimeRefreshTimers.get(peerId);
+    if(current) clearTimeout(current);
+    const timer=setTimeout(()=>{
+      this.realtimeRefreshTimers.delete(peerId);
+      void this.refreshPeerFromRealtime(peerId);
+    },100);
+    this.realtimeRefreshTimers.set(peerId,timer);
+  }
+
+  private async refreshPeerFromRealtime(peerId:number):Promise<void> {
+    if(this.realtimeRefreshInFlight.has(peerId)) {
+      this.realtimeRefreshPending.add(peerId);
+      return;
+    }
+    this.realtimeRefreshInFlight.add(peerId);
+    try {
+      await this.getHistory({peerId,limit:100});
+      await this.dialogs.refreshFromSupabase();
+      rootScope.dispatchEvent('history_reload',peerId as any);
+      const dialog=this.dialogs.getDialogOnly(peerId);
+      if(dialog) rootScope.dispatchEvent('dialogs_multiupdate',new Map([[peerId,{dialog}]]) as any);
+    } catch(error) {
+      console.warn('[HOVIYAT] Realtime message refresh failed:',peerId,error instanceof Error?error.message:String(error));
+    } finally {
+      this.realtimeRefreshInFlight.delete(peerId);
+      if(this.realtimeRefreshPending.delete(peerId)) this.scheduleRealtimeRefresh(peerId);
+    }
   }
 
   private async getBeforeTimestamp(peerId:number,messageId:number):Promise<string|undefined> {
@@ -415,7 +471,8 @@ export class HoviyatMessagesManager {
     const before=Number(options?.offsetId)>0 && Number(options?.addOffset)<=0
       ? await this.getBeforeTimestamp(peerId,Number(options.offsetId))
       : undefined;
-    const {rows}=await this.getRows(peerId,limit,before);
+    const {kind,conversationKey,rows}=await this.getRows(peerId,limit,before);
+    await this.ensureRealtimeSubscription(peerId,kind,conversationKey);
     const [messageIds,senderIds]=await Promise.all([
       this.resolveMessageIds(peerId,rows),
       this.resolveSenderPeerIds(rows)
