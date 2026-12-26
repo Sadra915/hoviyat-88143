@@ -403,6 +403,15 @@ export class HoviyatEconomyManager {
       .range(Math.max(0,Number.parseInt(params.offset||'0',10)||0),Math.max(0,Number.parseInt(params.offset||'0',10)||0)+limit-1);
     if(error) throw error;
     const catalog=await this.getGiftCatalog();
+    const senderUuids=[...new Set(asArray<any>(data).map(row=>String(row.sender_id)).filter(Boolean))];
+    const senderMap=new Map<string,number>();
+    if(senderUuids.length) {
+      const {data:senderRows,error:senderError}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+        p_entity_type:'user',p_entity_ids:senderUuids
+      });
+      if(senderError) throw senderError;
+      for(const row of asArray<any>(senderRows)) senderMap.set(String(row.entity_uuid),Number(row.peer_id));
+    }
     const gifts=asArray<any>(data).flatMap(row=>{
       const item=catalog.find(g=>g.gift_key===row.gift_key);
       if(!item) return [];
@@ -411,11 +420,11 @@ export class HoviyatEconomyManager {
       gift.raw.hoviyat_sender_id=row.sender_id;
       gift.raw.hoviyat_note=row.note;
       gift.raw.hoviyat_received_at=unix(row.created_at);
-      const senderPeer=Number(await this.getUuidPeerId(String(row.sender_id)).catch(()=>0));
+      const senderPeer=senderMap.get(String(row.sender_id));
       gift.saved={
         _:'savedStarGift',
         pFlags:{unsaved:true},
-        from_id:senderPeer>0?{_:'peerUser',user_id:senderPeer}:{_:'peerUser',user_id:Number(params.peerId)},
+        from_id:senderPeer?{_:'peerUser',user_id:senderPeer}:{_:'peerUser',user_id:Number(params.peerId)},
         date:unix(row.created_at),
         gift:gift.raw,
         msg_id:0,
@@ -490,24 +499,23 @@ export class HoviyatEconomyManager {
     });
     if(error) throw error;
     const count=Math.max(0,Number(data?.active_boosts||0));
+    const mine=await this.getMyBoosts();
+    const mySlots=asArray<any>(mine.my_boosts)
+      .filter(item=>Number(item.peer_id)===Number(peerId))
+      .map(item=>Number(item.slot));
     return {
       _:'premium.boostsStatus',
       pFlags:{},
-      level:count>0?1:0,
+      level:count,
       current_level_boosts:count,
       boosts:count,
-      gift_boosts:0,
-      boost_url:'',
-      my_boost_slots:[]
+      boost_until:data?.boost_until||undefined,
+      my_boost_slots:mySlots
     };
   }
 
   async getBoostsList(options:{peerId:number;limit?:number;offset?:string;gifts?:boolean}):Promise<any> {
     const {targetId,targetType}=await this.getTargetForPeer(options.peerId);
-    const {data,error}=await this.supabase.rpc('get_hoviyat_target_boost_status',{
-      p_target_type:targetType,p_target_id:targetId
-    });
-    if(error) throw error;
     const offset=Math.max(0,Number.parseInt(options.offset||'0',10)||0);
     const {data,error}=await this.supabase.rpc('get_hoviyat_target_boosts',{
       p_target_type:targetType,p_target_id:targetId,
