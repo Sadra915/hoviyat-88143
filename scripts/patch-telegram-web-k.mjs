@@ -562,6 +562,29 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   return source;
 });
 
+
+patch('src/components/sidebarLeft/tabs/session.tsx', 'hide call and secret-chat toggles without HOVIYAT native service infrastructure', (source) => {
+  const component = "  const authorization = () => tab.payload.authorization;";
+  if(!source.includes(component)) throw new Error('Session tab authorization anchor changed upstream.');
+  source = source.replace(component, component + "\n  const isHoviyatMode = import.meta.env.VITE_HOVIYAT_MODE === 'true';");
+
+  const open = "      <Section name=\\"AuthSessions.View.AcceptTitle\\">";
+  const close = [
+    "      </Section>",
+    "",
+    "      <Show when={canTerminate()}>"
+  ].join('\n');
+  if(!source.includes(open) || !source.includes(close)) {
+    throw new Error('Session call/secret-chat settings section changed upstream.');
+  }
+  source = source.replace(open, "      <Show when={!isHoviyatMode}>\n" + open);
+  source = source.replace(close, "      </Section>\n      </Show>\n\n      <Show when={canTerminate()}>");
+  if(!source.includes('<Show when={!isHoviyatMode}>') || !source.includes('AuthSessions.View.AcceptIncomingCalls')) {
+    throw new Error('HOVIYAT session transport controls were not safely gated.');
+  }
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/contacts.tsx', 'request Android phonebook access only after an explicit sync tap', (source) => {
   const marker = "import ContactsList from '@components/sidebarLeft/contactsList';";
   if(!source.includes(marker)) throw new Error('Contacts tab import anchor changed upstream.');
