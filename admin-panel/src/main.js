@@ -218,14 +218,13 @@ async function renderUsers(panel) {
     results.innerHTML = '<div class="empty">در حال جستجو…</div>';
     try {
       const qPhone = q.replace(/[۰-۹٠-٩]/g, digit => '۰۱۲۳۴۵۶۷۸۹'.includes(digit) ? String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)) : String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-      const fields = 'id,username,display_name,phone,verified,online,suspended_until,suspension_reason';
+      const fields = 'id,username,display_name,verified,online,suspended_until,suspension_reason';
       const [byUsername, byName, byPhone] = await Promise.all([
         supabase.from('profiles').select(fields)
           .ilike('username', `%${q}%`).order('created_at', { ascending: false }).limit(30),
         supabase.from('profiles').select(fields)
           .ilike('display_name', `%${q}%`).order('created_at', { ascending: false }).limit(30),
-        supabase.from('profiles').select(fields)
-          .ilike('phone', `%${qPhone}%`).order('created_at', { ascending: false }).limit(30)
+        supabase.rpc('admin_search_profiles_by_phone', { p_query: qPhone })
       ]);
       if (byUsername.error) throw byUsername.error;
       if (byName.error) throw byName.error;
