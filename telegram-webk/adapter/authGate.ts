@@ -15,6 +15,18 @@ const styles = `
 #hoviyat-supabase-auth .hv-message{min-height:20px;margin-top:12px;color:#f8bc8e;font-size:12px;line-height:1.6;text-align:center}
 `;
 
+function normalizePhone(value: string): string {
+  const map: Record<string,string> = {
+    "۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9",
+    "٠":"0","١":"1","٢":"2","٣":"3","٤":"4","٥":"5","٦":"6","٧":"7","٨":"8","٩":"9"
+  };
+  let phone = String(value || "").replace(/[۰-۹٠-٩]/g, digit => map[digit] || digit)
+    .trim().replace(/[\s().-]/g, "");
+  if(phone.startsWith("00")) phone = "+" + phone.slice(2);
+  if(!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error("شماره را با کد کشور وارد کن؛ مثال: +98912XXXXXXX");
+  return phone;
+}
+
 async function recordHoviyatLoginEvent() {
   const {error} = await hoviyatSupabase.rpc('record_hoviyat_login_event');
   if(error) console.warn('[HOVIYAT] login event could not be recorded:', error.message);
@@ -44,10 +56,10 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
     <section class="hv-card" dir="rtl">
       <div class="hv-mark">ه</div>
       <h1>هویت</h1>
-      <p class="hv-sub">ورود امن با حساب مستقل هویت و Supabase</p>
+      <p class="hv-sub">حساب اصلی هویت با شماره تلفن و رمز عبور · بدون کد پیامکی</p>
       <form id="hv-login-form">
-        <label for="hv-email">ایمیل</label>
-        <input id="hv-email" type="email" autocomplete="email" required />
+        <label for="hv-identifier">شماره تلفن</label>
+        <input id="hv-identifier" type="text" inputmode="tel" autocomplete="username" placeholder="+98912XXXXXXX" dir="ltr" required />
         <label for="hv-password">رمز عبور</label>
         <input id="hv-password" type="password" autocomplete="current-password" minlength="8" required />
         <div id="hv-signup-fields" hidden>
@@ -86,13 +98,15 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
     submit.disabled = true;
     message.textContent = 'در حال ارتباط امن با هویت…';
     try {
-      const email = (root.querySelector('#hv-email') as HTMLInputElement).value.trim();
+      const identifier = (root.querySelector('#hv-identifier') as HTMLInputElement).value.trim();
       const password = (root.querySelector('#hv-password') as HTMLInputElement).value;
       if(signup) {
+        const phone = normalizePhone(identifier);
         const handle = username.value.trim().toLowerCase();
         if(!/^[a-z0-9_]{3,20}$/.test(handle)) throw new Error('شناسه باید ۳ تا ۲۰ نویسه و شامل حروف کوچک انگلیسی، عدد یا _ باشد.');
+        if(password.length < 8) throw new Error('رمز عبور باید حداقل ۸ نویسه باشد.');
         const {data: created, error: createError} = await hoviyatSupabase.auth.signUp({
-          email,
+          phone,
           password,
           options: {data:{username:handle, display_name:displayName.value.trim() || handle}}
         });
@@ -102,9 +116,12 @@ export async function ensureHoviyatAuthenticated(): Promise<boolean> {
           location.reload();
           return;
         }
-        message.textContent = 'حساب ثبت شد. ایمیل تأیید را بررسی کن و سپس وارد شو.';
+        message.textContent = 'حساب ایجاد شد، اما Phone Confirmations در Supabase روشن است. برای ورود بدون OTP باید تأیید شماره در Auth خاموش شود.';
       } else {
-        const {error: loginError} = await hoviyatSupabase.auth.signInWithPassword({email, password});
+        const credentials = identifier.includes('@')
+          ? {email: identifier.toLowerCase(), password}
+          : {phone: normalizePhone(identifier), password};
+        const {error: loginError} = await hoviyatSupabase.auth.signInWithPassword(credentials);
         if(loginError) throw loginError;
         await recordHoviyatLoginEvent();
         location.reload();
