@@ -24,6 +24,11 @@ assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported man
 assert.ok(users.includes('resolve_hoviyat_peer_ids')&&users.includes('get_hoviyat_peer_users'),'user identity reads must use Supabase RPCs');
 assert.ok(dialogsAdapter.includes(".from('chats')")&&dialogsAdapter.includes(".from('groups')")&&dialogsAdapter.includes(".from('channels')"),'dialog list must read all HOVIYAT conversation tables');
 
+const settings=read('src/components/sidebarLeft/tabs/settings.tsx');
+const webAppUi=read('src/components/webApp.tsx');
+assert.ok(!settings.includes('openHoviyatMiniApps')&&!settings.includes('مینی‌اپ‌های هویت'),'do not replace Web K Settings with a new Mini Apps catalogue');
+assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App interface must remain intact');
+
 const topbar=read('src/components/chat/topbarPlates.ts');
 const messages=read('src/lib/appManagers/appMessagesManager.ts');
 const adsToggle=read('src/components/premium/sponsoredToggle.tsx');
