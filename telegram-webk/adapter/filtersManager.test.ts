@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
 const backend=vi.hoisted(()=>({
-  state:{filtersArr:[],pinnedOrders:{} as Record<string,number[]>},
+  state:{filtersArr:[] as any[],pinnedOrders:{} as Record<string,number[]>},
   dispatch:vi.fn(async(method:string,args:unknown[])=>{
     if(method==='pushToState') {
       const [key,value]=args as [string,unknown];
