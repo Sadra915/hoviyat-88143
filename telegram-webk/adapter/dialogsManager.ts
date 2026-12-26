@@ -3,6 +3,7 @@ import type {Chat, Dialog, PeerNotifySettings} from '@layer';
 import {reconcilePeer} from '@stores/peers';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
 import type {HoviyatUsersManager} from './usersManager';
+import {readHoviyatState} from './stateStore';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
@@ -277,30 +278,76 @@ export class HoviyatDialogsManager {
   async getDialogs(options:{offsetIndex?:number;limit?:number;filterId?:number;skipMigrated?:boolean}):Promise<{dialogs:Dialog.dialog[];count:number;isTopEnd:boolean;isEnd:boolean}>{
     await this.fillConversations();
     const limit=Math.max(1,Math.min(100,options.limit||20));
-    if(options.filterId===1 || (options.filterId!==undefined && options.filterId!==0)) {
-      return {dialogs:[],count:0,isTopEnd:true,isEnd:true};
-    }
-    const all=this.getAllDialogs();
+    const all=this.getFolderDialogs(options.filterId??0);
     const offsetIndex=options.offsetIndex||0;
     const offset=offsetIndex>0?Math.max(0,all.findIndex(item=>(item.index_0||0)<offsetIndex)) : 0;
     const dialogs=all.slice(offset,offset+limit);
     return {dialogs,count:all.length,isTopEnd:offset===0,isEnd:offset+dialogs.length>=all.length};
   }
+  private matchesStoredFolder(dialog:Dialog.dialog,filter:any):boolean {
+    const peerId=Number(dialog.peerId);
+    const flags=filter?.pFlags||{};
+    const excluded=Array.isArray(filter?.excludePeerIds)?filter.excludePeerIds:[];
+    const included=Array.isArray(filter?.includePeerIds)?filter.includePeerIds:[];
+    const pinned=Array.isArray(filter?.pinnedPeerIds)?filter.pinnedPeerIds:[];
+    if(excluded.includes(peerId)) return false;
+    if(included.includes(peerId)||pinned.includes(peerId)) return true;
+    if(flags.exclude_archived&&Number(dialog.folder_id||0)===1) return false;
+    if(flags.exclude_read&&Number(dialog.unread_count||0)<=0) return false;
+    if(peerId<0) {
+      if(this.isBroadcast(peerId)) return Boolean(flags.broadcasts);
+      return Boolean(flags.groups);
+    }
+    if(this.users.isBot(Math.abs(peerId))) return Boolean(flags.bots);
+    const contact=this.users.isContact(Math.abs(peerId));
+    if(contact&&flags.contacts) return true;
+    if(!contact&&flags.non_contacts) return true;
+    return false;
+  }
+  getPinnedOrderForFilter(filterId:number):number[] {
+    const state=readHoviyatState() as any;
+    const filter=(state.filtersArr||[]).find((item:any)=>Number(item.id)===filterId);
+    const order=filter?.pinnedPeerIds??state.pinnedOrders?.[filterId]??[];
+    return Array.isArray(order)?order.map(Number):[];
+  }
   getFolderDialogs(filterId=0):Dialog.dialog[] {
-    if(filterId===1) return [];
-    return this.getAllDialogs();
+    const all=this.getAllDialogs();
+    let dialogs:Dialog.dialog[];
+    if(filterId===1) dialogs=[];
+    else if(filterId===0) dialogs=all.filter(dialog=>Number(dialog.folder_id||0)!==1);
+    else {
+      const state=readHoviyatState() as any;
+      const filter=(state.filtersArr||[]).find((item:any)=>Number(item.id)===filterId);
+      dialogs=filter?all.filter(dialog=>this.matchesStoredFolder(dialog,filter)):[];
+    }
+    const pinned=this.getPinnedOrderForFilter(filterId);
+    if(pinned.length) {
+      const position=new Map(pinned.map((peerId,index)=>[peerId,index]));
+      dialogs.sort((a,b)=>{
+        const ai=position.get(Number(a.peerId)),bi=position.get(Number(b.peerId));
+        if(ai!==undefined||bi!==undefined) {
+          if(ai===undefined) return 1;
+          if(bi===undefined) return -1;
+          return ai-bi;
+        }
+        return (b.index_0||0)-(a.index_0||0);
+      });
+    }
+    return dialogs;
   }
   getFolder(filterId=0) {
     const dialogs=this.getFolderDialogs(filterId);
     const unreadPeerIds=new Set(dialogs.filter(d=>d.unread_count>0).map(d=>d.peerId as number));
-    return {dialogs,id:filterId,count:dialogs.length,unreadMessagesCount:dialogs.reduce((n,d)=>n+d.unread_count,0),unreadPeerIds,unreadUnmutedPeerIds:new Set(unreadPeerIds),unreadMentionsPeerIds:new Set<number>()};
+    const unreadMessagesCount=dialogs.reduce((n,d)=>n+Number(d.unread_count||0),0);
+    return {dialogs,id:filterId,count:dialogs.length,unreadMessagesCount,unreadPeerIds,unreadUnmutedPeerIds:new Set(unreadPeerIds),unreadMentionsPeerIds:new Set<number>()};
   }
   getFolderUnreadCount(filterId=0) {
     const folder=this.getFolder(filterId);
     return {unreadUnmutedCount:folder.unreadUnmutedPeerIds.size,unreadCount:folder.unreadPeerIds.size,unreadMentionsCount:0};
   }
-  getPinnedOrderForFilter():number[] { return []; }
-  isDialogsLoaded():boolean { return true; }
-  isDialogPinned():boolean { return false; }
+  isDialogsLoaded():boolean { return this.loaded; }
+  isDialogPinned(peerId:number,filterId:number):boolean {
+    return this.getPinnedOrderForFilter(filterId).includes(Number(peerId));
+  }
   getDialogIndex(dialog:Dialog.dialog):number { return dialog.index_0||0; }
 }
