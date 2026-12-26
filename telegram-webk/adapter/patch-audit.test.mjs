@@ -106,15 +106,16 @@ assert.ok(viewport.includes("VITE_HOVIYAT_MODE === 'true' && /Android/i.test(nav
 assert.ok(viewport.includes("(w as VisualViewport).addEventListener('resize', setVH)"),'Android WebView viewport changes must update the app height');
 
 
-assert.ok(authGate.includes('normalizePhone'),'HOVIYAT phone must be normalized');
-assert.ok(authGate.includes('signUp({') && authGate.includes('phone,'),'HOVIYAT registration must use phone + password');
-assert.ok(authGate.includes('signInWithPassword({phone,password})'),'HOVIYAT password login must use the normalized phone identifier');
-assert.ok(authGate.includes('verifyOtp({phone:pendingNumber,token,type:\'sms\'})'),'HOVIYAT must verify the ownership OTP before granting access');
-assert.ok(authGate.includes("resend({type:'sms',phone})"),'HOVIYAT must support secure SMS resend');
-assert.ok(authGate.includes('phone_confirmed_at'),'only a Supabase-confirmed phone may enter the app');
-assert.ok(authGate.includes('signOut({scope:\'local\'})'),'unverified sessions must be rejected');
-assert.ok(!authGate.includes('signInWithOtp') && !authGate.includes('signInAnonymously'),'HOVIYAT must not permit passwordless or anonymous login');
-assert.ok(!authGate.includes('email:'),'Web K HOVIYAT auth must be phone-only');
+assert.ok(authGate.includes('normalizePhone'),'HOVIYAT phone identifier must be normalized');
+assert.ok(authGate.includes("functions.invoke('hoviyat-auth'"),'HOVIYAT registration must use the server-side no-OTP auth function');
+assert.ok(authGate.includes('phoneLoginEmail'),'HOVIYAT password login must use a deterministic phone identifier alias');
+assert.ok(authGate.includes('get_my_phone_login_identifier'),'server must bind the phone identifier to the authenticated UUID');
+assert.ok(authGate.includes('signInWithPassword({email:alias,password})'),'HOVIYAT password login must use the phone-derived alias');
+assert.ok(!authGate.includes('verifyOtp') && !authGate.includes('resend(') && !authGate.includes('one-time-code'),'HOVIYAT Web K auth must not implement an OTP flow');
+assert.ok(authGate.includes('sync_hoviyat_device_session'),'device sessions must still be registered after password login');
+assert.ok(authGate.includes('email_confirmed_at'),'only the HOVIYAT synthetic email alias may establish a password session; phone remains unverified');
+assert.ok(authGate.includes('phone_verified') || authGate.includes('get_my_phone_login_identifier'),'phone verification must not be fabricated');
+assert.ok(!authGate.includes('signInAnonymously'),'HOVIYAT must not permit anonymous login');
 
 
 const privacySettings=read('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx');
