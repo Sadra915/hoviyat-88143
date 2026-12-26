@@ -86,7 +86,7 @@ const privacyManager=new HoviyatPrivacyManager(hoviyatSupabase);
 const accountManager=new HoviyatAccountManager(hoviyatSupabase);
 const themesManager=new HoviyatThemesManager(hoviyatSupabase);
 const methodSets=new Map<string,Set<string>>([
-  Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)]),
+  ...Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)] as [string,Set<string>]),
   ['appPrivacyManager',new Set<string>(HOVIYAT_APP_PRIVACY_METHODS)],
   ['appAccountManager',new Set<string>(HOVIYAT_APP_ACCOUNT_METHODS)],
   ['appThemesManager',new Set<string>(HOVIYAT_APP_THEMES_METHODS)]
