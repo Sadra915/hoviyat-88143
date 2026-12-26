@@ -97,6 +97,8 @@ export const HOVIYAT_APP_BOOST_METHODS=[
   'saveBoost','saveBoosts','getBoostsList','getMyBoosts','getBoostsStatus','applyBoost'
 ] as const;
 
+export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams'] as const;
+
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
 const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
@@ -113,7 +115,8 @@ const methodSets=new Map<string,Set<string>>([
   ['appThemesManager',new Set<string>(HOVIYAT_APP_THEMES_METHODS)],
   ['appPaymentsManager',new Set<string>(HOVIYAT_APP_PAYMENT_METHODS)],
   ['appGiftsManager',new Set<string>(HOVIYAT_APP_GIFT_METHODS)],
-  ['appBoostsManager',new Set<string>(HOVIYAT_APP_BOOST_METHODS)]
+  ['appBoostsManager',new Set<string>(HOVIYAT_APP_BOOST_METHODS)],
+  ['apiManager',new Set<string>(HOVIYAT_APP_API_METHODS)]
 ]);
 const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
 
@@ -133,6 +136,11 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     const method=(themesManager as any)[methodName];
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
     return await method.apply(themesManager,args);
+  }
+  if(managerName==='apiManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(economyManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(economyManager,args);
   }
   if(
     (managerName==='appPaymentsManager'||managerName==='appGiftsManager'||managerName==='appBoostsManager')
