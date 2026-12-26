@@ -101,4 +101,60 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
     expect(await manager.isBot(42)).toBe(false);
     expect(await manager.isRegularUser(42)).toBe(true);
   });
+
+  it('loads blocked users from the account-scoped backend and maps stable peer ids', async()=>{
+    const rpc=vi.fn(async(name:string,args:any)=>{
+      if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:OTHER_UUID,peer_id:42}],error:null};
+      if(name==='get_hoviyat_peer_users') return {data:[{
+        peer_id:42,entity_uuid:OTHER_UUID,username:'sadra_test',display_name:'Sadra Test',
+        photo_url:null,bio:'',verified:false,online:false,last_seen_at:null,is_contact:false,is_self:false
+      }],error:null};
+      return {data:null,error:{message:'Unexpected RPC '+name}};
+    });
+    const query:any={
+      select:vi.fn(()=>query),
+      eq:vi.fn(()=>query),
+      order:vi.fn(()=>query),
+      range:vi.fn(async()=>({data:[{blocked_id:OTHER_UUID}],count:1,error:null}))
+    };
+    const client:any={
+      auth:{getUser:vi.fn(async()=>({data:{user:{id:SELF_UUID}},error:null}))},
+      rpc,
+      from:vi.fn((table:string)=>{
+        if(table!=='blocked_users') throw new Error('Unexpected table '+table);
+        return query;
+      })
+    };
+    const manager=new HoviyatUsersManager(client as SupabaseClient);
+    const result=await manager.getBlocked(0,20,false);
+    expect(result).toEqual({count:1,peerIds:[42]});
+    expect(query.eq).toHaveBeenCalledWith('blocker_id',SELF_UUID);
+    expect(query.eq).toHaveBeenCalledWith('is_blocked',true);
+  });
+
+  it('uses the server-authorized block RPC and rejects the service peer', async()=>{
+    const events:Array<[string,unknown]>=[];
+    const rpc=vi.fn(async(name:string)=>name==='set_my_user_block'
+      ? {data:true,error:null}
+      : {data:null,error:{message:'Unexpected RPC '+name}});
+    const query:any={
+      select:vi.fn(()=>query),
+      eq:vi.fn(()=>query),
+      maybeSingle:vi.fn(async()=>({data:{entity_uuid:OTHER_UUID},error:null}))
+    };
+    const client:any={
+      auth:{getUser:vi.fn(async()=>({data:{user:{id:SELF_UUID}},error:null}))},
+      rpc,
+      from:vi.fn((table:string)=>{
+        if(table!=='hoviyat_peer_identity_map') throw new Error('Unexpected table '+table);
+        return query;
+      })
+    };
+    const manager=new HoviyatUsersManager(client as SupabaseClient);
+    await manager.toggleBlock(42,true);
+    expect(rpc).toHaveBeenCalledWith('set_my_user_block',{
+      p_target_user:OTHER_UUID,p_blocked:true,p_block_my_stories_from:null
+    });
+    await expect(manager.toggleBlock(0,true)).rejects.toThrow('HOVIYAT_INVALID_BLOCK_TARGET');
+  });
 });
