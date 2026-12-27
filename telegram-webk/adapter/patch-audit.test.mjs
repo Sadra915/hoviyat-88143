@@ -25,6 +25,11 @@ assert.ok(!legacyApp.includes('contains("members"')&&!legacyApp.includes('contai
 assert.ok(legacyGroups.includes('join_group_by_code')&&legacyGroups.includes('hoviyat_regenerate_group_invite_code')&&legacyGroups.includes('hoviyat_get_group_invite_code'),'legacy group invite/join must use authenticated server RPCs');
 assert.ok(!legacyGroups.includes('Math.random().toString(36)')&&!legacyGroups.includes('permissions,invite_code'),'legacy group UI must not create weak invite codes or query invite secrets directly');
 assert.ok(legacyApp.includes('group?.pending')&&legacyApp.includes('درخواست عضویت ثبت شد'),'legacy join UI must distinguish pending approval from successful membership');
+assert.ok(legacyGroups.includes('hoviyat_add_chat_members')&&legacyGroups.includes('hoviyat_remove_chat_member')&&legacyGroups.includes('hoviyat_set_chat_admin'),'legacy group member and admin actions must use HOVIYAT RBAC RPCs');
+assert.ok(!legacyGroups.includes('supabase.rpc("add_group_member"')&&!legacyGroups.includes('supabase.rpc("promote_group_admin"')&&!legacyGroups.includes('supabase.rpc("remove_group_member"'),'legacy group UI must not call weak legacy member/admin RPCs');
+assert.ok(legacyChannels.includes('hoviyat_join_public_chat')&&legacyChannels.includes('hoviyat_set_chat_admin'),'legacy channels must use approval-aware joins and HOVIYAT admin RBAC');
+assert.ok(!legacyChannels.includes('supabase.rpc("subscribe_channel"')&&!legacyChannels.includes('supabase.rpc("promote_channel_admin"'),'legacy channels must not call weak legacy join/promote RPCs');
+
 
 assert.ok(dialogsAdapter.includes('hoviyat_get_chat_member_directory')&&dialogsAdapter.includes('hoviyat_chat_metadata_events'),'native Web K must use the authorized member directory and minimal metadata realtime events');
 assert.ok(!dialogsAdapter.includes("'groups','channels','hoviyat_chat_admin_rights'"),'native Web K must not subscribe to full group/channel row changes');
