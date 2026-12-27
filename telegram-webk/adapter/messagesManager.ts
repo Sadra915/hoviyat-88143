@@ -408,10 +408,20 @@ export class HoviyatMessagesManager {
     const from:Peer={_:'peerUser',user_id:senderPeerId};
     const isOutgoing=row.sender_id===selfUuid;
     const hasInboxReadCursor=conversation?.kind==='user'||conversation?.kind==='group';
+    const forwardedSourcePeerId=Number(row.forwarded_from_peer_id||0);
+    const forwardedSourceInfo=forwardedSourcePeerId
+      ? this.dialogs.getConversationInfo(forwardedSourcePeerId)
+      : undefined;
+    const forwardedFromPeer:Peer|undefined=forwardedSourceInfo?.kind==='channel'
+      ? {_:'peerChannel',channel_id:Math.abs(forwardedSourcePeerId)}
+      : forwardedSenderPeerId?{_:'peerUser',user_id:forwardedSenderPeerId}:undefined;
+    const forwardedChannelTitle=forwardedSourceInfo?.kind==='channel'
+      ? String((this.dialogs.getChat(Math.abs(forwardedSourcePeerId)) as any)?.title||'')
+      : '';
     const forwardedFrom=row.forwarded_from_message_id?{
       _:'messageFwdHeader',
-      from_id:forwardedSenderPeerId?{_:'peerUser',user_id:forwardedSenderPeerId}:undefined,
-      from_name:row.forwarded_from_sender_name||undefined,
+      from_id:forwardedFromPeer,
+      from_name:forwardedChannelTitle||row.forwarded_from_sender_name||undefined,
       date:unixDate(row.forwarded_at||row.created_at)
     }:undefined;
     const pFlags:any={
