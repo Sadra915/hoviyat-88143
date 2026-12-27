@@ -38,6 +38,7 @@ jobs:
           node tests/phone-password-auth-audit.mjs
           node --check js/security.js
           node tests/story-feature-audit.mjs
+          node tests/media-storage-path.test.mjs
           node tests/economy-push-audit.mjs
           node tests/branding-icon-audit.mjs
           node tests/android-branding-audit.mjs

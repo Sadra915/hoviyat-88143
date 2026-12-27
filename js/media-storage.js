@@ -5,6 +5,7 @@
  * and exposed to the DOM only as short-lived object URLs.
  */
 import { supabase, auth } from "./supabase-init.js";
+import { buildPrivateMediaObjectPath } from "./media-storage-path.mjs";
 
 const objectUrlCache = new Map();
 const MAX_IMAGE_EDGE = 1920;
@@ -84,10 +85,36 @@ export async function prepareMedia(file) {
 export async function uploadPrivateMedia(bucket, scopeId, file, kind = "media") {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error("ابتدا وارد شوید.");
+  if (!["chat-media", "group-media", "channel-media"].includes(bucket)) {
+    throw new Error("HOVIYAT_PRIVATE_MEDIA_BUCKET_NOT_ALLOWED");
+  }
+  if (!(file instanceof Blob)) throw new Error("HOVIYAT_MEDIA_FILE_REQUIRED");
+
   const prepared = await prepareMedia(file);
-  const extension = extForMime(prepared.type, safeName(prepared.name).split(".").pop() || "bin");
-  const stem = safeName(prepared.name).replace(/\.[^.]+$/, "");
-  const path = `${scopeId}/${Date.now()}_${uid.slice(0, 8)}_${kind}_${stem}.${extension}`;
+  if (!(prepared instanceof Blob) || !Number.isFinite(prepared.size)) {
+    throw new Error("HOVIYAT_MEDIA_PREPARATION_FAILED");
+  }
+  // These three private conversation buckets are each capped at 50 MiB by Storage.
+  if (prepared.size > 50 * 1024 * 1024) {
+    throw new Error("HOVIYAT_MEDIA_TOO_LARGE_MAX_50_MB");
+  }
+
+  const originalName = safeName(prepared.name || file.name || "file");
+  const fallbackExtension = originalName.match(/\.([^.]+)$/)?.[1] || "bin";
+  const extension = extForMime(prepared.type, fallbackExtension);
+  const stem = originalName.replace(/\.[^.]+$/, "") || "file";
+  const fileName = `${stem}.${extension}`;
+  const nonce = globalThis.crypto?.randomUUID?.()
+    || Math.random().toString(36).slice(2, 12);
+  const path = buildPrivateMediaObjectPath({
+    scopeId,
+    userId: uid,
+    fileName,
+    kind,
+    timestamp: Date.now(),
+    nonce
+  });
+
   const { error } = await supabase.storage.from(bucket).upload(path, prepared, {
     cacheControl: "3600",
     contentType: prepared.type || undefined,
