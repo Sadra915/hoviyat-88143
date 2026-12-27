@@ -206,12 +206,16 @@ export async function markGroupRead(groupId) {
 }
 
 export async function addGroupMember(groupId, user) {
-  const { error } = await supabase.rpc("add_group_member", { p_group_id: groupId, p_uid: user.uid });
+  const { error } = await supabase.rpc("hoviyat_add_chat_members", {
+    p_chat_type: "group", p_chat_id: groupId, p_user_ids: [user.uid],
+  });
   if (error) throw error;
 }
 
 export async function removeGroupMember(groupId, uid) {
-  const { error } = await supabase.rpc("remove_group_member", { p_group_id: groupId, p_uid: uid });
+  const { error } = await supabase.rpc("hoviyat_remove_chat_member", {
+    p_chat_type: "group", p_chat_id: groupId, p_user_id: uid,
+  });
   if (error) throw error;
 }
 
@@ -222,7 +226,16 @@ export async function leaveGroup(groupId) {
 }
 
 export async function promoteGroupAdmin(groupId, uid) {
-  const { error } = await supabase.rpc("promote_group_admin", { p_group_id: groupId, p_uid: uid });
+  const { error } = await supabase.rpc("hoviyat_set_chat_admin", {
+    p_chat_type: "group", p_chat_id: groupId, p_user_id: uid,
+    p_rights: {
+      change_info: true, delete_messages: true, ban_users: true, invite_users: true,
+      pin_messages: true, add_admins: true, manage_call: true, manage_topics: true,
+      post_messages: true, edit_messages: true, post_stories: true, edit_stories: true,
+      delete_stories: true, manage_direct_messages: true,
+    },
+    p_rank: "",
+  });
   if (error) throw error;
 }
 
