@@ -137,7 +137,7 @@ export class HoviyatDialogsManager {
       values.push(row);
       directoryByChat.set(key,values);
     }
-    const directoryUserUuids=[...directoryByChat.values()].flat().map(row=>String(row.user_id));
+    const directoryUserUuids=[...directoryByChat.values()].flat().map(row=>row.user_id?String(row.user_id):'').filter(Boolean);
     const directoryUserIds=await this.resolveIds('user',directoryUserUuids);
     for(const [uuid,id] of directoryUserIds) userIds.set(uuid,id);
     for(const row of adminRightsResult.data||[]) {
@@ -179,7 +179,7 @@ export class HoviyatDialogsManager {
       if(!numeric) continue;
       const peerId=peerIdForGroup(numeric);
       const directory=directoryByChat.get(row.id)||[];
-      this.membersByChatId.set(numeric,new Set(directory.map(item=>String(item.user_id))));
+      this.membersByChatId.set(numeric,new Set(directory.filter(item=>item.user_id).map(item=>String(item.user_id))));
       this.adminsByChatId.set(numeric,new Set(directory.filter(item=>item.is_admin).map(item=>String(item.user_id))));
       if(row.owner_id) this.adminsByChatId.get(numeric)!.add(row.owner_id);
       this.ownersByChatId.set(numeric,row.owner_id);
