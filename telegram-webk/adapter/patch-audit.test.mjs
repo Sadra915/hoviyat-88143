@@ -19,6 +19,8 @@ assert.ok(api.includes("VITE_HOVIYAT_MODE !== 'true'"),'worker/Service Worker/cr
 assert.ok(api.includes('buildHoviyatWorkerlessStates'),'Supabase state bootstrap must be used');
 assert.ok(api.includes('HOVIYAT_DIRECT_WORKER_CALL_DISABLED'),'direct Telegram worker invokes must fail closed');
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
+assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
+assert.ok(index.includes('hoviyat-startup-guard')&&index.includes('unhandledrejection')&&index.includes('hoviyat-startup-failure'),'fatal startup errors and unhandled promises must be visible instead of leaving only the wallpaper');
 assert.ok(index.includes("if(!isHoviyatMode) await checkLastActiveAccountFromTMe()"),'Telegram t.me account restore must be disabled');
 assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported manager methods must reject');
 assert.ok(users.includes('resolve_hoviyat_peer_ids')&&users.includes('get_hoviyat_peer_users'),'user identity reads must use Supabase RPCs');
