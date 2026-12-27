@@ -384,7 +384,7 @@ export class HoviyatChatsManager {
     return result;
   }
   async resolveChannel(value:unknown):Promise<any> {
-    if(typeof value==='number'||(typeof value==='string'&&/^-?\\d+$/.test(value))) {
+    if((typeof value==='number'&&Number.isSafeInteger(value))||(typeof value==='string'&&value.trim()!==''&&Number.isSafeInteger(Number(value)))) {
       const chat=this.getChat(value);
       if(chat?._==='channel') return chat;
       throw new Error('HOVIYAT_CHANNEL_NOT_FOUND');
