@@ -167,6 +167,9 @@ export class HoviyatProfileManager {
       pinned_msg_id:record.pinned_message_id?undefined:undefined,
       boosts_unrestrict:Number(boostState.boosts_unrestrict||0),
       boosts_applied:Number(boostState.boosts_applied||0),
+      stickerset:record.sticker_set||undefined,
+      emojiset:record.emoji_set||undefined,
+      available_reactions:record.allowed_reactions||{_:'chatReactionsAll',pFlags:{}},
       hidden_prehistory:Boolean(record.pre_history_hidden),
       notify_settings:{_:'peerNotifySettings',pFlags:{}}
     };
