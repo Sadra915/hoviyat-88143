@@ -629,7 +629,7 @@ export class HoviyatMessagesManager {
 
   async getScheduledMessages(peerId:number):Promise<number[]> {
     const ids=await this.getScheduledPeerIds(Number(peerId));
-    return [...ids.keys()].sort((a,b)=>a-b);
+    return [...ids.keys()];
   }
 
   async getScheduledHistory(peerId:number):Promise<number[]> {
@@ -651,6 +651,8 @@ export class HoviyatMessagesManager {
     if(error) throw error;
     if(method==='hoviyat_send_scheduled_messages_now'&&(data as any)?.ok===false) {
       const failure=(data as any)?.failed?.[0];
+      await this.getScheduledPeerIds(Number(peerId));
+      rootScope.dispatchEvent('history_reload',peerId as any);
       throw new Error(String(failure?.error||'HOVIYAT_SCHEDULED_DELIVERY_FAILED'));
     }
     if(method==='hoviyat_cancel_scheduled_messages') {
