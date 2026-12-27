@@ -8,11 +8,12 @@ function normalizedEmail(value:string):string {
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('HOVIYAT_INVALID_EMAIL');
   return email;
 }
-function authRedirectUrl():string {
+function authRedirectUrl(flow?:'recovery'):string {
   if(typeof window==='undefined') throw new Error('HOVIYAT_AUTH_BROWSER_REQUIRED');
   const url=new URL(window.location.href);
   url.search='';
   url.hash='';
+  if(flow) url.searchParams.set('hoviyat_flow',flow);
   return url.toString();
 }
 function normalizedUsername(value:string):string {
@@ -64,7 +65,7 @@ export async function resendHoviyatSignupEmail(emailValue:string):Promise<void> 
 
 export async function requestHoviyatPasswordRecovery(emailValue:string):Promise<void> {
   const email=normalizedEmail(emailValue);
-  const {error}=await hoviyatSupabase.auth.resetPasswordForEmail(email,{redirectTo:authRedirectUrl()});
+  const {error}=await hoviyatSupabase.auth.resetPasswordForEmail(email,{redirectTo:authRedirectUrl('recovery')});
   if(error) throw error;
 }
 

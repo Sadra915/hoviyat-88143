@@ -210,7 +210,8 @@ function showHoviyatEmailAuth(initialNotice?:string):void {
     }catch(error){setNotice(humanAuthError(error),true);}
   };
 
-  const recoveryLink=new URLSearchParams(window.location.search).get('type')==='recovery'
+  const recoveryLink=new URLSearchParams(window.location.search).get('hoviyat_flow')==='recovery'
+    || new URLSearchParams(window.location.search).get('type')==='recovery'
     || window.location.hash.includes('type=recovery');
   setMode(recoveryLink?'recovery':'login');
   if(initialNotice) setNotice(initialNotice,true);
@@ -249,6 +250,10 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
   try {
     const {data,error}=await hoviyatSupabase.auth.getSession();
     if(error) throw error;
+    if(new URLSearchParams(window.location.search).get('hoviyat_flow')==='recovery') {
+      showHoviyatEmailAuth();
+      return false;
+    }
     if(!data.session?.user) {
       showHoviyatEmailAuth();
       return false;

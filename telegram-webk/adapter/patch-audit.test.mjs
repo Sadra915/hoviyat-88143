@@ -72,7 +72,7 @@ assert.ok(emailAuth.includes('auth.resend(')&&emailAuth.includes("type:'signup'"
 assert.ok(emailAuth.includes('resetPasswordForEmail')&&emailAuth.includes('updateUser({password}'),'password recovery must use Supabase Auth');
 assert.ok(!authGate.includes("functions.invoke('hoviyat-device-auth'")&&!authGate.includes('ensureSilentDeviceIdentity'),'startup must not create silent synthetic users');
 assert.ok(authGate.includes('hv-auth-login')&&authGate.includes('hv-auth-signup')&&authGate.includes('hv-resend'),'the existing HOVIYAT email flow must cover login, signup and resend');
-assert.ok(authGate.includes('hoviyat-email-auth')&&!authGate.includes('background:#f47721'),'auth errors must not use the broken orange full-screen failure panel');
+assert.ok(authGate.includes('hoviyat-email-auth')&&authGate.includes('background:radial-gradient(ellipse at 50% 0')&&!authGate.includes("panel.style.cssText='position:fixed;inset:0;z-index:2147483647"),'auth errors must not use the broken orange full-screen failure panel');
 
 const economy=read('src/hoviyat/economyManager.ts');
 const starsPopup=read('src/components/popups/stars.tsx');

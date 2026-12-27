@@ -65,7 +65,7 @@ describe('HOVIYAT email authentication',()=>{
   });
   it('requests password recovery through Supabase Auth',async()=>{
     await requestHoviyatPasswordRecovery('Person@Example.com');
-    expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith('person@example.com',{redirectTo:'https://app.hoviyat.example/'});
+    expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith('person@example.com',{redirectTo:'https://app.hoviyat.example/?hoviyat_flow=recovery'});
   });
   it('updates the password after a recovery session is established',async()=>{
     await updateHoviyatPassword('another-long-password');
