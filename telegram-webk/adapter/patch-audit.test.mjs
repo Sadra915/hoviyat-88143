@@ -40,6 +40,13 @@ assert.ok(chatSettingsCountFix.includes('jsonb_object_keys(p_settings)')&&chatSe
 assert.ok(channelLeaveSafety.includes("hoviyat_remove_chat_member('channel',p_channel_id,v_uid)")&&channelLeaveSafety.includes('CHAT_OWNER_CANNOT_BE_REMOVED'),'channel owner must not be able to leave and orphan the channel');
 assert.ok(selfLeaveGuard.includes('new.subscribers=array_remove(old.subscribers,v_uid)')&&selfLeaveGuard.includes('new.members=array_remove(old.members,v_uid)'),'admins must be able to self-leave without receiving admin-removal powers');
 assert.ok(channelReactionPolicy.includes('allowed_reactions')&&channelReactionPolicy.includes('reactions_limit'),'channel reaction settings must be enforced by the server');
+const adminLogMigration=repoRead('supabase/migrations/20261227182500_hoviyat_chat_admin_audit_log_backend.sql');
+const adminLogManager=read('src/hoviyat/chatsManager.ts');
+assert.ok(adminLogMigration.includes('hoviyat_chat_admin_logs')&&adminLogMigration.includes('hoviyat_get_chat_admin_logs'),'group/channel admin history must have protected persistent backend storage and an authorized read RPC');
+assert.ok(adminLogMigration.includes('admin_rights_changed')&&adminLogMigration.includes('member_restrictions_changed')&&adminLogMigration.includes('invite_link_'),'admin audit events must cover roles, member restrictions and invite link changes');
+assert.ok(adminLogMigration.includes('view_admin_log')&&adminLogMigration.includes('REVOKE ALL ON FUNCTION public.hoviyat_get_chat_admin_logs'),'admin log reads must be permission-gated and RPC-only');
+assert.ok(adminLogManager.includes('async fetchAdminLogs')&&adminLogManager.includes('async getAdminLogs')&&adminLogManager.includes('hoviyat_get_chat_admin_logs'),'the native Web K admin log UI must retrieve persistent HOVIYAT events');
+
 
 
 
