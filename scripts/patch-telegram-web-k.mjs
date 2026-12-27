@@ -1141,7 +1141,7 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'add the official HOVIYAT 
     "            <Row.Title>{i18n('HOVIYAT.NewsCenter')}</Row.Title>",
     "          </Row>",
     rowAnchor
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
