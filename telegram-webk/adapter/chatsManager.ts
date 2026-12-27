@@ -89,7 +89,13 @@ export class HoviyatChatsManager {
     return this.dialogs.isInChat(-Math.abs(numericPeer(chatId)),userId===undefined?undefined:Math.abs(numericPeer(userId)));
   }
   hasRights(chatId:unknown,right:string,rights?:unknown,_isThread?:boolean):boolean {
-    if(rights===undefined && this.isSendRight(right) && this.isRestrictionLiftedByBoosts(chatId,right)) return true;
+    const chat=this.getChat(chatId) as any;
+    const restricted=Array.isArray(chat?.hoviyat_restricted_actions)?chat.hoviyat_restricted_actions:[];
+    const actionAlias:Record<string,string>={send_plain:'send_messages',send_files:'send_media',send_photos:'send_media',send_videos:'send_media',send_documents:'send_media',send_voice:'send_media',send_stickers:'send_media',send_gifs:'send_media'};
+    const personalAction=actionAlias[right]||right;
+    if(rights===undefined&&restricted.includes(personalAction)) {
+      return this.isRestrictionLiftedByBoosts(chatId,personalAction);
+    }
     return this.dialogs.hasRights(-Math.abs(numericPeer(chatId)),right);
   }
   private isSendRight(right:string):boolean {
@@ -101,10 +107,13 @@ export class HoviyatChatsManager {
   }
   canBoostsLiftRestriction(chatId:unknown,action?:string):boolean {
     const chat=this.getChat(chatId) as any;
-    if(!chat || Number(chat.boosts_unrestrict||0)<=0) return false;
+    if(!chat || Number(chat.boosts_unrestrict||0)<=0 || chat.hoviyat_permanent_ban) return false;
     const restricted=Array.isArray(chat.hoviyat_restricted_actions)?chat.hoviyat_restricted_actions:[];
-    if(action && (restricted.includes(action) || (action==='send_plain'&&restricted.includes('send_messages')))) return false;
-    return true;
+    if(action) {
+      const aliases:Record<string,string>={send_plain:'send_messages',send_files:'send_media',send_photos:'send_media',send_videos:'send_media',send_documents:'send_media',send_voice:'send_media',send_stickers:'send_media',send_gifs:'send_media'};
+      return restricted.includes(aliases[action]||action);
+    }
+    return restricted.length>0;
   }
   isRestrictionLiftedByBoosts(chatId:unknown,action?:string):boolean {
     if(!this.canBoostsLiftRestriction(chatId,action)) return false;
