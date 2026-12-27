@@ -13,11 +13,38 @@ function sanitizeFilename(name) {
   return cleaned.slice(-60) || "file";
 }
 
+const CHANNEL_SAFE_COLUMNS = "id,name,description,photo_url,owner_id,is_public,last_message,last_message_at,created_at,verified,username,comments_enabled,signatures_enabled,content_protection,slow_mode_seconds,welcome_message,scheduled_posts_enabled,participants_hidden,pre_history_hidden,join_to_send,join_approval,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,signatures_profiles_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,paid_messages_stars,paid_messages_enabled,sticker_set,emoji_set,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions";
+
+async function attachChannelDirectory(rows) {
+  const list = rows || [];
+  if (!list.length) return [];
+  const { data, error } = await supabase.rpc("hoviyat_get_chat_member_directory", {
+    p_chat_type: "channel", p_chat_ids: list.map(row => row.id),
+  });
+  if (error) throw error;
+  const byChat = new Map();
+  for (const item of data || []) {
+    const key = String(item.chat_id);
+    const bucket = byChat.get(key) || [];
+    bucket.push(item);
+    byChat.set(key, bucket);
+  }
+  return list.map(row => {
+    const directory = byChat.get(String(row.id)) || [];
+    return {
+      ...row,
+      subscribers: directory.filter(item => item.user_id).map(item => item.user_id),
+      admins: directory.filter(item => item.user_id && (item.is_admin || item.is_owner)).map(item => item.user_id),
+      subscriber_count: Number(directory[0]?.total_count || 0),
+    };
+  });
+}
+
 function mapChannel(row) {
   return {
     id: row.id, kind: "channel", type: "channel", name: row.name, description: row.description,
     photoURL: row.photo_url, ownerId: row.owner_id, admins: row.admins || [],
-    subscribers: row.subscribers || [], isPublic: row.is_public, verified: !!row.verified,
+    subscribers: row.subscribers || [], subscriberCount: Number(row.subscriber_count ?? row.subscribers?.length ?? 0), isPublic: row.is_public, verified: !!row.verified,
     lastMessage: row.last_message, lastMessageAt: row.last_message_at, createdAt: row.created_at,
   };
 }
@@ -36,7 +63,7 @@ export async function createChannel(name, description, isPublic) {
     name: name.trim(), description: (description || "").trim(),
     owner_id: me.uid, admins: [me.uid], subscribers: [me.uid], is_public: !!isPublic,
     last_message: "کانال ساخته شد 📢",
-  }).select().single();
+  }).select("id").single();
   if (error) throw error;
   return data.id;
 }
@@ -46,9 +73,16 @@ export function watchMyChannels(callback) {
   let stopped = false;
 
   async function refetch() {
-    const { data } = await supabase.from("channels")
-      .select("*").contains("subscribers", [me.uid]).order("last_message_at", { ascending: false });
-    if (!stopped) callback((data || []).map(mapChannel));
+    const { data: membershipRows, error: membershipError } = await supabase.from("hoviyat_chat_memberships")
+      .select("chat_id").eq("chat_type", "channel").eq("user_id", me.uid).is("left_at", null).limit(300);
+    if (membershipError) throw membershipError;
+    const ids = [...new Set((membershipRows || []).map(row => row.chat_id))];
+    const { data, error } = ids.length
+      ? await supabase.from("channels").select(CHANNEL_SAFE_COLUMNS).in("id", ids).order("last_message_at", { ascending: false })
+      : { data: [], error: null };
+    if (error) throw error;
+    const enriched = await attachChannelDirectory(data || []);
+    if (!stopped) callback(enriched.map(mapChannel));
   }
 
   refetch();
@@ -62,8 +96,9 @@ export function watchMyChannels(callback) {
 
 /** جستجوی کانال‌های عمومی بر اساس اسم (سمت کلاینت فیلتر می‌شود، برای اپ‌های بزرگ‌تر بعداً ایندکس جستجو لازم است) */
 export async function searchPublicChannels(term) {
-  const { data } = await supabase.from("channels").select("*").eq("is_public", true).limit(100);
-  const all = (data || []).map(mapChannel);
+  const { data, error } = await supabase.from("channels").select(CHANNEL_SAFE_COLUMNS).eq("is_public", true).limit(100);
+  if (error) throw error;
+  const all = (await attachChannelDirectory(data || [])).map(mapChannel);
   const t = term.trim().toLowerCase();
   return t ? all.filter(c => c.name.toLowerCase().includes(t)) : all;
 }
@@ -129,8 +164,11 @@ export function isChannelAdmin(channel) {
 }
 
 export async function getChannel(channelId) {
-  const { data } = await supabase.from("channels").select("*").eq("id", channelId).maybeSingle();
-  return data ? mapChannel(data) : null;
+  const { data, error } = await supabase.from("channels").select(CHANNEL_SAFE_COLUMNS).eq("id", channelId).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const [enriched] = await attachChannelDirectory([data]);
+  return mapChannel(enriched);
 }
 
 /** ویرایش نام/توضیحات کانال — فقط ادمین‌ها اجازه دارند (توسط تریگر _channels_guard چک می‌شود) */
