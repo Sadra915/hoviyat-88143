@@ -30,6 +30,14 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         return {data:1,error:null};
       case 'hoviyat_get_chat_read_markers':
         return {data:[readMarkers],error:null};
+      case 'hoviyat_schedule_message':
+        return {data:{ok:true,id:'scheduled-uuid-1',native_id:8000000000000001,scheduled_at:'2026-12-27T23:00:00.000Z',status:'pending'},error:null};
+      case 'hoviyat_list_scheduled_messages':
+        return {data:{items:[{id:'scheduled-uuid-1',native_id:8000000000000001,body:'Later',scheduled_at:'2026-12-27T23:00:00.000Z',status:'pending'}],count:1},error:null};
+      case 'hoviyat_cancel_scheduled_messages':
+        return {data:{ok:true,cancelled_count:1},error:null};
+      case 'hoviyat_send_scheduled_messages_now':
+        return {data:{ok:true,processed_count:1},error:null};
       case 'get_hoviyat_messages':
         return {data:[{
           id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':'Supabase message',
@@ -123,6 +131,32 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(realtimeHandlers[1].filter).toMatchObject({
       event:'*',schema:'public',table:'hoviyat_read_marker_events',filter:'chat_id=eq.chat-uuid-1'
     });
+  });
+
+  it('queues scheduled text in Supabase without sending it immediately',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    const result=await manager.sendText({
+      peerId:42,text:'Send later',scheduleDate:Math.floor(Date.now()/1000)+3600
+    });
+    expect(result).toMatchObject({ok:true,id:'scheduled-uuid-1',status:'pending'});
+    expect(rpc).toHaveBeenCalledWith('hoviyat_schedule_message',expect.objectContaining({
+      p_peer_id:42,p_body:'Send later',p_reply_to:null
+    }));
+    expect(rpc).not.toHaveBeenCalledWith('send_chat_message',expect.anything());
+  });
+
+  it('lists, cancels and sends scheduled messages using server-side IDs',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    const items=await manager.getScheduledMessages(42);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({id:8000000000000001,message:'Later'});
+    await manager.deleteScheduledMessages(42,[8000000000000001]);
+    expect(rpc).toHaveBeenCalledWith('hoviyat_cancel_scheduled_messages',{p_ids:['scheduled-uuid-1']});
+    await manager.getScheduledMessages(42);
+    await manager.sendScheduledMessages(42,[8000000000000001]);
+    expect(rpc).toHaveBeenCalledWith('hoviyat_send_scheduled_messages_now',{p_ids:['scheduled-uuid-1']});
   });
 
   it('loads persisted read cursors and keeps inbox/outbox markers separate',async()=>{
