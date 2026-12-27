@@ -33,6 +33,21 @@ export class HoviyatProfileManager {
     return data;
   }
 
+  private async loadBoostState(ctx:ChatContext):Promise<any> {
+    const {data,error}=await this.supabase.rpc('get_hoviyat_my_chat_boost_state',{
+      p_target_type:ctx.chatType,p_target_id:ctx.chatId
+    });
+    if(error) throw error;
+    const state=data||{};
+    const chat=this.dialogs.getChat(Math.abs(ctx.peerId)) as any;
+    if(chat) {
+      chat.boosts_unrestrict=Number(state.boosts_unrestrict||0);
+      chat.boosts_applied=Number(state.boosts_applied||0);
+      chat.hoviyat_restricted_actions=Array.isArray(state.restricted_actions)?state.restricted_actions:[];
+    }
+    return state;
+  }
+
   private async peerUsers(entityUuids:string[]):Promise<{peerByUuid:Map<string,number>;users:any[]}> {
     const ids=[...new Set(entityUuids.filter(Boolean))];
     if(!ids.length) return {peerByUuid:new Map(),users:[]};
@@ -141,12 +156,17 @@ export class HoviyatProfileManager {
     if(cached&&!override) return cached;
     const record=await this.getRecord(ctx);
     if(ctx.chatType==='channel') return this.getChannelFull(chatId,override);
-    const full=await this.loadParticipants(ctx,record);
+    const [full,boostState]=await Promise.all([
+      this.loadParticipants(ctx,record),
+      this.loadBoostState(ctx)
+    ]);
     const result:any={
       _:'chatFull',id:numeric,about:String(record.description||''),participants:{
         _:'chatParticipants',participants:full.participants,version:Math.floor(Date.now()/1000)
       },can_set_username:Boolean(record.is_public),can_set_stickers:true,
       pinned_msg_id:record.pinned_message_id?undefined:undefined,
+      boosts_unrestrict:Number(boostState.boosts_unrestrict||0),
+      boosts_applied:Number(boostState.boosts_applied||0),
       hidden_prehistory:Boolean(record.pre_history_hidden),
       notify_settings:{_:'peerNotifySettings',pFlags:{}}
     };
@@ -160,7 +180,10 @@ export class HoviyatProfileManager {
     const cached=this.fullChats.get(numeric);
     if(cached&&!override&&cached._==='channelFull') return cached;
     const record=await this.getRecord(ctx);
-    const full=await this.loadParticipants(ctx,record);
+    const [full,boostState]=await Promise.all([
+      this.loadParticipants(ctx,record),
+      this.loadBoostState(ctx)
+    ]);
     const self=await this.users.getSelf();
     const selfUuid=await this.users.getHoviyatUserUuid(self.id);
     const selfAdmin=full.admins.get(selfUuid);
@@ -171,7 +194,8 @@ export class HoviyatProfileManager {
       kicked_count:full.restrictions.length,banned_count:full.restrictions.length,
       online_count:0,read_inbox_max_id:0,read_outbox_max_id:0,unread_count:0,
       slowmode_seconds:Number(record.slow_mode_seconds||0),
-      boosts_unrestrict:Number(record.boosts_to_unblock_restrictions||0),
+      boosts_unrestrict:Number(boostState.boosts_unrestrict||record.boosts_to_unblock_restrictions||0),
+      boosts_applied:Number(boostState.boosts_applied||0),
       available_reactions:record.allowed_reactions||{_:'chatReactionsAll',pFlags:{}},
       stickerset:record.sticker_set||undefined,emojiset:record.emoji_set||undefined,
       linked_chat_id:undefined,
