@@ -29,6 +29,18 @@ assert.ok(legacyGroups.includes('hoviyat_add_chat_members')&&legacyGroups.includ
 assert.ok(!legacyGroups.includes('supabase.rpc("add_group_member"')&&!legacyGroups.includes('supabase.rpc("promote_group_admin"')&&!legacyGroups.includes('supabase.rpc("remove_group_member"'),'legacy group UI must not call weak legacy member/admin RPCs');
 assert.ok(legacyChannels.includes('hoviyat_join_public_chat')&&legacyChannels.includes('hoviyat_set_chat_admin'),'legacy channels must use approval-aware joins and HOVIYAT admin RBAC');
 assert.ok(!legacyChannels.includes('supabase.rpc("subscribe_channel"')&&!legacyChannels.includes('supabase.rpc("promote_channel_admin"'),'legacy channels must not call weak legacy join/promote RPCs');
+const safeChatSettingsMigration=repoRead('supabase/migrations/20261227182000_hoviyat_chat_settings_safe_result.sql');
+const chatSettingsCountFix=repoRead('supabase/migrations/20261227182100_hoviyat_chat_settings_json_count_fix.sql');
+const channelLeaveSafety=repoRead('supabase/migrations/20261227182200_hoviyat_channel_leave_owner_safety.sql');
+const selfLeaveGuard=repoRead('supabase/migrations/20261227182300_hoviyat_allow_admin_self_leave_guards.sql');
+const channelReactionPolicy=repoRead('supabase/migrations/20261227182400_hoviyat_channel_reaction_settings_enforcement.sql');
+assert.ok(safeChatSettingsMigration.includes("to_jsonb(g)-array['members','admins','invite_code','member_info','unread_counts','last_read']")&&safeChatSettingsMigration.includes("to_jsonb(c)-array['subscribers','admins','invite_code']"),'settings RPC responses must not serialize member/admin/invite secrets');
+assert.ok(safeChatSettingsMigration.includes('USE_HOVIYAT_SET_DISCUSSION_GROUP'),'discussion links must only be mutated through the relation-aware RPC');
+assert.ok(chatSettingsCountFix.includes('jsonb_object_keys(p_settings)')&&!chatSettingsCountFix.includes('jsonb_object_length'),'chat settings JSON size validation must use a supported PostgreSQL function');
+assert.ok(channelLeaveSafety.includes("hoviyat_remove_chat_member('channel',p_channel_id,v_uid)")&&channelLeaveSafety.includes('CHAT_OWNER_CANNOT_BE_REMOVED'),'channel owner must not be able to leave and orphan the channel');
+assert.ok(selfLeaveGuard.includes('new.subscribers=array_remove(old.subscribers,v_uid)')&&selfLeaveGuard.includes('new.members=array_remove(old.members,v_uid)'),'admins must be able to self-leave without receiving admin-removal powers');
+assert.ok(channelReactionPolicy.includes('allowed_reactions')&&channelReactionPolicy.includes('reactions_limit'),'channel reaction settings must be enforced by the server');
+
 
 
 assert.ok(dialogsAdapter.includes('hoviyat_get_chat_member_directory')&&dialogsAdapter.includes('hoviyat_chat_metadata_events'),'native Web K must use the authorized member directory and minimal metadata realtime events');
