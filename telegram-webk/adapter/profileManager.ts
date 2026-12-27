@@ -44,6 +44,7 @@ export class HoviyatProfileManager {
       chat.boosts_unrestrict=Number(state.boosts_unrestrict||0);
       chat.boosts_applied=Number(state.boosts_applied||0);
       chat.hoviyat_restricted_actions=Array.isArray(state.restricted_actions)?state.restricted_actions:[];
+      chat.hoviyat_permanent_ban=Boolean(state.permanent_ban);
     }
     return state;
   }
