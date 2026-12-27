@@ -133,14 +133,8 @@ export class HoviyatMessagesManager {
         filter:'chat_id=eq.'+conversationKey
       },()=>{
         if(kind==='channel') return;
-        void this.refreshReadMarkers(peerId).then(markers=>{
-          for(const [id,message] of this.messagesByPeer.get(peerId)||[]) {
-            if(message?.pFlags?.out) continue;
-            if(id>markers.readInboxMaxId) message.pFlags={...(message.pFlags||{}),unread:true};
-            else if(message?.pFlags) delete message.pFlags.unread;
-          }
-          rootScope.dispatchEvent('history_reload',peerId as any);
-        }).catch(error=>console.warn('[HOVIYAT] read marker realtime refresh failed:',peerId,error));
+        void this.refreshReadMarkers(peerId)
+          .catch(error=>console.warn('[HOVIYAT] read marker realtime refresh failed:',peerId,error));
       })
       .subscribe((status:string)=>{
         if(status==='CHANNEL_ERROR'||status==='TIMED_OUT') {
@@ -232,12 +226,25 @@ export class HoviyatMessagesManager {
       readOutboxMaxId:Math.max(0,Number(row?.read_outbox_max_id||0))
     };
     this.readMarkersByPeer.set(peerId,markers);
+    let historyChanged=false;
+    for(const [id,message] of this.messagesByPeer.get(peerId)||[]) {
+      if(message?.pFlags?.out) continue;
+      const unread=info.kind!=='channel'&&id>markers.readInboxMaxId;
+      if(unread&&!message.pFlags?.unread) {
+        message.pFlags={...(message.pFlags||{}),unread:true};
+        historyChanged=true;
+      } else if(!unread&&message?.pFlags?.unread) {
+        delete message.pFlags.unread;
+        historyChanged=true;
+      }
+    }
     const dialog=this.dialogs.getDialogOnly(peerId);
     if(dialog) {
       dialog.read_inbox_max_id=markers.readInboxMaxId;
       dialog.read_outbox_max_id=markers.readOutboxMaxId;
       rootScope.dispatchEvent('dialogs_multiupdate',new Map([[peerId,{dialog}]]) as any);
     }
+    if(historyChanged) rootScope.dispatchEvent('history_reload',peerId as any);
     return markers;
   }
 
