@@ -398,7 +398,7 @@ export class HoviyatChatsManager {
     const value=photo as any;
     const path=typeof value==='string'?value:String(value?.hoviyat_storage_path||value?.storage_path||'');
     if(!path) {
-      if(value?.file||value?.blob||value instanceof Blob) return this.editPhoto(chatId,value);
+      if(value?.file||value?.blob||(typeof Blob!=='undefined'&&value instanceof Blob)) return this.editPhoto(chatId,value);
       throw new Error('HOVIYAT_EXISTING_CHAT_PHOTO_NOT_FOUND');
     }
     await this.setStoredChatPhoto(chatId,path);
