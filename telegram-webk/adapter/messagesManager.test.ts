@@ -177,7 +177,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
       p_chat_id:'chat-uuid-1',p_message_id:MESSAGE_UUID,p_emoji:'🫠'
     });
     expect(reactions.results).toEqual([{
-      _:'reactionCount',count:1,reaction:{_:'reactionEmoji',emoticon:'👍'},chosen_order:0
+      _:'reactionCount',count:1,reaction:{_:'reactionEmoji',emoticon:'🫠'},chosen_order:0
     }]);
     expect(from).toHaveBeenCalledWith('hoviyat_webk_state');
     expect(message.reactions.results[0].count).toBe(1);

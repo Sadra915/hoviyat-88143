@@ -1113,9 +1113,9 @@ patch('src/components/chat/reaction.ts', 'use local HOVIYAT emoji PNGs for react
   if(!source.includes(firstFrameAnchor)) throw new Error('Reaction first-frame image anchor changed upstream.');
   source = source.replace(firstFrameAnchor,firstFrameReplacement);
 
-  const renderDocAnchor = "  private renderDoc(doc: Document.document) {\\n    const size = REACTIONS_SIZE[this.type];";
+  const renderDocAnchor = "  private renderDoc(doc: Document.document) {";
   const renderDocReplacement = [
-    "  private renderDoc(doc: Document.document) {",
+    renderDocAnchor,
     "    const localEmojiUrl = (doc as any).hoviyatEmojiUrl as string | undefined;",
     "    if(localEmojiUrl) {",
     "      this.stickerContainer.classList.add('is-static');",
