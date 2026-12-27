@@ -776,7 +776,6 @@ export class HoviyatMessagesManager {
 
     const {uuid:selfUuid}=await this.getSelf();
     const storageKind=info.kind==='user'?'chat':info.kind;
-    if(storageKind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
     const conversationKey=info.kind==='user'?await this.getPrivateChatId(info.entityUuid):info.entityUuid;
     const bucket=this.getMediaBucket(storageKind as 'chat'|'group'|'channel');
     const originalName=(file as File).name||'media';

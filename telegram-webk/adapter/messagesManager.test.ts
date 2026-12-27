@@ -92,12 +92,12 @@ function makeBackend() {
     return chain;
   });
 
-  const upload=vi.fn(async()=>({data:{path:'chat-uuid-1/'+SELF_UUID+'/file.png'},error:null}));
-  const createSignedUrls=vi.fn(async(paths:string[])=>({
+  const upload=vi.fn(async(_path:string,_file:Blob,_options:any):Promise<any>=>({data:{path:'chat-uuid-1/'+SELF_UUID+'/file.png'},error:null}));
+  const createSignedUrls=vi.fn(async(paths:string[]):Promise<any>=>({
     data:paths.map(path=>({path,signedUrl:'https://signed.hoviyat.invalid/'+encodeURIComponent(path),error:null})),
     error:null
   }));
-  const remove=vi.fn(async()=>({data:[],error:null}));
+  const remove=vi.fn(async(_paths:string[]):Promise<any>=>({data:[],error:null}));
   const storageFrom=vi.fn(()=>({upload,createSignedUrls,remove}));
   const client:any={
     auth:{getUser:vi.fn(async()=>({data:{user:{id:SELF_UUID}},error:null}))},
