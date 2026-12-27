@@ -1137,7 +1137,7 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'add the official HOVIYAT 
   if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
   source = source.replace(rowAnchor, [
     "          <Row clickable={() => { void openHoviyatNewsCenter(); }}>",
-    "            <Row.Icon icon=\"megaphone\" />",
+    "            <Row.Icon icon=\"apps\" />",
     "            <Row.Title>{i18n('HOVIYAT.NewsCenter')}</Row.Title>",
     "          </Row>",
     rowAnchor
