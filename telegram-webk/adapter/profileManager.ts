@@ -171,6 +171,7 @@ export class HoviyatProfileManager {
       kicked_count:full.restrictions.length,banned_count:full.restrictions.length,
       online_count:0,read_inbox_max_id:0,read_outbox_max_id:0,unread_count:0,
       slowmode_seconds:Number(record.slow_mode_seconds||0),
+      boosts_unrestrict:Number(record.boosts_to_unblock_restrictions||0),
       available_reactions:record.allowed_reactions||{_:'chatReactionsAll',pFlags:{}},
       stickerset:record.sticker_set||undefined,emojiset:record.emoji_set||undefined,
       linked_chat_id:undefined,
@@ -185,9 +186,16 @@ export class HoviyatProfileManager {
         can_view_stats:false
       }
     };
-    if(record.discussion_group_id) {
+    const linkedUuid=record.linked_channel_id||record.discussion_group_id;
+    if(linkedUuid) {
+      let linkedType:'group'|'channel'='channel';
+      if(record.discussion_group_id) {
+        const {data:group,error:groupError}=await this.supabase.from('groups').select('id').eq('id',linkedUuid).maybeSingle();
+        if(groupError) throw groupError;
+        if(group) linkedType='group';
+      }
       const {data,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
-        p_entity_type:'group',p_entity_ids:[String(record.discussion_group_id)]
+        p_entity_type:linkedType,p_entity_ids:[String(linkedUuid)]
       });
       if(error) throw error;
       if(data?.[0]?.peer_id) result.linked_chat_id=Math.abs(Number(data[0].peer_id));
@@ -229,6 +237,13 @@ export class HoviyatProfileManager {
     const ctx=this.context(id);
     if(!this.chats.hasRights(id,'view_participants')) throw new Error('CHAT_ADMIN_REQUIRED');
     const record=await this.getRecord(ctx);
+    const self=await this.users.getSelf();
+    const selfUuid=await this.users.getHoviyatUserUuid(self.id);
+    const metadata=await this.metadata(ctx);
+    const canSeeMembers=!record.participants_hidden
+      || String(record.owner_id)===selfUuid
+      || metadata.admins.has(selfUuid);
+    if(!canSeeMembers) throw new Error('CHAT_ADMIN_REQUIRED');
     const page=await this.loadParticipants(ctx,record,filter,Number(offset)||0,Number(limit)||50);
     return {_:'channels.channelParticipants',count:page.count,participants:page.participants,users:page.users,chats:[]};
   }
