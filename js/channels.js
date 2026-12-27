@@ -89,6 +89,7 @@ export function watchMyChannels(callback) {
   const channel = supabase
     .channel(uniqueChannelName(`channels-list-${me.uid}`))
     .on("postgres_changes", { event: "*", schema: "public", table: "hoviyat_chat_metadata_events", filter: "chat_type=eq.channel" }, refetch)
+    .on("postgres_changes", { event: "*", schema: "public", table: "hoviyat_chat_memberships", filter: `user_id=eq.${me.uid}` }, refetch)
     .subscribe();
 
   return () => { stopped = true; supabase.removeChannel(channel); };
