@@ -360,6 +360,15 @@ export class HoviyatDialogsManager {
     const chat=this.chats.get(Math.abs(chatId)) as any;
     return Boolean(chat?.content_protection||chat?.pFlags?.noforwards);
   }
+  canViewParticipants(chatId:number):boolean {
+    const id=Math.abs(chatId);
+    const self=this.currentUid;
+    if(!self) return false;
+    if(this.ownersByChatId.get(id)===self) return true;
+    if(!this.adminsByChatId.get(id)?.has(self)) return false;
+    const rights=this.adminRightsByChatId.get(id);
+    return rights?Boolean(rights.view_participants):true;
+  }
   isForum(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.forum); }
   isMegagroup(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.megagroup); }
   isInChat(chatId:number,userPeerId?:number):boolean {
