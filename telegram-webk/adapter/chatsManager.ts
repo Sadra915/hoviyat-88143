@@ -494,7 +494,7 @@ export class HoviyatChatsManager {
     if(linkedNumeric) {
       const target=this.context(-linkedNumeric);
       if(target.chatType!=='group'&&target.chatType!=='channel') throw new Error('HOVIYAT_DISCUSSION_CHAT_INVALID');
-      linkedId=target.entityUuid;
+      linkedId=target.chatId;
     }
     const {data,error}=await this.supabase.rpc('hoviyat_set_discussion_group',{
       p_chat_type:source.chatType,p_chat_id:source.chatId,p_linked_id:linkedId
