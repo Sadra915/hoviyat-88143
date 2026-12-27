@@ -456,6 +456,9 @@ export class HoviyatChatsManager {
     const chat=this.getChat(chatId) as any;
     return Boolean(String(chat?.username||'').trim());
   }
+  noForwards(chatId:unknown):boolean {
+    return this.dialogs.noForwards(-Math.abs(numericPeer(chatId)));
+  }
 
   getGroupsForDiscussion():any[] {
     const dialogs=this.dialogs.getAllDialogs();
