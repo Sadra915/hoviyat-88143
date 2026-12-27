@@ -164,7 +164,7 @@ export class HoviyatProfileManager {
     const result:any={
       _:'chatFull',id:numeric,about:String(record.description||''),participants:{
         _:'chatParticipants',participants:full.participants,version:Math.floor(Date.now()/1000)
-      },can_set_username:Boolean(record.is_public),can_set_stickers:true,
+      },can_set_username:this.chats.hasRights(ctx.peerId,'change_info'),can_set_stickers:this.chats.hasRights(ctx.peerId,'change_info'),
       pinned_msg_id:record.pinned_message_id?undefined:undefined,
       boosts_unrestrict:Number(boostState.boosts_unrestrict||0),
       boosts_applied:Number(boostState.boosts_applied||0),
@@ -204,7 +204,8 @@ export class HoviyatProfileManager {
       linked_chat_id:undefined,
       pFlags:{
         can_view_participants:visible,
-        can_set_username:Boolean(selfAdmin||record.owner_id===selfUuid),
+        can_set_username:this.chats.hasRights(ctx.peerId,'change_info'),
+        can_set_stickers:this.chats.hasRights(ctx.peerId,'change_info'),
         hidden_prehistory:Boolean(record.pre_history_hidden),
         signatures:Boolean(record.signatures_enabled),
         signatures_profiles:Boolean(record.signatures_profiles_enabled),
