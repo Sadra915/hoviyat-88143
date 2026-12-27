@@ -1,0 +1,283 @@
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {HoviyatDialogsManager} from './dialogsManager';
+import {HoviyatUsersManager} from './usersManager';
+import {HoviyatChatsManager} from './chatsManager';
+import {HoviyatChatInvitesManager} from './chatInvitesManager';
+
+type ChatContext = {chatType:'group'|'channel';chatId:string;peerId:number};
+const seconds=(value:unknown)=>value?Math.floor(new Date(String(value)).getTime()/1000):0;
+
+export class HoviyatProfileManager {
+  private readonly fullChats=new Map<number,any>();
+  constructor(
+    private readonly supabase:SupabaseClient,
+    private readonly dialogs:HoviyatDialogsManager,
+    private readonly users:HoviyatUsersManager,
+    private readonly chats:HoviyatChatsManager,
+    private readonly invites:HoviyatChatInvitesManager
+  ) {}
+
+  private context(chatId:unknown):ChatContext {
+    const n=Math.abs(Number(chatId));
+    if(!Number.isSafeInteger(n)||n===0) throw new Error('HOVIYAT_INVALID_CHAT_ID');
+    const info=this.dialogs.getConversationInfo(-n);
+    if(!info||(info.kind!=='group'&&info.kind!=='channel')) throw new Error('HOVIYAT_CHAT_NOT_FOUND_OR_FORBIDDEN');
+    return {chatType:info.kind,chatId:info.entityUuid,peerId:-n};
+  }
+
+  private async getRecord(ctx:ChatContext):Promise<any> {
+    const table=ctx.chatType==='group'?'groups':'channels';
+    const {data,error}=await this.supabase.from(table).select('*').eq('id',ctx.chatId).maybeSingle();
+    if(error) throw error;
+    if(!data) throw new Error('HOVIYAT_CHAT_NOT_FOUND_OR_FORBIDDEN');
+    return data;
+  }
+
+  private async peerUsers(entityUuids:string[]):Promise<{peerByUuid:Map<string,number>;users:any[]}> {
+    const ids=[...new Set(entityUuids.filter(Boolean))];
+    if(!ids.length) return {peerByUuid:new Map(),users:[]};
+    const {data,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:'user',p_entity_ids:ids
+    });
+    if(error) throw error;
+    const peerByUuid=new Map<string,number>();
+    for(const row of data||[]) {
+      const id=Number((row as any).peer_id);
+      if(Number.isSafeInteger(id)&&id>0) peerByUuid.set(String((row as any).entity_uuid),id);
+    }
+    const users=await this.users.getApiUsers([...peerByUuid.values()]);
+    return {peerByUuid,users};
+  }
+
+  private async metadata(ctx:ChatContext) {
+    const [adminsResult,tagsResult]=await Promise.all([
+      this.supabase.rpc('hoviyat_get_chat_admins',{p_chat_type:ctx.chatType,p_chat_id:ctx.chatId}),
+      this.supabase.rpc('hoviyat_list_chat_member_tags',{p_chat_type:ctx.chatType,p_chat_id:ctx.chatId})
+    ]);
+    if(adminsResult.error) throw adminsResult.error;
+    if(tagsResult.error) throw tagsResult.error;
+    const admins=new Map<string,any>();
+    for(const row of adminsResult.data||[]) admins.set(String((row as any).user_id),row);
+    const tags=new Map<string,string>();
+    for(const row of tagsResult.data||[]) tags.set(String((row as any).user_id),String((row as any).rank||''));
+    return {admins,tags};
+  }
+
+  private makeParticipant(ctx:ChatContext,userId:string,peerId:number,meta:any,tag:string,date:number) {
+    if(meta?.is_owner) {
+      return ctx.chatType==='channel'
+        ? {_:'channelParticipantCreator',user_id:peerId,rank:tag||meta.rank||'',pFlags:{self:false}}
+        : {_:'chatParticipantCreator',user_id:peerId,rank:tag||meta.rank||'',pFlags:{self:false}};
+    }
+    if(meta) {
+      const rights=meta.rights||{};
+      return ctx.chatType==='channel'
+        ? {_:'channelParticipantAdmin',user_id:peerId,inviter_id:peerId,promoted_by:peerId,date,
+            admin_rights:{_:'chatAdminRights',pFlags:rights},rank:tag||meta.rank||''}
+        : {_:'chatParticipantAdmin',user_id:peerId,inviter_id:peerId,date,
+            admin_rights:{_:'chatAdminRights',pFlags:rights},rank:tag||meta.rank||''};
+    }
+    return ctx.chatType==='channel'
+      ? {_:'channelParticipant',user_id:peerId,date}
+      : {_:'chatParticipant',user_id:peerId,inviter_id:peerId,date};
+  }
+
+  private async loadParticipants(ctx:ChatContext,record:any,filter?:any,offset=0,limit=100) {
+    const memberUuids:string[]=ctx.chatType==='group'?(record.members||[]):(record.subscribers||[]);
+    const {admins,tags}=await this.metadata(ctx);
+    const isAdminFilter=String(filter?._||'').includes('Admins');
+    const isBannedFilter=String(filter?._||'').includes('Banned')||String(filter?._||'').includes('Kicked');
+    const isRequestsFilter=String(filter?._||'').includes('Requests');
+    let uuids=memberUuids;
+    let restrictions:any[]=[];
+    if(isBannedFilter) {
+      const {data,error}=await this.supabase.from('hoviyat_chat_member_restrictions')
+        .select('user_id,rights,until_at,updated_at')
+        .eq('chat_type',ctx.chatType).eq('chat_id',ctx.chatId);
+      if(error) throw error;
+      restrictions=(data||[]).filter((row:any)=>!row.until_at||new Date(row.until_at).getTime()>Date.now());
+      uuids=restrictions.filter(row=>Boolean(row.rights?.view_messages)).map(row=>String(row.user_id));
+    } else if(isRequestsFilter) {
+      const {data,error}=await this.supabase.rpc('hoviyat_list_chat_join_requests',{p_chat_type:ctx.chatType,p_chat_id:ctx.chatId});
+      if(error) throw error;
+      const rows=(Array.isArray(data)?data:[]).filter((row:any)=>row.status==='pending');
+      uuids=rows.map((row:any)=>String(row.user_id));
+    } else if(isAdminFilter) {
+      uuids=[...admins.keys()];
+    }
+
+    const {peerByUuid,users}=await this.peerUsers(uuids);
+    const usersByPeer=new Map<number,any>();
+    for(const user of users) usersByPeer.set(Number((user as any).id),user);
+    const q=String(filter?.q||'').trim().toLowerCase();
+    let participantUuids=uuids.filter(uuid=>{
+      const peer=peerByUuid.get(uuid);
+      const user=peer?usersByPeer.get(peer):undefined;
+      if(!user) return false;
+      if(String(filter?._||'').includes('Contacts') && !(user as any).pFlags?.contact) return false;
+      if(String(filter?._||'').includes('Bots') && !(user as any).pFlags?.bot) return false;
+      if(q) {
+        const label=[(user as any).first_name,(user as any).last_name,(user as any).username].filter(Boolean).join(' ').toLowerCase();
+        if(!label.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const date=seconds(record.created_at);
+    const participants=participantUuids.map(uuid=>{
+      const peer=peerByUuid.get(uuid)!;
+      const meta=admins.get(uuid);
+      return this.makeParticipant(ctx,uuid,peer,meta,tags.get(uuid)||'',date);
+    });
+    const sliced=participants.slice(Math.max(0,offset),Math.max(0,offset)+Math.max(1,Math.min(limit,200)));
+    const participantUsers=sliced.map((participant:any)=>usersByPeer.get(Number(participant.user_id))).filter(Boolean);
+    return {participants:sliced,users:participantUsers,count:participants.length,admins,peerByUuid,usersByPeer,restrictions};
+  }
+
+  async getChatFull(chatId:unknown,override=false):Promise<any> {
+    const ctx=this.context(chatId);
+    const numeric=Math.abs(Number(chatId));
+    const cached=this.fullChats.get(numeric);
+    if(cached&&!override) return cached;
+    const record=await this.getRecord(ctx);
+    if(ctx.chatType==='channel') return this.getChannelFull(chatId,override);
+    const full=await this.loadParticipants(ctx,record);
+    const result={
+      _:'chatFull',id:numeric,about:String(record.description||''),participants:{
+        _:'chatParticipants',participants:full.participants,version:Math.floor(Date.now()/1000)
+      },can_set_username:Boolean(record.is_public),can_set_stickers:true,
+      pinned_msg_id:record.pinned_message_id?undefined:undefined,
+      hidden_prehistory:Boolean(record.pre_history_hidden),
+      notify_settings:{_:'peerNotifySettings',pFlags:{}}
+    };
+    this.fullChats.set(numeric,result);
+    return result;
+  }
+
+  async getChannelFull(chatId:unknown,override=false):Promise<any> {
+    const ctx=this.context(chatId);
+    const numeric=Math.abs(Number(chatId));
+    const cached=this.fullChats.get(numeric);
+    if(cached&&!override&&cached._==='channelFull') return cached;
+    const record=await this.getRecord(ctx);
+    const full=await this.loadParticipants(ctx,record);
+    const self=await this.users.getSelf();
+    const selfUuid=await this.users.getHoviyatUserUuid(self.id);
+    const selfAdmin=full.admins.get(selfUuid);
+    const visible=!record.participants_hidden||Boolean(selfAdmin);
+    const result={
+      _:'channelFull',id:numeric,about:String(record.description||''),
+      participants_count:(record.subscribers||[]).length,admins_count:(record.admins||[]).length+1,
+      kicked_count:full.restrictions.length,banned_count:full.restrictions.length,
+      online_count:0,read_inbox_max_id:0,read_outbox_max_id:0,unread_count:0,
+      slowmode_seconds:Number(record.slow_mode_seconds||0),
+      available_reactions:record.allowed_reactions||{_:'chatReactionsAll',pFlags:{}},
+      stickerset:record.sticker_set||undefined,emojiset:record.emoji_set||undefined,
+      linked_chat_id:undefined,
+      pFlags:{
+        can_view_participants:visible,
+        can_set_username:Boolean(selfAdmin||record.owner_id===selfUuid),
+        hidden_prehistory:Boolean(record.pre_history_hidden),
+        signatures:Boolean(record.signatures_enabled),
+        signatures_profiles:Boolean(record.signatures_profiles_enabled),
+        antispam:Boolean(record.anti_spam_enabled),
+        join_request:Boolean(record.join_approval),
+        can_view_stats:false
+      }
+    };
+    if(record.discussion_group_id) {
+      const {data,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+        p_entity_type:'group',p_entity_ids:[String(record.discussion_group_id)]
+      });
+      if(error) throw error;
+      if(data?.[0]?.peer_id) result.linked_chat_id=Math.abs(Number(data[0].peer_id));
+    }
+    this.fullChats.set(numeric,result);
+    return result;
+  }
+
+  getCachedFullChat(chatId:unknown):any { return this.fullChats.get(Math.abs(Number(chatId))); }
+  getCachedFullChats():Record<number,any> { return Object.fromEntries(this.fullChats.entries()); }
+
+  async getParticipant(chatId:unknown,peerId:unknown):Promise<any> {
+    const ctx=this.context(chatId);
+    const userPeer=Math.abs(Number(peerId));
+    const userUuid=await this.users.getHoviyatUserUuid(userPeer);
+    const record=await this.getRecord(ctx);
+    const memberUuids:string[]=ctx.chatType==='group'?(record.members||[]):(record.subscribers||[]);
+    if(!memberUuids.includes(userUuid)) throw Object.assign(new Error('USER_NOT_PARTICIPANT'),{type:'USER_NOT_PARTICIPANT'});
+    const {admins,tags}=await this.metadata(ctx);
+    const meta=admins.get(userUuid);
+    return this.makeParticipant(ctx,userUuid,userPeer,meta,tags.get(userUuid)||'',seconds(record.created_at));
+  }
+
+  async getParticipantOrMissing(chatId:unknown,peerId:unknown):Promise<{participant:any;missing:boolean}> {
+    try { return {participant:await this.getParticipant(chatId,peerId),missing:false}; }
+    catch(error) {
+      if((error as any)?.type!=='USER_NOT_PARTICIPANT') throw error;
+      const id=Math.abs(Number(peerId));
+      const ctx=this.context(chatId);
+      const date=Math.floor(Date.now()/1000);
+      return {participant:ctx.chatType==='channel'
+        ? {_:'channelParticipant',user_id:id,date}
+        : {_:'chatParticipant',user_id:id,inviter_id:id,date},missing:true};
+    }
+  }
+
+  async getChannelParticipants(options:any):Promise<any> {
+    const {id,filter,offset=0,limit=50}=options||{};
+    const ctx=this.context(id);
+    if(!this.chats.hasRights(id,'view_participants')) throw new Error('CHAT_ADMIN_REQUIRED');
+    const record=await this.getRecord(ctx);
+    const page=await this.loadParticipants(ctx,record,filter,Number(offset)||0,Number(limit)||50);
+    return {_:'channels.channelParticipants',count:page.count,participants:page.participants,users:page.users,chats:[]};
+  }
+
+  async getParticipants(options:any):Promise<any> {
+    return (await this.getChatFull(options?.id,true)).participants;
+  }
+
+  async getChatInviteLink(chatId:unknown,force=false):Promise<string> {
+    const ctx=this.context(chatId);
+    if(!force) {
+      const {data,error}=await this.supabase.rpc('hoviyat_list_chat_invite_links',{p_chat_type:ctx.chatType,p_chat_id:ctx.chatId});
+      if(!error) {
+        const active=(data||[]).find((row:any)=>!row.revoked_at&&(!row.expires_at||new Date(row.expires_at).getTime()>Date.now()));
+        if(active?.link) return String(active.link);
+      }
+    }
+    const invite=await this.invites.exportChatInvite({chatId:ctx.peerId});
+    this.modifyCachedFullChat(chatId,(full:any)=>{full.exported_invite=invite;});
+    return String(invite.link);
+  }
+
+  setCachedChatInvite(chatId:unknown,invite:any,replacing?:string):void {
+    this.modifyCachedFullChat(chatId,(full:any)=>{
+      if(replacing&&full.exported_invite?.link!==replacing) return false;
+      full.exported_invite=invite;
+    });
+  }
+
+  modifyCachedFullChat(chatId:unknown,modify:(full:any)=>boolean|void):void {
+    const id=Math.abs(Number(chatId));
+    const cached=this.fullChats.get(id);
+    if(cached&&modify(cached)!==false) this.fullChats.set(id,cached);
+  }
+
+  async toggleNoForwards(peerId:unknown,enabled:boolean):Promise<void> {
+    await this.chats.toggleNoForwards(peerId,enabled);
+    const id=Math.abs(Number(peerId));
+    const full=this.fullChats.get(id);
+    if(full) full.pFlags={...(full.pFlags||{}),noforwards:enabled};
+  }
+
+  canViewStatistics(peerId:unknown):boolean {
+    const cached=this.fullChats.get(Math.abs(Number(peerId)));
+    return Boolean(cached?.pFlags?.can_view_stats);
+  }
+
+  async applyParticipantRank(chatId:unknown,userId:unknown,rank:string):Promise<void> {
+    await this.chats.editParticipantRank(chatId,userId,rank);
+    this.fullChats.delete(Math.abs(Number(chatId)));
+  }
+}
