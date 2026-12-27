@@ -401,10 +401,11 @@ export class HoviyatMessagesManager {
         : {_:'peerUser',user_id:peerId};
     const from:Peer={_:'peerUser',user_id:senderPeerId};
     const isOutgoing=row.sender_id===selfUuid;
+    const hasInboxReadCursor=conversation?.kind==='user'||conversation?.kind==='group';
     const pFlags:any={
       out:isOutgoing||undefined,
       is_outgoing:isOutgoing||undefined,
-      unread:!isOutgoing&&this.readMarkersByPeer.get(peerId)?.readInboxMaxId!==undefined&&messageId>(this.readMarkersByPeer.get(peerId)?.readInboxMaxId||0)?true:undefined
+      unread:hasInboxReadCursor&&!isOutgoing&&messageId>(this.readMarkersByPeer.get(peerId)?.readInboxMaxId||0)?true:undefined
     };
 
     if(row.type==='service') {
