@@ -119,7 +119,7 @@ export function watchMyGroups(callback) {
   refetch();
   const channel = supabase
     .channel(uniqueChannelName(`groups-list-${me.uid}`))
-    .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, refetch)
+    .on("postgres_changes", { event: "*", schema: "public", table: "hoviyat_chat_metadata_events", filter: "chat_type=eq.group" }, refetch)
     .subscribe();
 
   return () => { stopped = true; supabase.removeChannel(channel); };
