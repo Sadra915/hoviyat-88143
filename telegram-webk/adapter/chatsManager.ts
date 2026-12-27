@@ -113,7 +113,7 @@ export class HoviyatChatsManager {
       const aliases:Record<string,string>={send_plain:'send_messages',send_files:'send_media',send_photos:'send_media',send_videos:'send_media',send_documents:'send_media',send_voice:'send_media',send_stickers:'send_media',send_gifs:'send_media'};
       return restricted.includes(aliases[action]||action);
     }
-    return restricted.length>0;
+    return true;
   }
   isRestrictionLiftedByBoosts(chatId:unknown,action?:string):boolean {
     if(!this.canBoostsLiftRestriction(chatId,action)) return false;
