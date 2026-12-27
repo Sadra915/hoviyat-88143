@@ -44,7 +44,7 @@ const adminLogMigration=repoRead('supabase/migrations/20261227182500_hoviyat_cha
 const adminLogManager=read('src/hoviyat/chatsManager.ts');
 assert.ok(adminLogMigration.includes('hoviyat_chat_admin_logs')&&adminLogMigration.includes('hoviyat_get_chat_admin_logs'),'group/channel admin history must have protected persistent backend storage and an authorized read RPC');
 assert.ok(adminLogMigration.includes('admin_rights_changed')&&adminLogMigration.includes('member_restrictions_changed')&&adminLogMigration.includes('invite_link_'),'admin audit events must cover roles, member restrictions and invite link changes');
-assert.ok(adminLogMigration.includes('view_admin_log')&&adminLogMigration.includes('REVOKE ALL ON FUNCTION public.hoviyat_get_chat_admin_logs'),'admin log reads must be permission-gated and RPC-only');
+assert.ok(adminLogMigration.includes('view_admin_log')&&adminLogMigration.toLowerCase().includes('revoke all on function public.hoviyat_get_chat_admin_logs'),'admin log reads must be permission-gated and RPC-only');
 assert.ok(adminLogManager.includes('async fetchAdminLogs')&&adminLogManager.includes('async getAdminLogs')&&adminLogManager.includes('hoviyat_get_chat_admin_logs'),'the native Web K admin log UI must retrieve persistent HOVIYAT events');
 
 
