@@ -103,6 +103,21 @@ jobs:
           test "$COUNT" -ge 3783
           echo "Copied $COUNT original emoji assets into the offline HOVIYAT build."
 
+      - name: Copy original Web K TGS animation assets used by HOVIYAT gifts
+        run: |
+          TGS_SOURCE="$RUNNER_TEMP/telegram-web-k/public/assets/tgs"
+          TGS_TARGET="$RUNNER_TEMP/telegram-web-k/dist/assets/tgs"
+          test -d "$TGS_SOURCE"
+          mkdir -p "$TGS_TARGET"
+          cp -a "$TGS_SOURCE/." "$TGS_TARGET/"
+          test -s "$TGS_TARGET/Gift3.json"
+          test -s "$TGS_TARGET/Gift6.json"
+          test -s "$TGS_TARGET/Gift12.json"
+          test -s "$TGS_TARGET/StarReaction.json"
+          COUNT=$(find "$TGS_TARGET" -maxdepth 1 -type f -name '*.json' | wc -l)
+          test "$COUNT" -ge 53
+          echo "Copied $COUNT original animation JSON assets into the offline HOVIYAT build."
+
       - name: Verify built UI assets
         working-directory: ${{ runner.temp }}/telegram-web-k
         run: node "$GITHUB_WORKSPACE/scripts/verify-hoviyat-webk-dist.mjs" dist

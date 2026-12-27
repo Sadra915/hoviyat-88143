@@ -18,6 +18,15 @@ if(!fs.existsSync(path.join(emojiDirectory,'1fae0.png'))||!fs.existsSync(path.jo
 const emojiPngCount=fs.readdirSync(emojiDirectory).filter(file=>file.endsWith('.png')).length;
 if(emojiPngCount<3783) throw new Error('The offline build contains fewer than 3,783 original emoji PNG assets.');
 
+const tgsDirectory=path.join(dist,'assets/tgs');
+for(const asset of ['Gift3.json','Gift6.json','Gift12.json','StarReaction.json']) {
+  if(!fs.existsSync(path.join(tgsDirectory,asset))||fs.statSync(path.join(tgsDirectory,asset)).size===0) {
+    throw new Error('Required original HOVIYAT animation asset is missing: '+asset);
+  }
+}
+const originalTgsAnimations=fs.readdirSync(tgsDirectory).filter(file=>file.endsWith('.json')).length;
+if(originalTgsAnimations<53) throw new Error('The offline build contains fewer than 53 original Web K animation JSON assets.');
+
 const entryMatches=[...html.matchAll(/<script[^>]+src=["']([^"']+\.js)["']/g)];
 if(!entryMatches.length) throw new Error('No JavaScript entry was found in the Vite index.html.');
 
@@ -66,6 +75,7 @@ console.log(JSON.stringify({
   title:'هویت',
   favicon:'embedded',
   originalEmojiPngs:emojiPngCount,
+  originalTgsAnimations,
   serviceAvatar:'bundled orange HOVIYAT SVG',
   sponsoredAds:'removed from active entry graph',
   systemLoginMessages:'connected through Supabase'
