@@ -7,6 +7,10 @@ const CHANNEL_UUID='00000000-0000-4000-8000-000000000202';
 function makeBackend() {
   const rpc=vi.fn(async(name:string,args:any)=>({data:{ok:true,name,args},error:null}));
   const supabase:any={rpc};
+  const chats:Record<number,any>={
+    [-101]:{_:'channel',id:101,username:'public_channel',pFlags:{broadcast:true}},
+    [-202]:{_:'chat',id:202,title:'Discussion group',pFlags:{}}
+  };
   const dialogs:any={
     getConversationInfo:vi.fn((peerId:number)=>{
       if(peerId===-101) return {kind:'channel',entityUuid:CHANNEL_UUID};
@@ -14,9 +18,7 @@ function makeBackend() {
       return undefined;
     }),
     refreshFromSupabase:vi.fn(async()=>undefined),
-    getChat:vi.fn((peerId:number)=>peerId===-101
-      ? {_:'channel',id:101,username:'public_channel',pFlags:{broadcast:true}}
-      : peerId===-202?{_:'chat',id:202,title:'Discussion group',pFlags:{}}:undefined),
+    getChat:vi.fn((peerId:number)=>chats[peerId]),
     getAllDialogs:vi.fn(()=>[
       {_:'dialog',peerId:-202},
       {_:'dialog',peerId:-101},
