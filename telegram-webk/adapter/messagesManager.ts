@@ -229,7 +229,7 @@ export class HoviyatMessagesManager {
     let historyChanged=false;
     for(const [id,message] of this.messagesByPeer.get(peerId)||[]) {
       if(message?.pFlags?.out) continue;
-      const unread=info.kind!=='channel'&&id>markers.readInboxMaxId;
+      const unread=id>markers.readInboxMaxId;
       if(unread&&!message.pFlags?.unread) {
         message.pFlags={...(message.pFlags||{}),unread:true};
         historyChanged=true;
