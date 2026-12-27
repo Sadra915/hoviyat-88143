@@ -43,4 +43,29 @@ assert.throws(() => buildPrivateMediaObjectPath({
   nonce: "n"
 }), /HOVIYAT_INVALID_MEDIA_TIMESTAMP/);
 
-console.log("Private media Storage path contract passed.");
+const storyId = "44444444-4444-4444-8444-444444444444";
+const storyPath = buildPrivateMediaObjectPath({
+  scopeId: `${userId}/${storyId}`,
+  userId,
+  fileName: "story.mp4",
+  kind: "video",
+  layout: "story",
+  timestamp: 1798488000001,
+  nonce: "story-probe"
+});
+const storyParts = storyPath.split("/");
+assert.equal(storyParts.length, 3, "Story media must contain exactly three path segments");
+assert.equal(storyParts[0], userId, "Story media first segment must match the authenticated user");
+assert.equal(storyParts[1], storyId, "Story media second segment must match the story id");
+assert.match(storyParts[2], /^1798488000001_story-probe_video_story\.mp4$/);
+
+assert.throws(() => buildPrivateMediaObjectPath({
+  scopeId: `${userId}/not-a-story-uuid`,
+  userId,
+  fileName: "story.mp4",
+  layout: "story",
+  timestamp: 1,
+  nonce: "n"
+}), /HOVIYAT_INVALID_MEDIA_STORY_SCOPE/);
+
+console.log("Private media and Story Storage path contracts passed.");

@@ -18,12 +18,25 @@ export function buildPrivateMediaObjectPath({
   userId,
   fileName,
   kind = "media",
+  layout = "conversation",
   timestamp = Date.now(),
   nonce = "upload"
 }) {
-  const scope = safeSinglePathSegment(scopeId, "scope_id");
   const uid = String(userId ?? "");
   if (!UUID_PATTERN.test(uid)) throw new TypeError("HOVIYAT_INVALID_MEDIA_USER_ID");
+
+  let folderPrefix;
+  if (layout === "story") {
+    const parts = String(scopeId ?? "").split("/");
+    if (parts.length !== 2 || parts[0] !== uid || !UUID_PATTERN.test(parts[1])) {
+      throw new TypeError("HOVIYAT_INVALID_MEDIA_STORY_SCOPE");
+    }
+    folderPrefix = `${uid}/${parts[1]}`;
+  } else if (layout === "conversation") {
+    folderPrefix = safeSinglePathSegment(scopeId, "scope_id");
+  } else {
+    throw new TypeError("HOVIYAT_INVALID_MEDIA_LAYOUT");
+  }
 
   const time = Number(timestamp);
   if (!Number.isSafeInteger(time) || time <= 0) throw new TypeError("HOVIYAT_INVALID_MEDIA_TIMESTAMP");
@@ -37,5 +50,8 @@ export function buildPrivateMediaObjectPath({
     .replace(/[\/]/g, "_")
     .slice(-80) || "file";
 
-  return `${scope}/${uid}/${time}_${token}_${safeKind}_${safeFileName}`;
+  const objectName = `${time}_${token}_${safeKind}_${safeFileName}`;
+  return layout === "story"
+    ? `${folderPrefix}/${objectName}`
+    : `${folderPrefix}/${uid}/${objectName}`;
 }

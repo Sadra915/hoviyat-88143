@@ -85,7 +85,7 @@ export async function prepareMedia(file) {
 export async function uploadPrivateMedia(bucket, scopeId, file, kind = "media") {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error("ابتدا وارد شوید.");
-  if (!["chat-media", "group-media", "channel-media"].includes(bucket)) {
+  if (!["chat-media", "group-media", "channel-media", "story-media"].includes(bucket)) {
     throw new Error("HOVIYAT_PRIVATE_MEDIA_BUCKET_NOT_ALLOWED");
   }
   if (!(file instanceof Blob)) throw new Error("HOVIYAT_MEDIA_FILE_REQUIRED");
@@ -94,9 +94,12 @@ export async function uploadPrivateMedia(bucket, scopeId, file, kind = "media") 
   if (!(prepared instanceof Blob) || !Number.isFinite(prepared.size)) {
     throw new Error("HOVIYAT_MEDIA_PREPARATION_FAILED");
   }
-  // These three private conversation buckets are each capped at 50 MiB by Storage.
-  if (prepared.size > 50 * 1024 * 1024) {
-    throw new Error("HOVIYAT_MEDIA_TOO_LARGE_MAX_50_MB");
+  // Conversation buckets are capped at 50 MiB; story-media is capped at 100 MiB.
+  const maxBytes = bucket === "story-media" ? 100 * 1024 * 1024 : 50 * 1024 * 1024;
+  if (prepared.size > maxBytes) {
+    throw new Error(bucket === "story-media"
+      ? "HOVIYAT_STORY_MEDIA_TOO_LARGE_MAX_100_MB"
+      : "HOVIYAT_MEDIA_TOO_LARGE_MAX_50_MB");
   }
 
   const originalName = safeName(prepared.name || file.name || "file");
@@ -111,6 +114,7 @@ export async function uploadPrivateMedia(bucket, scopeId, file, kind = "media") 
     userId: uid,
     fileName,
     kind,
+    layout: bucket === "story-media" ? "story" : "conversation",
     timestamp: Date.now(),
     nonce
   });
