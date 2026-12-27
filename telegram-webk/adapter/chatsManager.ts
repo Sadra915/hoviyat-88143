@@ -116,7 +116,8 @@ export class HoviyatChatsManager {
       const aliases:Record<string,string>={send_plain:'send_messages',send_files:'send_media',send_photos:'send_media',send_videos:'send_media',send_documents:'send_media',send_voice:'send_media',send_stickers:'send_media',send_gifs:'send_media'};
       const canonical=aliases[action]||action;
       if(!this.isSendRight(canonical)) return false;
-      // Explicit per-member restrictions and permanent bans are never bypassed by boosts.
+      // The chat's per-member restriction list is authoritative; when it is empty,
+      // default send rights remain eligible for lifting through the required boost threshold.
       return !restricted.includes(canonical);
     }
     return true;
