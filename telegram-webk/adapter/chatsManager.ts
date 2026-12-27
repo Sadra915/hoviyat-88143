@@ -329,8 +329,13 @@ export class HoviyatChatsManager {
   processChatInviteJoinResult(result:any):any {
     return result?.updates||result;
   }
-  async migrateChat(_chatId:unknown):Promise<never> {
-    throw new Error('HOVIYAT_CHAT_MIGRATION_NOT_AVAILABLE');
+  async migrateChat(chatId:unknown):Promise<number> {
+    // HOVIYAT groups are native full-featured group entities; no Telegram-style
+    // basic-group to supergroup migration or duplicate channel is required.
+    const id=Math.abs(numericPeer(chatId));
+    const ctx=this.context(-id);
+    if(ctx.chatType!=='group') throw new Error('HOVIYAT_EXPECTED_GROUP');
+    return id;
   }
   async convertToGigagroup(_chatId:unknown):Promise<never> {
     throw new Error('HOVIYAT_CHANNEL_CONVERSION_NOT_AVAILABLE');
