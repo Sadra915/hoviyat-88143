@@ -1,4 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
+import rootScope from '@lib/rootScope';
 import type {Chat, Dialog, PeerNotifySettings} from '@layer';
 import {reconcilePeer} from '@stores/peers';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
@@ -31,6 +32,10 @@ export class HoviyatDialogsManager {
   private ownersByChatId = new Map<number,string>();
   private permissionsByChatId = new Map<number,Record<string,boolean>>();
   private adminRightsByChatId = new Map<number,Record<string,boolean>>();
+  private metadataRealtimeChannel:any;
+  private metadataRealtimeUid?:string;
+  private metadataRefreshTimer:any;
+  private metadataRefreshInFlight=false;
   private loaded = false;
   private loading?: Promise<void>;
 
@@ -254,7 +259,45 @@ export class HoviyatDialogsManager {
       this.dialogs.set(SERVICE_PEER_ID,systemDialog);
     }
 
+    this.ensureMetadataRealtime(uid);
     this.loaded=true;
+  }
+
+  private ensureMetadataRealtime(uid:string):void {
+    if(this.metadataRealtimeUid===uid&&this.metadataRealtimeChannel) return;
+    if(this.metadataRefreshTimer) clearTimeout(this.metadataRefreshTimer);
+    if(this.metadataRealtimeChannel) void this.supabase.removeChannel(this.metadataRealtimeChannel);
+    this.metadataRealtimeUid=uid;
+    const scheduleRefresh=()=>{
+      if(this.metadataRefreshTimer) clearTimeout(this.metadataRefreshTimer);
+      this.metadataRefreshTimer=setTimeout(async()=>{
+        if(this.metadataRefreshInFlight) return;
+        this.metadataRefreshInFlight=true;
+        try {
+          await this.refreshFromSupabase();
+          (rootScope as any).dispatchEvent?.('dialogs_multiupdate',[]);
+        } catch(error) {
+          console.warn('[HOVIYAT] chat metadata realtime refresh failed',error);
+        } finally {
+          this.metadataRefreshInFlight=false;
+          this.metadataRefreshTimer=undefined;
+        }
+      },180);
+    };
+    const channel=this.supabase.channel('hoviyat-chat-metadata:'+uid);
+    for(const table of [
+      'groups','channels','hoviyat_chat_admin_rights',
+      'hoviyat_chat_member_restrictions','hoviyat_chat_member_tags',
+      'hoviyat_chat_join_requests','hoviyat_chat_invite_links'
+    ]) {
+      channel.on('postgres_changes',{event:'*',schema:'public',table},scheduleRefresh);
+    }
+    this.metadataRealtimeChannel=channel;
+    channel.subscribe((status:string)=>{
+      if(status==='CHANNEL_ERROR'||status==='TIMED_OUT') {
+        console.warn('[HOVIYAT] chat metadata realtime status',status);
+      }
+    });
   }
 
   async refreshFromSupabase():Promise<void> {
