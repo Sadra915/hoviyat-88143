@@ -50,6 +50,8 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         })),error:null};
       case 'hoviyat_forward_messages':
         return {data:{ok:true,count:(args.p_message_ids as string[]).length,messages:(args.p_message_ids as string[]).map((id:string)=>({source_message_id:id,message_id:MESSAGE_UUID,source_sender_id:OTHER_UUID}))},error:null};
+      case 'hoviyat_forward_messages':
+        return {data:{ok:true,count:(args.p_message_ids as string[]).length,messages:(args.p_message_ids as string[]).map((id:string)=>({source_message_id:id,message_id:MESSAGE_UUID,source_sender_id:OTHER_UUID}))},error:null};
       case 'get_hoviyat_message_identity':
         return {data:[],error:null};
       case 'toggle_chat_reaction':
@@ -244,6 +246,42 @@ describe('HOVIYAT Supabase messages manager',()=>{
       from_id:{_:'peerUser',user_id:42},
       from_name:'Original Sender',
       date:Math.floor(Date.parse('2026-12-25T09:00:00.000Z')/1000)
+    });
+  });
+
+  it('forwards a loaded text message through the permission-aware HOVIYAT RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-202
+      ? {kind:'group' as const,entityUuid:OTHER_UUID}
+      : peerId===42?{kind:'user' as const,entityUuid:OTHER_UUID}:undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.getHistory({peerId:42,limit:20});
+    await manager.forwardMessages({peerId:-202,fromPeerId:42,mids:[100]});
+    expect(rpc).toHaveBeenCalledWith('hoviyat_forward_messages',{
+      p_from_peer_id:42,p_to_peer_id:-202,p_message_ids:[MESSAGE_UUID]
+    });
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_messages_v2',{
+      p_peer_id:-202,p_limit:20,p_before:null
+    });
+  });
+
+  it('decodes forwarded original-sender metadata into the native Web K header',()=>{
+    const {client}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const row:any={
+      id:MESSAGE_UUID,chat_id:'chat-uuid-1',sender_id:SELF_UUID,type:'text',body:'Forwarded text',
+      media_url:null,duration:null,waveform:[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
+      reply_to:null,edited_at:null,forwarded_from_peer_id:42,
+      forwarded_from_message_id:CHANNEL_POST_UUID,forwarded_from_sender_id:OTHER_UUID,
+      forwarded_from_sender_name:'Original Sender',forwarded_at:'2026-12-25T09:00:00.000Z'
+    };
+    (manager as any).readMarkersByPeer.set(42,{readInboxMaxId:0,readOutboxMaxId:0});
+    const message=(manager as any).toMessage(42,101,MESSAGE_UUID,row,17,SELF_UUID,undefined,42);
+    expect(message.fwd_from).toMatchObject({
+      _:'messageFwdHeader',from_id:{_:'peerUser',user_id:42},
+      from_name:'Original Sender',date:Math.floor(Date.parse('2026-12-25T09:00:00.000Z')/1000)
     });
   });
 
