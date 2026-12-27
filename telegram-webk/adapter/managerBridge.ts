@@ -37,7 +37,9 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'isDialogUnread','getDialogUnreadCount','canEditMessage','canDeleteMessage'
   ],
   appChatsManager:[
-    'getChat','isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights','canManageDirectMessages',
+    'getChat','getChatInputPeer','getChannelInput','getChannelInputPeer','getInputPeer','getChats','hasChat',
+    'saveApiChat','saveApiChats','isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights',
+    'canBoostsLiftRestriction','isRestrictionLiftedByBoosts','canManageDirectMessages',
     'editTitle','editAbout','updateUsername','makeChannelPrivate','editChatDefaultBannedRights','editAdmin',
     'editBanned','clearChannelParticipantBannedRights','kickFromChannel','kickFromChat','deleteChatUser',
     'editParticipantRank','setChatAvailableReactions','updateChannelPaidMessagesPrice',
