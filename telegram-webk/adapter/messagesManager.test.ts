@@ -57,6 +57,7 @@ function makeBackend() {
           created_at:'2026-12-25T10:01:00.000Z',reply_to:args.p_reply_to||null
         },error:null};
       case 'mark_chat_read':
+      case 'mark_group_read':
         return {data:null,error:null};
       default:
         return {data:null,error:{message:'Unexpected RPC: '+name}};
@@ -81,7 +82,11 @@ function makeBackend() {
         ? {data:[{id:'chat-uuid-1',members:[SELF_UUID,OTHER_UUID]}],error:null}
         : {data:[],error:null}),
       eq:vi.fn(()=>chain),
-      maybeSingle:vi.fn(async()=>table==='hoviyat_webk_state'?{data:{value:['🫠','👍']},error:null}:{data:null,error:null}),
+      maybeSingle:vi.fn(async()=>table==='hoviyat_webk_state'
+        ? {data:{value:['🫠','👍']},error:null}
+        : table==='chats'||table==='groups'
+          ? {data:{last_read:{[SELF_UUID]:'2026-12-25T10:00:00.000Z'}},error:null}
+          : {data:null,error:null}),
       upsert:vi.fn(async()=>({data:null,error:null}))
     };
     return chain;
@@ -135,6 +140,33 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{
       p_peer_id:42,p_message_ids:[MESSAGE_UUID]
     });
+  });
+
+  it('resolves private inbox read max id from the existing chats.last_read marker',async()=>{
+    const {client,from}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    await manager.getHistory({peerId:42,limit:20});
+
+    expect(from).toHaveBeenCalledWith('chats');
+    expect(manager.getInboxReadMaxId(42)).toBe(100);
+    expect(manager.getReadMaxIdIfUnread(42)).toBe(100);
+  });
+
+  it('persists and restores group read max markers on the existing groups row',async()=>{
+    const {client,from,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-42
+      ? {kind:'group' as const,entityUuid:OTHER_UUID}
+      : undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.getHistory({peerId:-42,limit:20});
+
+    expect(from).toHaveBeenCalledWith('groups');
+    expect(manager.getInboxReadMaxId(-42)).toBe(100);
+    await manager.readHistory({peerId:-42});
+    expect(rpc).toHaveBeenCalledWith('mark_group_read',{p_group_id:OTHER_UUID});
+    expect(manager.getInboxReadMaxId(-42)).toBe(100);
   });
 
   it('exposes all original bundled emoji as locally rendered HOVIYAT reactions',()=>{

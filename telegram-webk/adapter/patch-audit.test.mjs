@@ -46,6 +46,10 @@ const emailAuth=read('src/hoviyat/emailAuth.ts');
 const phoneIdentity=read('src/hoviyat/phoneIdentity.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
+const readManager=read('src/hoviyat/messagesManager.ts');
+assert.ok(readManager.includes("select('last_read')")&&readManager.includes('readMarkerAt'),'private and group read markers must be loaded from existing conversation rows');
+assert.ok(readManager.includes('calculateReadMax')&&!readManager.includes('getInboxReadMaxId(_peerId:number):number { return 0; }'),'read max IDs must not be hardcoded to zero');
+
 const phonePrivacy=read('src/components/sidebarLeft/tabs/privacy/phoneNumber.tsx');
 assert.ok(phoneIdentity.includes("auth.updateUser({phone})")&&phoneIdentity.includes("type:'phone_change'"),'existing HOVIYAT account must support verified Supabase phone linking');
 assert.ok(phoneIdentity.includes("get_my_phone_verification_status")&&phonePrivacy.includes('requestHoviyatPhoneVerification')&&phonePrivacy.includes('verifyHoviyatPhoneNumber'),'phone identity must be verified and read through the existing privacy phone page');

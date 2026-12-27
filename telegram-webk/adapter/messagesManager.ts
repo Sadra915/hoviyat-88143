@@ -54,6 +54,8 @@ export class HoviyatMessagesManager {
   private availableReactionsCache:any[]|undefined;
   private reactionByEmoji=new Map<string,any>();
   private recentReactionCache:string[]|undefined;
+  private readMaxByPeer=new Map<number,number>();
+  private readAtByPeer=new Map<number,string>();
 
   constructor(
     private readonly supabase:SupabaseClient,
@@ -115,6 +117,42 @@ export class HoviyatMessagesManager {
     return info.kind==='channel'
       ? {kind:'channel',conversationKey:info.entityUuid,rows:(data||[]) as ChannelPostRow[]}
       : {kind:'group',conversationKey:info.entityUuid,rows:(data||[]) as GroupMessageRow[]};
+  }
+
+  private async readMarkerAt(
+    kind:'chat'|'group'|'channel',
+    conversationKey:string,
+    selfUuid:string
+  ):Promise<string|undefined> {
+    if(kind==='channel') return undefined;
+    const table=kind==='chat'?'chats':'groups';
+    const {data,error}=await this.supabase.from(table)
+      .select('last_read')
+      .eq('id',conversationKey)
+      .maybeSingle();
+    if(error) throw error;
+    const markers=(data as any)?.last_read;
+    const value=markers&&typeof markers==='object'?markers[selfUuid]:undefined;
+    if(typeof value!=='string') return undefined;
+    const timestamp=Date.parse(value);
+    return Number.isFinite(timestamp)?new Date(timestamp).toISOString():undefined;
+  }
+
+  private calculateReadMax(
+    rows:HoviyatMessageRow[],
+    messageIds:Map<string,number>,
+    readAt?:string
+  ):number {
+    if(!readAt) return 0;
+    const marker=Date.parse(readAt);
+    if(!Number.isFinite(marker)) return 0;
+    let max=0;
+    for(const row of rows) {
+      const created=Date.parse(row.created_at);
+      const messageId=messageIds.get(row.id)||0;
+      if(Number.isFinite(created)&&created<=marker&&messageId>max) max=messageId;
+    }
+    return max;
   }
 
   private async ensureRealtimeSubscription(peerId:number,kind:'chat'|'group'|'channel',conversationKey:string):Promise<void> {
@@ -558,10 +596,13 @@ export class HoviyatMessagesManager {
       : undefined;
     const {kind,conversationKey,rows}=await this.getRows(peerId,limit,before);
     await this.ensureRealtimeSubscription(peerId,kind,conversationKey);
-    const [messageIds,senderIds]=await Promise.all([
+    const [messageIds,senderIds,readAt]=await Promise.all([
       this.resolveMessageIds(peerId,rows),
-      this.resolveSenderPeerIds(rows)
+      this.resolveSenderPeerIds(rows),
+      this.readMarkerAt(kind,conversationKey,selfUuid)
     ]);
+    if(readAt) this.readAtByPeer.set(peerId,readAt);
+    this.readMaxByPeer.set(peerId,this.calculateReadMax(rows,messageIds,readAt));
     const result:number[]=[];
     for(const row of rows) {
       const messageId=messageIds.get(row.id);
@@ -711,12 +752,20 @@ export class HoviyatMessagesManager {
       const {error}=await this.supabase.rpc('mark_group_read',{p_group_id:info.entityUuid});
       if(error) throw error;
     }
+    const readAt=new Date().toISOString();
+    this.readAtByPeer.set(peerId,readAt);
+    const cached=this.messagesByPeer.get(peerId);
+    let readMax=0;
+    for(const [messageId,message] of cached||[]) {
+      if(Number(message?.date||0)<=unixDate(readAt)) readMax=Math.max(readMax,messageId);
+    }
+    this.readMaxByPeer.set(peerId,readMax);
   }
   async readMessages(peerId:number,_messageIds:number[]):Promise<void> {
     await this.readHistory({peerId});
   }
-  getInboxReadMaxId(_peerId:number):number { return 0; }
-  getReadMaxIdIfUnread(_peerId:number):number { return 0; }
+  getInboxReadMaxId(peerId:number):number { return this.readMaxByPeer.get(Number(peerId))||0; }
+  getReadMaxIdIfUnread(peerId:number):number { return this.getInboxReadMaxId(peerId); }
   isDialogUnread(dialog:any):boolean { return Number(dialog?.unread_count||0)>0; }
   getDialogUnreadCount(dialog:any):number { return Number(dialog?.unread_count||0); }
   canEditMessage(message:Message.message):boolean {
