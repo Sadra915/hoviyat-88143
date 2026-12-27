@@ -119,7 +119,7 @@ export const HOVIYAT_APP_PROFILE_METHODS=[
 export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
   'exportChatInvite','checkChatInvite','importChatInvite','getExportedChatInvites',
   'editExportedChatInvite','deleteRevokedExportedChatInvites','deleteExportedChatInvite',
-  'getAdminsWithInvites','getChatInviteImporters'
+  'getAdminsWithInvites','getChatInviteImporters','reloadPendingJoinRequests'
 ] as const;
 
 export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams'] as const;
