@@ -38,7 +38,10 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   ],
   appChatsManager:[
     'getChat','getChatInputPeer','getChannelInput','getChannelInputPeer','getInputPeer','getChats','hasChat',
-    'saveApiChat','saveApiChats','isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights',
+    'saveApiChat','saveApiChats','getAdminedPublicChannels','createChannel','inviteToChannel','createChat',
+    'joinChannel','joinChat','leaveChannel','addToChat','addChatUser','deleteChatUser','leaveChat','leave',
+    'delete','deleteChannel','deleteChat','processChatInviteJoinResult','isCommunity','isBroadcastGroup','isLikeGroup',
+    'isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights',
     'canBoostsLiftRestriction','isRestrictionLiftedByBoosts','canManageDirectMessages',
     'editTitle','editAbout','updateUsername','makeChannelPrivate','editChatDefaultBannedRights','editAdmin',
     'editBanned','clearChannelParticipantBannedRights','kickFromChannel','kickFromChat','deleteChatUser',
@@ -121,7 +124,7 @@ export const HOVIYAT_APP_PROFILE_METHODS=[
 export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
   'exportChatInvite','checkChatInvite','importChatInvite','getExportedChatInvites',
   'editExportedChatInvite','deleteRevokedExportedChatInvites','deleteExportedChatInvite',
-  'getAdminsWithInvites','getChatInviteImporters','reloadPendingJoinRequests'
+  'getAdminsWithInvites','getChatInviteImporters','reloadPendingJoinRequests','saveChatInvite'
 ] as const;
 
 export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams'] as const;
