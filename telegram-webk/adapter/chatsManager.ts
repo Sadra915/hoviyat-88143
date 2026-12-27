@@ -351,6 +351,55 @@ export class HoviyatChatsManager {
     await this.updateSettings(chatId,{username});
     return true;
   }
+  async checkUsername(chatId:unknown,username:string):Promise<boolean> {
+    const ctx=this.context(chatId);
+    const normalized=String(username||'').trim().replace(/^@/,'').toLowerCase();
+    const {data,error}=await this.supabase.rpc('hoviyat_check_chat_username',{
+      p_chat_type:ctx.chatType,p_chat_id:ctx.chatId,p_username:normalized
+    });
+    if(error) throw error;
+    return Boolean(data);
+  }
+  async deactivateAllUsernames(chatId:unknown):Promise<void> {
+    await this.updateUsername(chatId,'');
+  }
+  getChatString(chatId:unknown):string {
+    return 'c'+Math.abs(numericPeer(chatId));
+  }
+  getChatSearchText(chatId:unknown):string {
+    const chat=this.getChat(chatId) as any;
+    return [chat?.title,chat?.username,chat?.about,chat?.description].filter(Boolean).join(' ').toLowerCase();
+  }
+  getStarsAmount(chatId:unknown):number {
+    const chat=this.getChat(chatId) as any;
+    return Math.max(0,Number(chat?.paid_messages_stars||0));
+  }
+  getChannels(ids:unknown[]):Record<number,any> {
+    const result:Record<number,any>={};
+    for(const value of ids||[]) {
+      const id=Math.abs(numericPeer(value));
+      const chat=this.dialogs.getChat(-id);
+      if(chat?._==='channel') result[id]=chat;
+    }
+    return result;
+  }
+  async resolveChannel(value:unknown):Promise<any> {
+    if(typeof value==='number'||(typeof value==='string'&&/^-?\\d+$/.test(value))) {
+      const chat=this.getChat(value);
+      if(chat?._==='channel') return chat;
+      throw new Error('HOVIYAT_CHANNEL_NOT_FOUND');
+    }
+    const username=String(value||'').trim().replace(/^@/,'').toLowerCase();
+    if(!username) throw new Error('HOVIYAT_INVALID_CHANNEL_USERNAME');
+    const {data,error}=await this.supabase.from('channels').select('id').eq('username',username).maybeSingle();
+    if(error) throw error;
+    if(!data?.id) throw new Error('HOVIYAT_CHANNEL_NOT_FOUND');
+    const peerId=await this.resolveChatPeerId('channel',String(data.id));
+    await this.dialogs.refreshFromSupabase();
+    const chat=this.getChat(-peerId);
+    if(!chat) throw new Error('HOVIYAT_CHANNEL_NOT_FOUND');
+    return chat;
+  }
   async makeChannelPrivate(chatId:unknown):Promise<boolean> {
     await this.updateSettings(chatId,{is_public:false,username:''});
     return true;
