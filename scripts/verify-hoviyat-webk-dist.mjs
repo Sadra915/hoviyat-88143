@@ -11,6 +11,13 @@ if(!html.includes('<title>هویت</title>')) throw new Error('HOVIYAT page titl
 if(!html.includes('data:image/svg+xml')) throw new Error('The HOVIYAT favicon must be embedded and self-contained.');
 if(html.includes('assets/img/hoviyat-logo.svg')) throw new Error('Index still references a public logo path that is not copied by Vite.');
 
+const emojiDirectory=path.join(dist,'assets/img/emoji');
+if(!fs.existsSync(path.join(emojiDirectory,'1fae0.png'))||!fs.existsSync(path.join(emojiDirectory,'1f44d.png'))) {
+  throw new Error('Original reaction emoji artwork is missing from the offline build.');
+}
+const emojiPngCount=fs.readdirSync(emojiDirectory).filter(file=>file.endsWith('.png')).length;
+if(emojiPngCount<3783) throw new Error('The offline build contains fewer than 3,783 original emoji PNG assets.');
+
 const entryMatches=[...html.matchAll(/<script[^>]+src=["']([^"']+\.js)["']/g)];
 if(!entryMatches.length) throw new Error('No JavaScript entry was found in the Vite index.html.');
 
@@ -58,6 +65,7 @@ console.log(JSON.stringify({
   activeJavaScriptChunks:activeBundles.length,
   title:'هویت',
   favicon:'embedded',
+  originalEmojiPngs:emojiPngCount,
   serviceAvatar:'bundled orange HOVIYAT SVG',
   sponsoredAds:'removed from active entry graph',
   systemLoginMessages:'connected through Supabase'

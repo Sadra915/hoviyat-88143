@@ -90,6 +90,19 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
         run: pnpm exec vite build
 
+      - name: Copy original bundled emoji artwork used by HOVIYAT reactions
+        run: |
+          EMOJI_SOURCE="$RUNNER_TEMP/telegram-web-k/public/assets/img/emoji"
+          EMOJI_TARGET="$RUNNER_TEMP/telegram-web-k/dist/assets/img/emoji"
+          test -d "$EMOJI_SOURCE"
+          mkdir -p "$EMOJI_TARGET"
+          cp -a "$EMOJI_SOURCE/." "$EMOJI_TARGET/"
+          test -s "$EMOJI_TARGET/1fae0.png"
+          test -s "$EMOJI_TARGET/1f44d.png"
+          COUNT=$(find "$EMOJI_TARGET" -maxdepth 1 -type f -name '*.png' | wc -l)
+          test "$COUNT" -ge 3783
+          echo "Copied $COUNT original emoji assets into the offline HOVIYAT build."
+
       - name: Verify built UI assets
         working-directory: ${{ runner.temp }}/telegram-web-k
         run: node "$GITHUB_WORKSPACE/scripts/verify-hoviyat-webk-dist.mjs" dist
