@@ -1064,6 +1064,12 @@ $("#joinGroupCodeBtn").addEventListener("click", async () => {
   if (!code) return;
   try {
     const group = await joinGroupByCode(code);
+    if (group?.pending) {
+      $("#joinGroupMsg").textContent = "درخواست عضویت ثبت شد و پس از بررسی مدیران نتیجه اعلام می‌شود.";
+      toast("درخواست عضویت ارسال شد", "success");
+      return;
+    }
+    if (!group?.id) throw new Error("اطلاعات گروه پس از عضویت دریافت نشد.");
     closeModal("#groupModal");
     switchView("home");
     openGroupById(group.id);
