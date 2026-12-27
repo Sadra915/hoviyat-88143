@@ -1127,6 +1127,24 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the first-party HO
   return source;
 });
 
+patch('src/components/sidebarLeft/tabs/settings.tsx', 'add the official HOVIYAT news and features center to original Settings', (source) => {
+  const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
+  if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
+  if(!source.includes("import {openHoviyatNewsCenter}")) {
+    source = source.replace(importMarker, importMarker + "\nimport {openHoviyatNewsCenter} from '../../../hoviyat/newsCenterUi';");
+  }
+  const rowAnchor = "          <Row clickable={onDevicesClick}>";
+  if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
+  source = source.replace(rowAnchor, [
+    "          <Row clickable={() => { void openHoviyatNewsCenter(); }}>",
+    "            <Row.Icon icon=\"megaphone\" />",
+    "            <Row.Title>{i18n('HOVIYAT.NewsCenter')}</Row.Title>",
+    "          </Row>",
+    rowAnchor
+  ].join('\\n'));
+  return source;
+});
+
 patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the original language dictionary', (source) => {
   const marker = "'AppName': 'هویت',";
   if(!source.includes(marker)) throw new Error('HOVIYAT AppName locale marker changed upstream.');
@@ -1134,6 +1152,7 @@ patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the origin
     marker,
     "  'HOVIYAT.StarsSent': 'استارز با موفقیت ارسال شد.',",
     "  'HOVIYAT.MiniApps': 'مینی‌اپ‌های هویت',",
+    "  'HOVIYAT.NewsCenter': 'اخبار و قابلیت‌های هویت',",
     "  'HOVIYAT.StarsTopupRequested': 'درخواست شارژ ثبت شد و پس از تأیید مدیریت به موجودی اضافه می‌شود.',",
     "  'HOVIYAT.GiftSent': 'هدیه با موفقیت ارسال شد.',",
     "  'HOVIYAT.PremiumGiftSent': 'هدیه پرمیوم برای کاربر ثبت شد.',",
