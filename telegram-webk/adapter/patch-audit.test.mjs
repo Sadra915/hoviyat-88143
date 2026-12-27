@@ -22,6 +22,10 @@ assert.ok(legacyChannels.includes('hoviyat_get_chat_member_directory')&&legacyCh
 assert.ok(!legacyGroups.includes('from("groups").select("*")')&&!legacyGroups.includes('contains("members"'),'legacy group UI must not read protected member/admin arrays directly');
 assert.ok(!legacyChannels.includes('from("channels").select("*")')&&!legacyChannels.includes('contains("subscribers"'),'legacy channel UI must not read protected subscriber/admin arrays directly');
 assert.ok(!legacyApp.includes('contains("members"')&&!legacyApp.includes('contains("subscribers"')&&!legacyApp.includes('contains("admins"'),'legacy economy UI must not query protected group/channel arrays');
+assert.ok(legacyGroups.includes('join_group_by_code')&&legacyGroups.includes('hoviyat_regenerate_group_invite_code')&&legacyGroups.includes('hoviyat_get_group_invite_code'),'legacy group invite/join must use authenticated server RPCs');
+assert.ok(!legacyGroups.includes('Math.random().toString(36)')&&!legacyGroups.includes('permissions,invite_code'),'legacy group UI must not create weak invite codes or query invite secrets directly');
+assert.ok(legacyApp.includes('group?.pending')&&legacyApp.includes('درخواست عضویت ثبت شد'),'legacy join UI must distinguish pending approval from successful membership');
+
 assert.ok(dialogsAdapter.includes('hoviyat_get_chat_member_directory')&&dialogsAdapter.includes('hoviyat_chat_metadata_events'),'native Web K must use the authorized member directory and minimal metadata realtime events');
 assert.ok(!dialogsAdapter.includes("'groups','channels','hoviyat_chat_admin_rights'"),'native Web K must not subscribe to full group/channel row changes');
 
