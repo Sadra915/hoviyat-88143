@@ -240,6 +240,50 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
   if(!source.includes("await bootstrapIm();")) throw new Error('HOVIYAT chat UI mount marker missing.');
   source = source.replaceAll("await bootstrapIm();", "await bootstrapIm();\n      markHoviyatStage('ui-mounted');");
 
+  const fontPromiseMarker = "    const fontsPromise = loadFonts();";
+  if(!source.includes(fontPromiseMarker)) throw new Error('Font bootstrap marker changed upstream.');
+  source = source.replace(fontPromiseMarker, [
+    "    const fontsPromise = isHoviyatMode",
+    "      ? Promise.race([",
+    "          loadFonts().catch((error) => { console.warn('[HOVIYAT_FONT_LOAD_SKIPPED]', error); }),",
+    "          pause(1800)",
+    "        ])",
+    "      : loadFonts();"
+  ].join('\\n'));
+
+  const fadeInMarker = [
+    "  function fadeInWhenFontsReady(elem: HTMLElement, promise: Promise<any>) {",
+    "    elem.style.opacity = '0';",
+    "",
+    "    promise.then(() => {",
+    "      window.requestAnimationFrame(() => {",
+    "        elem.style.opacity = '';",
+    "      });",
+    "    });",
+    "  }"
+  ].join('\\n');
+  const fadeInReplacement = [
+    "  function fadeInWhenFontsReady(elem: HTMLElement, promise: Promise<any>) {",
+    "    if(isHoviyatMode) {",
+    "      // Font loading must never hide the HOVIYAT interface in Android WebView.",
+    "      elem.style.opacity = '';",
+    "      promise.catch((error) => console.warn('[HOVIYAT_FONT_LOAD_SKIPPED]', error));",
+    "      return;",
+    "    }",
+    "    elem.style.opacity = '0';",
+    "",
+    "    promise.then(() => {",
+    "      window.requestAnimationFrame(() => {",
+    "        elem.style.opacity = '';",
+    "      });",
+    "    }).catch(() => {",
+    "      elem.style.opacity = '';",
+    "    });",
+    "  }"
+  ].join('\\n');
+  if(!source.includes(fadeInMarker)) throw new Error('Font fade-in function anchor changed upstream.');
+  source = source.replace(fadeInMarker,fadeInReplacement);
+
   return source;
 });
 
