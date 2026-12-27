@@ -221,12 +221,51 @@ export class HoviyatChatsManager {
   async toggleNoForwards(chatId:unknown,enabled:boolean):Promise<void> {
     await this.updateSettings(chatId,{content_protection:enabled});
   }
+  isPublic(chatId:unknown):boolean {
+    const chat=this.getChat(chatId) as any;
+    return Boolean(String(chat?.username||'').trim());
+  }
+
+  getGroupsForDiscussion():any[] {
+    const dialogs=this.dialogs.getAllDialogs();
+    const seen=new Set<number>();
+    const candidates:any[]=[];
+    for(const dialog of dialogs) {
+      const peerId=Number((dialog as any).peerId);
+      if(!Number.isSafeInteger(peerId)||peerId>=0||seen.has(Math.abs(peerId))) continue;
+      const chat=this.dialogs.getChat(peerId) as any;
+      if(!chat) continue;
+      const isDiscussionGroup=chat._==='chat'||(chat._==='channel'&&Boolean(chat.pFlags?.megagroup));
+      if(!isDiscussionGroup||!this.dialogs.isDialogMember(peerId)) continue;
+      if(!this.hasRights(peerId,'change_info')) continue;
+      seen.add(Math.abs(peerId));
+      candidates.push(chat);
+    }
+    return candidates;
+  }
+
+  async setBoostsToUnblockRestrictions(chatId:unknown,boosts?:number):Promise<void> {
+    const count=Math.max(0,Math.min(100000,Math.floor(Number(boosts||0))));
+    await this.updateSettings(chatId,{boosts_to_unblock_restrictions:count});
+  }
+
   async setDiscussionGroup(chatId:unknown,groupPeerId:unknown):Promise<void> {
-    const groupId=Number(groupPeerId||0);
-    if(!groupId){await this.updateSettings(chatId,{discussion_group_id:null});return;}
-    const target=this.context(groupId);
-    if(target.chatType!=='group' && target.chatType!=='channel') throw new Error('HOVIYAT_DISCUSSION_CHAT_INVALID');
-    await this.updateSettings(chatId,{discussion_group_id:target.chatId});
+    const source=this.context(chatId);
+    const linkedNumeric=groupPeerId===undefined||groupPeerId===null||Number(groupPeerId)===0
+      ? 0
+      : Math.abs(numericPeer(groupPeerId));
+    let linkedId:string|null=null;
+    if(linkedNumeric) {
+      const target=this.context(-linkedNumeric);
+      if(target.chatType!=='group'&&target.chatType!=='channel') throw new Error('HOVIYAT_DISCUSSION_CHAT_INVALID');
+      linkedId=target.entityUuid;
+    }
+    const {data,error}=await this.supabase.rpc('hoviyat_set_discussion_group',{
+      p_chat_type:source.chatType,p_chat_id:source.chatId,p_linked_id:linkedId
+    });
+    if(error) throw error;
+    await this.refresh();
+    return data;
   }
   async hideChatJoinRequest(chatId:unknown,userId:unknown,approved:boolean):Promise<void> {
     const ctx=this.context(chatId);
