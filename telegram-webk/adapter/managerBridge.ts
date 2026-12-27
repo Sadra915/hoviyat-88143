@@ -37,7 +37,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   appReactionsManager:[
     'sendReaction','getAvailableReactions','getActiveAvailableReactions','getAvailableReactionsForPeer',
     'getAvailableReactionsByMessage','getQuickReaction','getReactionCached','getReaction',
-    'getTopReactions','getRecentReactions','getTagReactions','getMessagesReactions',
+    'getTopReactions','getRecentReactions','getTagReactions','getMessagesReactions','getQuickReactionOptions','setDefaultReaction',
     'isPaidReactionAvailable','resetAvailableReactions','clearRecentReactions'
   ],
   appPeersManager:[

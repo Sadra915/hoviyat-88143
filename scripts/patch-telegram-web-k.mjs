@@ -1042,6 +1042,13 @@ patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the origin
 });
 
 
+
+patch('src/components/sidebarLeft/tabs/quickReaction.tsx', 'keep the original quick-reaction settings list lightweight while exposing the full emoji catalogue in the picker', (source) => {
+  const call = 'rootScope.managers.appReactionsManager.getAvailableReactions()';
+  if(!source.includes(call)) throw new Error('Quick reaction settings catalogue anchor changed upstream.');
+  return source.replace(call,'rootScope.managers.appReactionsManager.getQuickReactionOptions()');
+});
+
 patch('src/components/chat/reactionsMenu.ts', 'render the existing HOVIYAT reactions from bundled Unicode emoji artwork', (source) => {
   const branch = "    } else if(!canUseAnimations || !availableReaction) {";
   if(!source.includes(branch)) throw new Error('Reaction menu static-render branch changed upstream.');
@@ -1057,7 +1064,7 @@ patch('src/components/chat/reactionsMenu.ts', 'render the existing HOVIYAT react
     "      image.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';",
     "      appearWrapper.append(image);",
     branch
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
@@ -1068,7 +1075,7 @@ patch('src/components/reactionStickerPreview.tsx', 'render bundled HOVIYAT emoji
     "          width={32}",
     "          height={32}",
     "        />"
-  ].join('\\n');
+  ].join('\n');
   if(!source.includes(old)) throw new Error('Reaction sticker preview anchor changed upstream.');
   const updated = [
     "        <Show when={(sticker() as any).hoviyatEmojiUrl} fallback={",
@@ -1080,7 +1087,7 @@ patch('src/components/reactionStickerPreview.tsx', 'render bundled HOVIYAT emoji
     "        }>",
     "          {(url) => <img src={url()} width={32} height={32} alt={String((sticker() as any).stickerEmojiRaw || '')} loading='lazy' decoding='async' style={{'object-fit':'contain'}} />}",
     "        </Show>"
-  ].join('\\n');
+  ].join('\n');
   return source.replace(old,updated);
 });
 
@@ -1109,7 +1116,7 @@ patch('src/components/chat/reaction.ts', 'use local HOVIYAT emoji PNGs for react
     "      });",
     "    }",
     firstFrameAnchor
-  ].join('\\n');
+  ].join('\n');
   if(!source.includes(firstFrameAnchor)) throw new Error('Reaction first-frame image anchor changed upstream.');
   source = source.replace(firstFrameAnchor,firstFrameReplacement);
 
@@ -1129,7 +1136,7 @@ patch('src/components/chat/reaction.ts', 'use local HOVIYAT emoji PNGs for react
     "      return;",
     "    }",
     "    const size = REACTIONS_SIZE[this.type];"
-  ].join('\\n');
+  ].join('\n');
   if(!source.includes(renderDocAnchor)) throw new Error('Reaction bubble renderDoc anchor changed upstream.');
   source = source.replace(renderDocAnchor,renderDocReplacement);
   return source;

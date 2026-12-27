@@ -4,6 +4,7 @@ import Emoji from '@config/emoji';
 import {encodeEmoji,emojiFromCodePoints} from '@vendor/emoji';
 import type {HoviyatUsersManager} from './usersManager';
 import type {HoviyatDialogsManager} from './dialogsManager';
+import {readHoviyatSettings,dispatchHoviyatStateManager} from './stateStore';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
 import rootScope from '@lib/rootScope';
 
@@ -317,7 +318,23 @@ export class HoviyatMessagesManager {
   getTagReactions():any[] {
     throw new Error('HOVIYAT_REACTION_TAGS_NOT_CONFIGURED');
   }
-  getQuickReaction():any { return {_:'reactionEmoji',emoticon:'👍'}; }
+  getQuickReactionOptions():any[] {
+    return HOVIYAT_DEFAULT_REACTIONS.map(emoticon=>this.getReactionCached(emoticon)).filter(Boolean);
+  }
+  getQuickReaction():any {
+    const stored=(readHoviyatSettings() as any)?.reactions_default;
+    const emoticon=stored?._==='reactionEmoji'?String(stored.emoticon||''):'';
+    return this.getReactionCached(emoticon)||this.getReactionCached('👍');
+  }
+  async setDefaultReaction(reaction:any):Promise<boolean> {
+    const emoticon=reaction?._==='availableReaction'?String(reaction.reaction||'')
+      :reaction?._==='reactionEmoji'?String(reaction.emoticon||''):'';
+    if(!emoticon||!this.getReactionCached(emoticon)) throw new Error('HOVIYAT_REACTION_NOT_SUPPORTED');
+    const value={_:'reactionEmoji',emoticon};
+    await dispatchHoviyatStateManager('setByKey',['settings.reactions_default',value]);
+    rootScope.dispatchEvent('quick_reaction',value);
+    return true;
+  }
   getReactionCached(reaction:string):any {
     const key=String(reaction||'');
     const cached=this.reactionByEmoji.get(key)||this.reactionByEmoji.get(encodeEmoji(key));

@@ -49,6 +49,9 @@ const reactionManager=read('src/hoviyat/messagesManager.ts');
 assert.ok(reactionManager.includes("import Emoji from '@config/emoji'")&&reactionManager.includes('Object.keys(Emoji)'),'the original built-in emoji index must supply the complete HOVIYAT reaction catalogue');
 assert.ok(reactionManager.includes('assets/img/emoji/')&&reactionManager.includes('hoviyatEmojiUrl'),'built-in reaction assets must be rendered locally without Telegram sticker documents');
 assert.ok(reactionManager.includes("state_key:'recentReactions'")&&reactionManager.includes("from('hoviyat_webk_state')"),'recent reactions must persist in the existing user state table');
+assert.ok(reactionManager.includes('getQuickReactionOptions')&&reactionManager.includes('setDefaultReaction'),'the existing quick-reaction settings must work through HOVIYAT state');
+assert.ok(reactionManager.includes('dispatchHoviyatStateManager(\'setByKey\''),'the selected quick reaction must persist in the existing HOVIYAT settings object');
+assert.ok(bridge.includes('getQuickReactionOptions')&&bridge.includes('setDefaultReaction'),'quick-reaction methods must be allowlisted by the central manager bridge');
 
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
 assert.ok(topbar.includes('export type TopbarPlates')&&topbar.includes('export function createTopbarPlates'),'topbar module must remain intact after ad removal');
