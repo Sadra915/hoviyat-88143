@@ -13,13 +13,10 @@ begin
     'when v_key in (''title'',''description'',''about'',''rules'',''username'',''is_public'') then ''change_info'''
   );
 
-  v_old:='elsif v_key=''paid_messages_enabled'' then update public.channels set paid_messages_enabled=v_bool where id=p_chat_id;'||chr(10)||
-         '      else raise exception ''UNSUPPORTED_CHANNEL_SETTING|%''';
+  v_old:='elsif v_key=''paid_messages_enabled'' then update public.channels set paid_messages_enabled=v_bool where id=p_chat_id;';
   if position(v_old in v_definition)=0 then raise exception 'SCHEDULED_POSTS_SETTING_BRANCH_ANCHOR_MISSING'; end if;
-  v_definition:=replace(v_definition,v_old,
-    'elsif v_key=''paid_messages_enabled'' then update public.channels set paid_messages_enabled=v_bool where id=p_chat_id;'||chr(10)||
-    '      elsif v_key=''scheduled_posts_enabled'' then update public.channels set scheduled_posts_enabled=v_bool where id=p_chat_id;'||chr(10)||
-    '      else raise exception ''UNSUPPORTED_CHANNEL_SETTING|%'''
+  v_definition:=replace(v_definition,v_old,v_old||chr(10)||
+    '      elsif v_key=''scheduled_posts_enabled'' then update public.channels set scheduled_posts_enabled=v_bool where id=p_chat_id;'
   );
   execute v_definition;
 
