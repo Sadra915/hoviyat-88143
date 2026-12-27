@@ -1216,7 +1216,7 @@ patch('src/components/chat/bubbles.ts', 'render Supabase-backed HOVIYAT media in
     "          break;",
     "        }",
     branch
-  ].join('\n');
+  ].join(String.fromCharCode(10));
   source = source.replace(branch,hoviyatCase);
   return source;
 });
