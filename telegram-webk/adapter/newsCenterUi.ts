@@ -246,7 +246,7 @@ export async function openHoviyatNewsCenter():Promise<void> {
   }
   const renderFeed=(posts:NewsPost[],append:boolean)=>{
     if(!append)grid.replaceChildren();
-    for(const post of posts)grid.append(createPostCard(post,item=>showArticle(body,item,()=>void loadFeed(false))));
+    for(const post of posts)grid.append(createPostCard(post,item=>showArticle(body,item,showFeedView)));
   };
   async function loadFeed(older:boolean):Promise<void> {
     if(loading) return;
@@ -268,14 +268,20 @@ export async function openHoviyatNewsCenter():Promise<void> {
       setStatus(status,'دریافت اخبار ناموفق بود: '+String((error as any)?.message||error),true);
     } finally {loading=false;more.disabled=false;}
   }
+  async function showFeedView():Promise<void> {
+    body.replaceChildren(toolbar,tabs,status,grid,more);
+    before=null;
+    await loadFeed(false);
+    try{await loadSources(body);}catch{/* The feed remains available when source metadata is unavailable. */}
+  }
+
   search.addEventListener('keydown',event=>{if(event.key==='Enter'){before=null;void loadFeed(false);}});
   search.addEventListener('search',()=>{before=null;void loadFeed(false);});
   search.addEventListener('change',()=>{before=null;void loadFeed(false);});
 
   const {data:isAdmin,error:adminError}=await hoviyatSupabase.rpc('is_admin');
   if(!adminError&&isAdmin===true)adminButton.hidden=false;
-  await loadFeed(false);
-  try{await loadSources(body);}catch{/* Sources are supplementary; the feed remains usable. */}
+  await showFeedView();
 
   activeRealtime=hoviyatSupabase.channel('hoviyat-news-center')
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'hoviyat_news_events'},()=>{before=null;void loadFeed(false);})
@@ -284,6 +290,7 @@ export async function openHoviyatNewsCenter():Promise<void> {
     if(isAdmin!==true) return;
     const panel=node('section','hv-news-admin');
     const heading=node('h2');heading.textContent='مدیریت مطالب هویت';
+    const returnButton=button('بازگشت به اخبار',()=>void showFeedView(),'hv-news-button secondary');
     const form=node('form','hv-news-admin-grid');
     const postId=node('input');postId.type='hidden';postId.name='id';
     const titleField=fieldInput('عنوان','title');
@@ -308,7 +315,7 @@ export async function openHoviyatNewsCenter():Promise<void> {
     const clear=button('مطلب جدید',()=>{form.reset();postId.value='';},'hv-news-button secondary');
     actions.append(save,clear);
     form.append(postId,titleField,slugField,summaryField,categoryField,statusField,rightsField,sourceName,sourceUrl,attribution,appVersion,scheduled,bodyField,upload);
-    panel.append(heading,form,actions,statusText);
+    panel.append(returnButton,heading,form,actions,statusText);
     const list=node('div','hv-news-admin-list');
     panel.append(list);
     body.replaceChildren(panel);
