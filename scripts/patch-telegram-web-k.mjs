@@ -249,7 +249,7 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
     "          pause(1800)",
     "        ])",
     "      : loadFonts();"
-  ].join('\\n'));
+  ].join('\n'));
 
   const fadeInMarker = [
     "  function fadeInWhenFontsReady(elem: HTMLElement, promise: Promise<any>) {",
@@ -261,7 +261,7 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
     "      });",
     "    });",
     "  }"
-  ].join('\\n');
+  ].join('\n');
   const fadeInReplacement = [
     "  function fadeInWhenFontsReady(elem: HTMLElement, promise: Promise<any>) {",
     "    if(isHoviyatMode) {",
@@ -280,7 +280,7 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
     "      elem.style.opacity = '';",
     "    });",
     "  }"
-  ].join('\\n');
+  ].join('\n');
   if(!source.includes(fadeInMarker)) throw new Error('Font fade-in function anchor changed upstream.');
   source = source.replace(fadeInMarker,fadeInReplacement);
 
