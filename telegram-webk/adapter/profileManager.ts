@@ -142,7 +142,7 @@ export class HoviyatProfileManager {
     const record=await this.getRecord(ctx);
     if(ctx.chatType==='channel') return this.getChannelFull(chatId,override);
     const full=await this.loadParticipants(ctx,record);
-    const result={
+    const result:any={
       _:'chatFull',id:numeric,about:String(record.description||''),participants:{
         _:'chatParticipants',participants:full.participants,version:Math.floor(Date.now()/1000)
       },can_set_username:Boolean(record.is_public),can_set_stickers:true,
@@ -165,7 +165,7 @@ export class HoviyatProfileManager {
     const selfUuid=await this.users.getHoviyatUserUuid(self.id);
     const selfAdmin=full.admins.get(selfUuid);
     const visible=!record.participants_hidden||Boolean(selfAdmin);
-    const result={
+    const result:any={
       _:'channelFull',id:numeric,about:String(record.description||''),
       participants_count:(record.subscribers||[]).length,admins_count:(record.admins||[]).length+1,
       kicked_count:full.restrictions.length,banned_count:full.restrictions.length,
