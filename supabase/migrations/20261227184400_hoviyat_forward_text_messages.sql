@@ -131,7 +131,7 @@ begin
     end if;
     if char_length(v_body)>4000 then raise exception 'FORWARD_MESSAGE_TOO_LONG'; end if;
     if v_sender_name is null then
-      select coalesce(display_name,'کاربر') into v_sender_name from public.profiles where id=v_sender;
+      select coalesce(nullif(display_name,''),nullif(username,''),'کاربر') into v_sender_name from public.profiles where id=v_sender;
       v_sender_name:=coalesce(v_sender_name,'کاربر');
     end if;
 
