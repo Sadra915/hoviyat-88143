@@ -52,6 +52,30 @@ describe('HOVIYAT native group/channel management adapter',()=>{
     expect(dialogs.refreshFromSupabase).toHaveBeenCalledTimes(2);
   });
 
+  it('returns the actual user objects added by group/channel member invitation',async()=>{
+    const {supabase,rpc,dialogs}=makeBackend();
+    const targetUuid='00000000-0000-4000-8000-000000000303';
+    const users:any={
+      getHoviyatUserUuid:vi.fn(async()=>targetUuid),
+      getApiUsers:vi.fn(async(ids:number[])=>ids.map(id=>({id,first_name:'Added'})))
+    };
+    rpc.mockImplementation(async(name:string,args:any)=>{
+      if(name==='hoviyat_add_chat_members') return {data:{ok:true,added_user_ids:[targetUuid],added_count:1},error:null};
+      if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:targetUuid,peer_id:303}],error:null};
+      return {data:{ok:true,name,args},error:null};
+    });
+    const manager=new HoviyatChatsManager(supabase,dialogs,users);
+    const added=await manager.inviteToChannel(-101,[55]);
+    expect(rpc).toHaveBeenCalledWith('hoviyat_add_chat_members',{
+      p_chat_type:'channel',p_chat_id:CHANNEL_UUID,p_user_ids:[targetUuid]
+    });
+    expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_peer_ids',{
+      p_entity_type:'user',p_entity_ids:[targetUuid]
+    });
+    expect(users.getApiUsers).toHaveBeenCalledWith([303]);
+    expect(added).toEqual([{id:303,first_name:'Added'}]);
+  });
+
   it('sets and unlinks the existing channel-to-discussion-group relationship',async()=>{
     const {supabase,rpc,dialogs}=makeBackend();
     const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
