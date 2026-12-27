@@ -46,6 +46,15 @@ assert.ok(adminLogMigration.includes('hoviyat_chat_admin_logs')&&adminLogMigrati
 assert.ok(adminLogMigration.includes('admin_rights_changed')&&adminLogMigration.includes('member_restrictions_changed')&&adminLogMigration.includes('invite_link_'),'admin audit events must cover roles, member restrictions and invite link changes');
 assert.ok(adminLogMigration.includes('view_admin_log')&&adminLogMigration.toLowerCase().includes('revoke all on function public.hoviyat_get_chat_admin_logs'),'admin log reads must be permission-gated and RPC-only');
 assert.ok(adminLogManager.includes('async fetchAdminLogs')&&adminLogManager.includes('async getAdminLogs')&&adminLogManager.includes('hoviyat_get_chat_admin_logs'),'the native Web K admin log UI must retrieve persistent HOVIYAT events');
+const readMarkerRpc=repoRead('supabase/migrations/20261227183000_hoviyat_message_read_markers_rpc.sql');
+const readMarkerEvents=repoRead('supabase/migrations/20261227183200_hoviyat_read_marker_realtime_events.sql');
+const messageIdentityFix=repoRead('supabase/migrations/20261227183100_hoviyat_message_identity_conflict_fix.sql');
+assert.ok(readMarkerRpc.includes('read_inbox_max_id')&&readMarkerRpc.includes('read_outbox_max_id')&&readMarkerRpc.includes('hoviyat_message_identity_map'),'read cursors must be derived from persisted timestamps and native message ID mappings');
+assert.ok(readMarkerEvents.includes('hoviyat_read_marker_events')&&readMarkerEvents.includes('hoviyat_can_read_read_marker_event'),'read receipt invalidations must be minimal and membership-authorized');
+assert.ok(messageIdentityFix.includes('on conflict on constraint hoviyat_message_identity_entity_uuid_key'),'message ID resolver must use its named unique constraint to avoid PL/pgSQL output variable ambiguity');
+assert.ok(messageAdapter.includes('hoviyat_get_chat_read_markers')&&messageAdapter.includes('hoviyat_read_marker_events'),'native messages adapter must load and refresh inbox/outbox markers through Supabase');
+assert.ok(!messageAdapter.includes('getInboxReadMaxId(_peerId:number):number { return 0; }')&&!messageAdapter.includes('getReadMaxIdIfUnread(_peerId:number):number { return 0; }'),'message read marker manager methods must not remain hardcoded zero stubs');
+
 
 
 
