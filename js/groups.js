@@ -13,7 +13,7 @@ function sanitizeFilename(name) {
   return cleaned.slice(-60) || "file";
 }
 
-const GROUP_SAFE_COLUMNS = "id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,last_sender_id,created_at,permissions,invite_code,rules,max_members,is_public,pinned_message_id,is_blocked,blocked_reason,blocked_at,username,is_forum,slow_mode_seconds,join_approval,content_protection,welcome_message,member_tags_enabled,admin_log_enabled,last_read,participants_hidden,pre_history_hidden,join_to_send,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,sticker_set,emoji_set,linked_channel_id,boosts_to_unblock_restrictions";
+const GROUP_SAFE_COLUMNS = "id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,last_sender_id,created_at,permissions,rules,max_members,is_public,pinned_message_id,is_blocked,blocked_reason,blocked_at,username,is_forum,slow_mode_seconds,join_approval,content_protection,welcome_message,member_tags_enabled,admin_log_enabled,last_read,participants_hidden,pre_history_hidden,join_to_send,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,sticker_set,emoji_set,linked_channel_id,boosts_to_unblock_restrictions";
 
 async function attachGroupDirectory(rows) {
   const list = rows || [];
@@ -87,7 +87,11 @@ export async function createGroup(name, memberUsers, opts = {}) {
 export async function joinGroupByCode(code) {
   const { data, error } = await supabase.rpc("join_group_by_code", { p_code: code.trim() });
   if (error) throw error;
-  return mapGroup(data);
+  if (data?.status === "pending") return { pending: true, id: data.id, requestId: data.request_id };
+  if (!data?.id || !["joined", "already_member"].includes(data.status)) {
+    throw new Error("پاسخ عضویت گروه معتبر نیست.");
+  }
+  return getGroup(data.id);
 }
 
 /** جستجوی گروه‌های عمومی (قابل جستجو برای همه، حتی غیرعضو) */
@@ -231,7 +235,9 @@ export async function getGroup(groupId) {
   if (error) throw error;
   if (!data) return null;
   const [enriched] = await attachGroupDirectory([data]);
-  return mapGroup(enriched);
+  const { data: inviteCode, error: inviteError } = await supabase.rpc("hoviyat_get_group_invite_code", { p_group_id: groupId });
+  if (inviteError && inviteError.code !== "42501") throw inviteError;
+  return mapGroup({ ...enriched, invite_code: inviteCode || null });
 }
 
 /** ویرایش نام/توضیحات گروه — فقط ادمین‌ها اجازه دارند (توسط تریگر _groups_guard در دیتابیس چک می‌شود) */
@@ -255,10 +261,9 @@ export async function unpinGroupMessage(groupId) {
 
 /** ساخت یه کد دعوت تازه (کد قبلی دیگه کار نمی‌کنه) */
 export async function regenerateInviteCode(groupId) {
-  const code = Math.random().toString(36).slice(2, 10);
-  const { error } = await supabase.from("groups").update({ invite_code: code }).eq("id", groupId);
+  const { data, error } = await supabase.rpc("hoviyat_regenerate_group_invite_code", { p_group_id: groupId });
   if (error) throw error;
-  return code;
+  return data;
 }
 
 /** گزارش خودِ گروه (نه یه پیام خاص) به پنل ادمین */
