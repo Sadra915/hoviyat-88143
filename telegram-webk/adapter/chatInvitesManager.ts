@@ -135,7 +135,7 @@ export class HoviyatChatInvitesManager {
   }
 
   async importChatInvite(hash:string):Promise<unknown> {
-    const token=getToken(hash.includes('://')?hash:'ir.hoviyat.app://join/'+hash.replace(/^\\//,''));
+    const token=getToken(hash.includes('://')?hash:'ir.hoviyat.app://join/'+hash.replace(/^\//,''));
     const {data,error}=await this.supabase.rpc('hoviyat_submit_chat_join_request',{p_token:token});
     if(error) throw error;
     if((data as any)?.status==='pending') {
@@ -157,7 +157,7 @@ export class HoviyatChatInvitesManager {
   }
 
   async checkChatInvite(hash:string):Promise<unknown> {
-    const token=getToken(hash.includes('://')?hash:'ir.hoviyat.app://join/'+hash.replace(/^\\//,''));
+    const token=getToken(hash.includes('://')?hash:'ir.hoviyat.app://join/'+hash.replace(/^\//,''));
     const {data,error}=await this.supabase.rpc('hoviyat_preview_chat_invite',{p_token:token});
     if(error) throw error;
     const preview=data as any;
