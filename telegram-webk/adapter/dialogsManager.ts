@@ -8,8 +8,8 @@ import {readHoviyatState} from './stateStore';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
-type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; members:string[]; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
-type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; subscribers:string[]; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean; signatures_enabled?:boolean; signatures_profiles_enabled?:boolean; paid_messages_enabled?:boolean; paid_messages_stars?:number;}
+type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
+type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean; signatures_enabled?:boolean; signatures_profiles_enabled?:boolean; paid_messages_enabled?:boolean; paid_messages_stars?:number;}
 
 const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, show_previews:true, silent:false};
 
@@ -80,41 +80,66 @@ export class HoviyatDialogsManager {
     if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
     this.currentUid=uid;
 
-    const [chatResult,groupResult,channelResult,adminRightsResult] = await Promise.all([
+    const [chatResult,myGroupMemberships,myChannelMemberships,adminRightsResult] = await Promise.all([
       this.supabase.from('chats')
         .select('id,members,member_info,last_message,last_message_at,unread_counts,last_read')
         .contains('members',[uid])
         .order('last_message_at',{ascending:false})
         .limit(300),
-      this.supabase.from('groups')
-        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
-        .contains('members',[uid])
-        .eq('is_blocked',false)
-        .order('last_message_at',{ascending:false})
-        .limit(300),
-      this.supabase.from('channels')
-        .select('id,name,description,photo_url,owner_id,admins,subscribers,last_message,last_message_at,verified,username,is_public,participants_hidden,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval,content_protection,pre_history_hidden,join_to_send,anti_spam_enabled,signatures_enabled,signatures_profiles_enabled,paid_messages_enabled,paid_messages_stars')
-        .contains('subscribers',[uid])
-        .order('last_message_at',{ascending:false})
-        .limit(300),
+      this.supabase.from('hoviyat_chat_memberships')
+        .select('chat_id').eq('chat_type','group').eq('user_id',uid).is('left_at',null).limit(300),
+      this.supabase.from('hoviyat_chat_memberships')
+        .select('chat_id').eq('chat_type','channel').eq('user_id',uid).is('left_at',null).limit(300),
       this.supabase.from('hoviyat_chat_admin_rights')
         .select('chat_type,chat_id,rights')
         .eq('user_id',uid)
     ]);
     if(chatResult.error) throw chatResult.error;
+    if(myGroupMemberships.error) throw myGroupMemberships.error;
+    if(myChannelMemberships.error) throw myChannelMemberships.error;
+    if(adminRightsResult.error) throw adminRightsResult.error;
+
+    const groupEntityIds=[...new Set((myGroupMemberships.data||[]).map((row:any)=>String(row.chat_id)))];
+    const channelEntityIds=[...new Set((myChannelMemberships.data||[]).map((row:any)=>String(row.chat_id)))];
+    const [groupResult,channelResult]=await Promise.all([
+      this.supabase.from('groups')
+        .select('id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
+        .in('id',groupEntityIds).eq('is_blocked',false)
+        .order('last_message_at',{ascending:false}).limit(300),
+      this.supabase.from('channels')
+        .select('id,name,description,photo_url,owner_id,last_message,last_message_at,verified,username,is_public,participants_hidden,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval,content_protection,pre_history_hidden,join_to_send,anti_spam_enabled,signatures_enabled,signatures_profiles_enabled,paid_messages_enabled,paid_messages_stars')
+        .in('id',channelEntityIds)
+        .order('last_message_at',{ascending:false}).limit(300)
+    ]);
     if(groupResult.error) throw groupResult.error;
     if(channelResult.error) throw channelResult.error;
-    if(adminRightsResult.error) throw adminRightsResult.error;
 
     const chats=(chatResult.data||[]) as ChatRow[];
     const groups=(groupResult.data||[]) as GroupRow[];
     const channels=(channelResult.data||[]) as ChannelRow[];
-    const otherUserUuids=[...chats.flatMap(row=>row.members.filter(member=>member!==uid)),...groups.flatMap(row=>row.members||[])];
-    const [userIds,groupIds,channelIds]=await Promise.all([
-      this.resolveIds('user',[uid,...otherUserUuids]),
+    const [userIds,groupIds,channelIds,directoryGroupResult,directoryChannelResult]=await Promise.all([
+      this.resolveIds('user',[uid,...chats.flatMap(row=>row.members.filter(member=>member!==uid))]),
       this.resolveIds('group',groups.map(row=>row.id)),
-      this.resolveIds('channel',channels.map(row=>row.id))
+      this.resolveIds('channel',channels.map(row=>row.id)),
+      groupEntityIds.length
+        ? this.supabase.rpc('hoviyat_get_chat_member_directory',{p_chat_type:'group',p_chat_ids:groupEntityIds})
+        : Promise.resolve({data:[],error:null}),
+      channelEntityIds.length
+        ? this.supabase.rpc('hoviyat_get_chat_member_directory',{p_chat_type:'channel',p_chat_ids:channelEntityIds})
+        : Promise.resolve({data:[],error:null})
     ]);
+    if(directoryGroupResult.error) throw directoryGroupResult.error;
+    if(directoryChannelResult.error) throw directoryChannelResult.error;
+    const directoryByChat=new Map<string,any[]>();
+    for(const row of [...(directoryGroupResult.data||[]),...(directoryChannelResult.data||[])]) {
+      const key=String((row as any).chat_id);
+      const values=directoryByChat.get(key)||[];
+      values.push(row);
+      directoryByChat.set(key,values);
+    }
+    const directoryUserUuids=[...directoryByChat.values()].flat().map(row=>String(row.user_id));
+    const directoryUserIds=await this.resolveIds('user',directoryUserUuids);
+    for(const [uuid,id] of directoryUserIds) userIds.set(uuid,id);
     for(const row of adminRightsResult.data||[]) {
       const item=row as any;
       const numeric=item.chat_type==='group'?groupIds.get(String(item.chat_id)):channelIds.get(String(item.chat_id));
@@ -153,8 +178,10 @@ export class HoviyatDialogsManager {
       const numeric=groupIds.get(row.id);
       if(!numeric) continue;
       const peerId=peerIdForGroup(numeric);
-      this.membersByChatId.set(numeric,new Set(row.members||[]));
-      this.adminsByChatId.set(numeric,new Set(row.admins||[]));
+      const directory=directoryByChat.get(row.id)||[];
+      this.membersByChatId.set(numeric,new Set(directory.map(item=>String(item.user_id))));
+      this.adminsByChatId.set(numeric,new Set(directory.filter(item=>item.is_admin).map(item=>String(item.user_id))));
+      if(row.owner_id) this.adminsByChatId.get(numeric)!.add(row.owner_id);
       this.ownersByChatId.set(numeric,row.owner_id);
       this.permissionsByChatId.set(numeric,row.permissions||{});
       const chat={
@@ -174,7 +201,7 @@ export class HoviyatDialogsManager {
         anti_spam_enabled:Boolean(row.anti_spam_enabled),
         allowed_reactions:row.allowed_reactions||undefined,
         photo:{_:'chatPhotoEmpty'},
-        participants_count:row.members?.length||0,
+        participants_count:Number(directory[0]?.total_count||0),
         date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
         version:1
       } as Chat.chat;
@@ -194,8 +221,10 @@ export class HoviyatDialogsManager {
       const numeric=channelIds.get(row.id);
       if(!numeric) continue;
       const peerId=peerIdForChannel(numeric);
-      this.membersByChatId.set(numeric,new Set(row.subscribers||[]));
-      this.adminsByChatId.set(numeric,new Set(row.admins||[]));
+      const directory=directoryByChat.get(row.id)||[];
+      this.membersByChatId.set(numeric,new Set(directory.map(item=>String(item.user_id))));
+      this.adminsByChatId.set(numeric,new Set(directory.filter(item=>item.is_admin).map(item=>String(item.user_id))));
+      if(row.owner_id) this.adminsByChatId.get(numeric)!.add(row.owner_id);
       this.ownersByChatId.set(numeric,row.owner_id);
       this.permissionsByChatId.set(numeric,{});
       const chat={
@@ -221,7 +250,7 @@ export class HoviyatDialogsManager {
         paid_messages_stars:Number(row.paid_messages_stars||0),
         photo:{_:'chatPhotoEmpty'},
         date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
-        participants_count:row.subscribers?.length||0
+        participants_count:Number(directory[0]?.total_count||0)
       } as Chat.channel;
       this.chats.set(numeric,chat);
       reconcilePeer(peerId as any,chat as any);
