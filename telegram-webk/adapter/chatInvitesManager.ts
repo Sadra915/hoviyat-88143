@@ -86,7 +86,7 @@ export class HoviyatChatInvitesManager {
     const limit=Math.max(1,Math.min(100,Number(options.limit||50)));
     rows=rows.slice(0,limit);
     const invites=rows.map(row=>this.toNativeInvite(row,adminPeerId));
-    return {_: 'messages.exportedChatInvites',count:invites.length,invites,users:[]};
+    return {_: 'messages.exportedChatInvites',count:invites.length,invites,users:[] as any[]};
   }
 
   async editExportedChatInvite(options:{chatId:unknown;link:string;expireDate?:number;usageLimit?:number;requestNeeded?:boolean;title?:string;revoked?:boolean}) {
@@ -129,7 +129,7 @@ export class HoviyatChatInvitesManager {
     const token=getToken(hash.includes('://')?hash:'ir.hoviyat.app://join/'+hash.replace(/^\//,''));
     const {data,error}=await this.supabase.rpc('hoviyat_submit_chat_join_request',{p_token:token});
     if(error) throw error;
-    if((data as any)?.status==='pending') return {_:'messages.chatInviteImporters',count:1,importers:[],users:[]};
+    if((data as any)?.status==='pending') return {_:'messages.chatInviteImporters',count:1,importers:[],users:[] as any[]};
     await this.dialogs.refreshFromSupabase();
     const chatType=(data as any)?.chat_type;
     const chatId=String((data as any)?.chat_id||'');
