@@ -146,8 +146,11 @@ export async function postChannelVideo(channelId, file) {
 }
 
 export async function subscribeChannel(channelId) {
-  const { error } = await supabase.rpc("subscribe_channel", { p_channel_id: channelId });
+  const { data, error } = await supabase.rpc("hoviyat_join_public_chat", {
+    p_chat_type: "channel", p_chat_id: channelId,
+  });
   if (error) throw error;
+  return data;
 }
 
 export async function unsubscribeChannel(channelId) {
@@ -156,7 +159,16 @@ export async function unsubscribeChannel(channelId) {
 }
 
 export async function promoteChannelAdmin(channelId, uid) {
-  const { error } = await supabase.rpc("promote_channel_admin", { p_channel_id: channelId, p_uid: uid });
+  const { error } = await supabase.rpc("hoviyat_set_chat_admin", {
+    p_chat_type: "channel", p_chat_id: channelId, p_user_id: uid,
+    p_rights: {
+      change_info: true, post_messages: true, edit_messages: true, delete_messages: true,
+      ban_users: true, invite_users: true, pin_messages: true, add_admins: true,
+      manage_call: true, manage_topics: true, post_stories: true, edit_stories: true,
+      delete_stories: true, manage_direct_messages: true,
+    },
+    p_rank: "",
+  });
   if (error) throw error;
 }
 
