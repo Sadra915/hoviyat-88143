@@ -271,8 +271,18 @@ export class HoviyatChatsManager {
       p_chat_type:ctx.chatType,p_chat_id:ctx.chatId,p_user_ids:[...new Set(uuids)]
     });
     if(error) throw error;
+    const addedUuids=Array.isArray((data as any)?.added_user_ids)
+      ? (data as any).added_user_ids.map((id:any)=>String(id)).filter(Boolean)
+      : [];
     await this.refresh();
-    return [];
+    if(!addedUuids.length) return [];
+    const {data:resolved,error:resolveError}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:'user',p_entity_ids:addedUuids
+    });
+    if(resolveError) throw resolveError;
+    const peerIds=(resolved||[]).map((row:any)=>Number(row.peer_id))
+      .filter((id:number)=>Number.isSafeInteger(id)&&id>0);
+    return peerIds.length?this.users.getApiUsers(peerIds):[];
   }
   async inviteToChannel(chatId:unknown,userIds:unknown[]):Promise<any[]> {
     const ctx=this.context(chatId);
