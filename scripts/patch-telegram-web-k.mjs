@@ -658,14 +658,14 @@ patch('src/components/sidebarLeft/tabs/privacy/phoneNumber.tsx', 'bind the exist
   source = source.replace(importMarker, importMarker + [
     "",
     "import {getHoviyatPhoneIdentity,requestHoviyatPhoneVerification,verifyHoviyatPhoneNumber} from '../../../../hoviyat/phoneIdentity';"
-  ].join('\\n'));
+  ].join('\n'));
 
   const formattedMarker = "    const formatted = '+' + (await tab.managers.appUsersManager.getSelf()).phone;";
   if(!source.includes(formattedMarker)) throw new Error('Existing phone display source marker changed upstream.');
   source = source.replace(formattedMarker, [
     "    let phoneIdentity = await getHoviyatPhoneIdentity();",
     "    const formatted = phoneIdentity?.phone || '';"
-  ].join('\\n'));
+  ].join('\n'));
 
   const captionAnchor = "    const captionEl = document.createElement('div');";
   if(!source.includes(captionAnchor)) throw new Error('Existing phone privacy caption marker changed upstream.');
@@ -729,15 +729,15 @@ patch('src/components/sidebarLeft/tabs/privacy/phoneNumber.tsx', 'bind the exist
     "      style.textContent = '.hoviyat-phone-identity-panel{margin:12px 0 20px;padding:16px;border:1px solid var(--border-color,rgba(127,127,127,.25));border-radius:14px}.hoviyat-phone-identity-panel .hoviyat-phone-title{font-weight:700;margin-bottom:6px}.hoviyat-phone-identity-panel .hoviyat-phone-help,.hoviyat-phone-identity-panel .hoviyat-phone-status{font-size:13px;line-height:1.8;opacity:.8;margin:6px 0 12px}.hoviyat-phone-identity-panel label{display:grid;gap:6px;margin:9px 0;font-size:13px}.hoviyat-phone-identity-panel input{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--border-color,rgba(127,127,127,.35));border-radius:9px;background:var(--surface-color,var(--background-color));color:inherit}.hoviyat-phone-actions{display:flex;gap:8px;flex-wrap:wrap}.hoviyat-phone-actions button{min-height:38px;padding:7px 14px;border:0;border-radius:9px}.hoviyat-phone-identity-panel [hidden]{display:none!important}';",
     "      document.head.append(style);",
     "    }"
-  ].join('\\n');
+  ].join('\n');
 
-  source = source.replace(captionAnchor, panel + '\\n' + captionAnchor);
+  source = source.replace(captionAnchor, panel + '\n' + captionAnchor);
   const insertionMarker = "    const phoneSection = new PrivacySection({";
   if(!source.includes(insertionMarker)) throw new Error('Existing phone privacy section constructor marker changed upstream.');
   source = source.replace(insertionMarker, [
     "    tab.scrollable.container.append(phonePanel);",
     insertionMarker
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
