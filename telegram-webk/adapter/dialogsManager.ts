@@ -257,6 +257,28 @@ export class HoviyatDialogsManager {
     if(chat?._==='chat') return {kind:'group',entityUuid};
     return undefined;
   }
+  saveApiChat(chat:any):void {
+    const numeric=Math.abs(Number(chat?.id));
+    const entityUuid=String(chat?.hoviyat_entity_uuid||'');
+    if(!Number.isSafeInteger(numeric)||numeric<=0||!entityUuid) {
+      throw new Error('HOVIYAT_CHAT_IDENTITY_REQUIRED');
+    }
+    const normalized=chat._==='channel'||chat._==='channelForbidden'
+      ? chat as Chat.channel
+      : chat as Chat.chat;
+    this.chats.set(numeric,normalized);
+    this.entityUuidByPeerId.set(numeric,entityUuid);
+    if(!this.membersByChatId.has(numeric)) this.membersByChatId.set(numeric,new Set());
+    if(!this.adminsByChatId.has(numeric)) this.adminsByChatId.set(numeric,new Set());
+    if(!this.permissionsByChatId.has(numeric)) this.permissionsByChatId.set(numeric,{});
+    const peerId=normalized._==='channel'?peerIdForChannel(numeric):peerIdForGroup(numeric);
+    reconcilePeer(peerId as any,normalized as any);
+  }
+
+  saveApiChats(chats:any[]):void {
+    for(const chat of chats||[]) this.saveApiChat(chat);
+  }
+
   getChat(chatId:number):Chat.chat|Chat.channel|undefined {
     return this.chats.get(Math.abs(chatId));
   }
