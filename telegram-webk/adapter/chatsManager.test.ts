@@ -72,8 +72,8 @@ describe('HOVIYAT native group/channel management adapter',()=>{
 
     await manager.setBoostsToUnblockRestrictions(-101,12);
 
-    expect(rpc).toHaveBeenCalledWith('hoviyat_set_channel_boost_restriction_threshold',{
-      p_channel_id:CHANNEL_UUID,p_boosts:12
+    expect(rpc).toHaveBeenCalledWith('hoviyat_set_chat_boost_restriction_threshold',{
+      p_chat_type:'channel',p_chat_id:CHANNEL_UUID,p_boosts:12
     });
     expect(dialogs.refreshFromSupabase).toHaveBeenCalledTimes(1);
   });
@@ -93,6 +93,21 @@ describe('HOVIYAT native group/channel management adapter',()=>{
     const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
     expect(manager.isPublic(-101)).toBe(true);
     expect(manager.isPublic(-202)).toBe(false);
+  });
+
+  it('lifts default send restrictions only when the current user has enough active boosts',()=>{
+    const {supabase,dialogs}=makeBackend();
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+    const chat=dialogs.getChat(-202);
+    chat.boosts_unrestrict=3;
+    chat.boosts_applied=2;
+    chat.hoviyat_restricted_actions=[];
+    expect(manager.canBoostsLiftRestriction(-202,'send_messages')).toBe(true);
+    expect(manager.isRestrictionLiftedByBoosts(-202,'send_messages')).toBe(false);
+    chat.boosts_applied=3;
+    expect(manager.isRestrictionLiftedByBoosts(-202,'send_messages')).toBe(true);
+    chat.hoviyat_restricted_actions=['send_messages'];
+    expect(manager.canBoostsLiftRestriction(-202,'send_messages')).toBe(false);
   });
 
   it('does not silently accept unsupported guard-bot automation',async()=>{
