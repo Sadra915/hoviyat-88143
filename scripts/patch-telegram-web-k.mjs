@@ -1041,6 +1041,100 @@ patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the origin
   ].join('\n'));
 });
 
+
+patch('src/components/chat/reactionsMenu.ts', 'render the existing HOVIYAT reactions from bundled Unicode emoji artwork', (source) => {
+  const branch = "    } else if(!canUseAnimations || !availableReaction) {";
+  if(!source.includes(branch)) throw new Error('Reaction menu static-render branch changed upstream.');
+  source = source.replace(branch, [
+    "    } else if((availableReaction as any)?.hoviyatEmojiUrl) {",
+    "      const image = document.createElement('img');",
+    "      image.src = (availableReaction as any).hoviyatEmojiUrl;",
+    "      image.alt = availableReaction.title || reaction._ === 'reactionEmoji' ? (reaction as any).emoticon || '' : '';",
+    "      image.width = size;",
+    "      image.height = size;",
+    "      image.decoding = 'async';",
+    "      image.draggable = false;",
+    "      image.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';",
+    "      appearWrapper.append(image);",
+    branch
+  ].join('\\n'));
+  return source;
+});
+
+patch('src/components/reactionStickerPreview.tsx', 'render bundled HOVIYAT emoji assets in the existing reaction settings row', (source) => {
+  const old = [
+    "        <StickerTsx",
+    "          sticker={sticker()}",
+    "          width={32}",
+    "          height={32}",
+    "        />"
+  ].join('\\n');
+  if(!source.includes(old)) throw new Error('Reaction sticker preview anchor changed upstream.');
+  const updated = [
+    "        <Show when={(sticker() as any).hoviyatEmojiUrl} fallback={",
+    "          <StickerTsx",
+    "            sticker={sticker()}",
+    "            width={32}",
+    "            height={32}",
+    "          />",
+    "        }>",
+    "          {(url) => <img src={url()} width={32} height={32} alt={String((sticker() as any).stickerEmojiRaw || '')} loading='lazy' decoding='async' style={{'object-fit':'contain'}} />}",
+    "        </Show>"
+  ].join('\\n');
+  return source.replace(old,updated);
+});
+
+patch('src/components/chat/reaction.ts', 'use local HOVIYAT emoji PNGs for reaction bubbles and reaction-flight snapshots', (source) => {
+  const firstFrameAnchor = "    const div = document.createElement('div');";
+  const firstFrameReplacement = [
+    "    const localEmojiUrl = (doc as any).hoviyatEmojiUrl as string | undefined;",
+    "    if(localEmojiUrl) {",
+    "      return new Promise<HTMLCanvasElement>((resolve,reject) => {",
+    "        const image = new Image();",
+    "        image.decoding = 'async';",
+    "        image.onload = () => {",
+    "          const canvas = document.createElement('canvas');",
+    "          canvas.width = FLIGHT_SOURCE_SIZE;",
+    "          canvas.height = FLIGHT_SOURCE_SIZE;",
+    "          const context = canvas.getContext('2d');",
+    "          if(!context) { reject(new Error('HOVIYAT_REACTION_CANVAS_UNAVAILABLE')); return; }",
+    "          const scale = Math.min(canvas.width/image.naturalWidth,canvas.height/image.naturalHeight);",
+    "          const width = image.naturalWidth*scale;",
+    "          const height = image.naturalHeight*scale;",
+    "          context.drawImage(image,(canvas.width-width)/2,(canvas.height-height)/2,width,height);",
+    "          resolve(canvas);",
+    "        };",
+    "        image.onerror = () => reject(new Error('HOVIYAT_REACTION_ASSET_LOAD_FAILED'));",
+    "        image.src = localEmojiUrl;",
+    "      });",
+    "    }",
+    firstFrameAnchor
+  ].join('\\n');
+  if(!source.includes(firstFrameAnchor)) throw new Error('Reaction first-frame image anchor changed upstream.');
+  source = source.replace(firstFrameAnchor,firstFrameReplacement);
+
+  const renderDocAnchor = "  private renderDoc(doc: Document.document) {\\n    const size = REACTIONS_SIZE[this.type];";
+  const renderDocReplacement = [
+    "  private renderDoc(doc: Document.document) {",
+    "    const localEmojiUrl = (doc as any).hoviyatEmojiUrl as string | undefined;",
+    "    if(localEmojiUrl) {",
+    "      this.stickerContainer.classList.add('is-static');",
+    "      const image = document.createElement('img');",
+    "      image.src = localEmojiUrl;",
+    "      image.alt = String((doc as any).stickerEmojiRaw || '');",
+    "      image.draggable = false;",
+    "      image.decoding = 'async';",
+    "      image.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';",
+    "      this.stickerContainer.replaceChildren(image);",
+    "      return;",
+    "    }",
+    "    const size = REACTIONS_SIZE[this.type];"
+  ].join('\\n');
+  if(!source.includes(renderDocAnchor)) throw new Error('Reaction bubble renderDoc anchor changed upstream.');
+  source = source.replace(renderDocAnchor,renderDocReplacement);
+  return source;
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>

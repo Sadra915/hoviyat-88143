@@ -45,6 +45,11 @@ const authGate=read('src/hoviyat/authGate.ts');
 const emailAuth=read('src/hoviyat/emailAuth.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
+const reactionManager=read('src/hoviyat/messagesManager.ts');
+assert.ok(reactionManager.includes("import Emoji from '@config/emoji'")&&reactionManager.includes('Object.keys(Emoji)'),'the original built-in emoji index must supply the complete HOVIYAT reaction catalogue');
+assert.ok(reactionManager.includes('assets/img/emoji/')&&reactionManager.includes('hoviyatEmojiUrl'),'built-in reaction assets must be rendered locally without Telegram sticker documents');
+assert.ok(reactionManager.includes("state_key:'recentReactions'")&&reactionManager.includes("from('hoviyat_webk_state')"),'recent reactions must persist in the existing user state table');
+
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
 assert.ok(topbar.includes('export type TopbarPlates')&&topbar.includes('export function createTopbarPlates'),'topbar module must remain intact after ad removal');
 const reportAd=read('src/components/popups/reportAd.tsx');

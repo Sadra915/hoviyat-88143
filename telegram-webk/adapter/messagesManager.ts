@@ -1,5 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Message,Peer} from '@layer';
+import Emoji from '@config/emoji';
+import {encodeEmoji,emojiFromCodePoints} from '@vendor/emoji';
 import type {HoviyatUsersManager} from './usersManager';
 import type {HoviyatDialogsManager} from './dialogsManager';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
@@ -31,7 +33,7 @@ function unixDate(value:string):number {
   const ms=Date.parse(value);
   return Number.isFinite(ms)?Math.floor(ms/1000):Math.floor(Date.now()/1000);
 }
-const HOVIYAT_REACTION_EMOJI=['👍','❤️','😂','😮','😢','🙏','🔥','👏','🎉','💯','🤔','🥰'];
+const HOVIYAT_DEFAULT_REACTIONS=['👍','❤️','😂','😮','😢','🙏','🔥','👏','🎉','💯','🤔','🥰'];
 const EMPTY_REACTION_DOCUMENT={_:'documentEmpty',id:0} as any;
 function toSafeInt(value:unknown):number|undefined {
   const n=typeof value==='number'?value:typeof value==='string'&&/^\d+$/.test(value)?Number(value):NaN;
@@ -48,6 +50,9 @@ export class HoviyatMessagesManager {
   private realtimeRefreshTimers=new Map<number,ReturnType<typeof setTimeout>>();
   private realtimeRefreshInFlight=new Set<number>();
   private realtimeRefreshPending=new Set<number>();
+  private availableReactionsCache:any[]|undefined;
+  private reactionByEmoji=new Map<string,any>();
+  private recentReactionCache:string[]|undefined;
 
   constructor(
     private readonly supabase:SupabaseClient,
@@ -248,33 +253,95 @@ export class HoviyatMessagesManager {
     return reactions;
   }
 
-  getAvailableReactions():any[] {
-    return HOVIYAT_REACTION_EMOJI.map(emoticon=>({
+  private buildAvailableReaction(emoticon:string,codePoints:string):any {
+    const hoviyatEmojiUrl='assets/img/emoji/'+codePoints+'.png';
+    const staticIcon={
+      ...EMPTY_REACTION_DOCUMENT,
+      stickerEmojiRaw:emoticon,
+      hoviyatEmojiUrl
+    };
+    return {
       _:'availableReaction',
       pFlags:{},
       reaction:emoticon,
       title:emoticon,
-      static_icon:EMPTY_REACTION_DOCUMENT,
+      static_icon:staticIcon,
       appear_animation:EMPTY_REACTION_DOCUMENT,
       select_animation:EMPTY_REACTION_DOCUMENT,
       activate_animation:EMPTY_REACTION_DOCUMENT,
       effect_animation:EMPTY_REACTION_DOCUMENT,
-      around_animation:EMPTY_REACTION_DOCUMENT,
-      center_icon:EMPTY_REACTION_DOCUMENT
-    }));
+      around_animation:undefined,
+      center_icon:undefined,
+      hoviyatEmojiUrl
+    };
   }
 
-  getActiveAvailableReactions():any[] { return this.getAvailableReactions(); }
-  getTopReactions():any[] {
-    return HOVIYAT_REACTION_EMOJI.slice(0,8).map(emoticon=>({_:'reactionEmoji',emoticon}));
+  private ensureAvailableReactions():any[] {
+    if(this.availableReactionsCache) return this.availableReactionsCache;
+    const values=Object.keys(Emoji).map(codePoints=>({
+      codePoints,
+      emoticon:emojiFromCodePoints(codePoints)
+    })).filter(item=>!!item.emoticon);
+    this.availableReactionsCache=values.map(item=>this.buildAvailableReaction(item.emoticon,item.codePoints));
+    this.reactionByEmoji.clear();
+    for(const reaction of this.availableReactionsCache) {
+      this.reactionByEmoji.set(encodeEmoji(reaction.reaction),reaction);
+      this.reactionByEmoji.set(reaction.reaction,reaction);
+    }
+    return this.availableReactionsCache;
   }
-  getRecentReactions():any[] { return []; }
-  getTagReactions():any[] { return []; }
+
+  getAvailableReactions():any[] {
+    return this.ensureAvailableReactions();
+  }
+
+  getActiveAvailableReactions():any[] { return this.ensureAvailableReactions(); }
+  getTopReactions():any[] {
+    return HOVIYAT_DEFAULT_REACTIONS.slice(0,8).map(emoticon=>({_:'reactionEmoji',emoticon}));
+  }
+  async getRecentReactions():Promise<any[]> {
+    if(!this.recentReactionCache) {
+      const {data,error}=await this.supabase
+        .from('hoviyat_webk_state')
+        .select('value')
+        .eq('state_key','recentReactions')
+        .maybeSingle();
+      if(error) throw error;
+      const raw=Array.isArray((data as any)?.value)?(data as any).value:[];
+      this.recentReactionCache=raw.filter((value:unknown):value is string=>
+        typeof value==='string' && !!this.getReactionCached(value)
+      ).slice(0,20);
+    }
+    return this.recentReactionCache.map(emoticon=>({_:'reactionEmoji',emoticon}));
+  }
+  getTagReactions():any[] {
+    throw new Error('HOVIYAT_REACTION_TAGS_NOT_CONFIGURED');
+  }
   getQuickReaction():any { return {_:'reactionEmoji',emoticon:'👍'}; }
   getReactionCached(reaction:string):any {
-    return this.getAvailableReactions().find(item=>item.reaction===reaction);
+    const key=String(reaction||'');
+    const cached=this.reactionByEmoji.get(key)||this.reactionByEmoji.get(encodeEmoji(key));
+    if(cached) return cached;
+    const codePoints=encodeEmoji(key);
+    if(!Object.prototype.hasOwnProperty.call(Emoji,codePoints)) return undefined;
+    const emoticon=emojiFromCodePoints(codePoints);
+    const model=this.buildAvailableReaction(emoticon,codePoints);
+    this.reactionByEmoji.set(key,model);
+    this.reactionByEmoji.set(codePoints,model);
+    this.reactionByEmoji.set(emoticon,model);
+    return model;
   }
   async getReaction(reaction:string):Promise<any> { return this.getReactionCached(reaction); }
+
+  private async persistRecentReaction(reaction:string,userId:string):Promise<void> {
+    const current=this.recentReactionCache || (await this.getRecentReactions()).map((item:any)=>item.emoticon);
+    const next=[reaction,...current.filter(item=>item!==reaction)].slice(0,20);
+    const {error}=await this.supabase.from('hoviyat_webk_state').upsert({
+      uid:userId,state_key:'recentReactions',value:next
+    },{onConflict:'uid,state_key'});
+    if(error) throw error;
+    this.recentReactionCache=next;
+  }
   getAvailableReactionsForPeer(_peerId:number,_unshiftQuickReaction=false):any {
     return {type:'chatReactionsAll',reactions:this.getTopReactions()};
   }
@@ -296,7 +363,7 @@ export class HoviyatMessagesManager {
     const emoji=reaction?._==='reactionEmoji'?reaction.emoticon
       :reaction?._==='availableReaction'?reaction.reaction
       :undefined;
-    if(!emoji||!HOVIYAT_REACTION_EMOJI.includes(String(emoji))) {
+    if(!emoji||!this.getReactionCached(String(emoji))) {
       if(reaction?._==='reactionPaid') throw new Error('HOVIYAT_PAID_REACTIONS_NOT_ENABLED');
       throw new Error('HOVIYAT_REACTION_NOT_SUPPORTED');
     }
@@ -332,6 +399,7 @@ export class HoviyatMessagesManager {
     const row=(Array.isArray(data)?data[0]:data) as any;
     const raw=(row?.reactions&&typeof row.reactions==='object'?row.reactions:proposed) as Record<string,string>;
     const target=this.messagesByPeer.get(peerId)?.get(messageId)||message;
+    await this.persistRecentReaction(String(emoji),selfUuid);
     return this.applyReactionModel(target,raw,selfUuid);
   }
 

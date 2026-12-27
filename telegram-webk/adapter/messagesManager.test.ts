@@ -81,7 +81,8 @@ function makeBackend() {
         ? {data:[{id:'chat-uuid-1',members:[SELF_UUID,OTHER_UUID]}],error:null}
         : {data:[],error:null}),
       eq:vi.fn(()=>chain),
-      maybeSingle:vi.fn(async()=>({data:null,error:null}))
+      maybeSingle:vi.fn(async()=>table==='hoviyat_webk_state'?{data:{value:['🫠','👍']},error:null}:{data:null,error:null}),
+      upsert:vi.fn(async()=>({data:null,error:null}))
     };
     return chain;
   });
@@ -136,8 +137,32 @@ describe('HOVIYAT Supabase messages manager',()=>{
     });
   });
 
+  it('exposes all original bundled emoji as locally rendered HOVIYAT reactions',()=>{
+    const {client}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const all=manager.getAvailableReactions();
+
+    expect(all.length).toBe(3783);
+    const meltingFace=manager.getReactionCached('🫠');
+    expect(meltingFace.reaction).toBe('🫠');
+    expect(meltingFace.hoviyatEmojiUrl).toBe('assets/img/emoji/1fae0.png');
+    expect(meltingFace.static_icon.hoviyatEmojiUrl).toBe(meltingFace.hoviyatEmojiUrl);
+    expect(meltingFace.center_icon).toBeUndefined();
+  });
+
+  it('loads the signed-in user recent reaction list from the existing HOVIYAT state table',async()=>{
+    const {client,from}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const recent=await manager.getRecentReactions();
+
+    expect(from).toHaveBeenCalledWith('hoviyat_webk_state');
+    expect(recent.map((item:any)=>item.emoticon)).toEqual(['🫠','👍']);
+  });
+
   it('saves and toggles an emoji reaction through the Supabase chat RPC',async()=>{
-    const {client,rpc}=makeBackend();
+    const {client,rpc,from}=makeBackend();
     const users=new HoviyatUsersManager(client);
     const manager=new HoviyatMessagesManager(client,users,makeDialogs());
     await manager.getHistory({peerId:42,limit:20});
@@ -145,15 +170,16 @@ describe('HOVIYAT Supabase messages manager',()=>{
 
     const reactions=await manager.sendReaction({
       message,
-      reaction:{_:'reactionEmoji',emoticon:'👍'}
+      reaction:{_:'reactionEmoji',emoticon:'🫠'}
     });
 
     expect(rpc).toHaveBeenCalledWith('toggle_chat_reaction',{
-      p_chat_id:'chat-uuid-1',p_message_id:MESSAGE_UUID,p_emoji:'👍'
+      p_chat_id:'chat-uuid-1',p_message_id:MESSAGE_UUID,p_emoji:'🫠'
     });
     expect(reactions.results).toEqual([{
       _:'reactionCount',count:1,reaction:{_:'reactionEmoji',emoticon:'👍'},chosen_order:0
     }]);
+    expect(from).toHaveBeenCalledWith('hoviyat_webk_state');
     expect(message.reactions.results[0].count).toBe(1);
   });
 
