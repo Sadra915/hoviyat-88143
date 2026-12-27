@@ -190,8 +190,8 @@ export class HoviyatChatsManager {
   async togglePreHistoryHidden(chatId:unknown,enabled:boolean):Promise<void> {
     await this.updateSettings(chatId,{pre_history_hidden:enabled});
   }
-  async toggleSignatures(chatId:unknown,enabled:boolean,profiles:boolean):Promise<void> {
-    await this.updateSettings(chatId,{signatures_enabled:enabled,signatures_profiles_enabled:profiles});
+  async toggleSignatures(chatId:unknown,enabled:boolean,profiles=false):Promise<void> {
+    await this.updateSettings(chatId,{signatures_enabled:enabled,signatures_profiles_enabled:Boolean(profiles)});
   }
   async toggleJoinToSend(chatId:unknown,enabled:boolean):Promise<void> {
     await this.updateSettings(chatId,{join_to_send:enabled});
