@@ -32,7 +32,8 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','isDialogsLoaded','isDialogPinned','getDialogIndex'],
   appMessagesManager:[
     'fillConversations','getDialogOnly','getHistory','getMessageByPeer','getMessageById',
-    'getConversationPreviews','loadConversationPreviews','sendText','editMessage','deleteMessages',
+    'getConversationPreviews','loadConversationPreviews','sendText','sendMedia','editMessage','deleteMessages',
+    'getScheduledMessages','getScheduledHistory','getScheduledMessageByPeer','deleteScheduledMessages','sendScheduledMessages',
     'readHistory','readMessages','getInboxReadMaxId','getReadMaxIdIfUnread',
     'isDialogUnread','getDialogUnreadCount','canEditMessage','canDeleteMessage'
   ],
