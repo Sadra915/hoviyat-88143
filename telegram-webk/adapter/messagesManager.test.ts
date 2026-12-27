@@ -9,7 +9,7 @@ const OTHER_UUID='00000000-0000-4000-8000-000000000002';
 const MESSAGE_UUID='00000000-0000-4000-8000-000000000101';
 const CHANNEL_POST_UUID='00000000-0000-4000-8000-000000000202';
 
-function makeBackend() {
+function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
   let sentMessage=false;
   const rpc=vi.fn(async(name:string,args:any):Promise<any>=>{
     switch(name) {
@@ -28,6 +28,8 @@ function makeBackend() {
         return {data:[{message_id:777,event_id:'00000000-0000-4000-8000-000000000777',title:'ورود جدید به حساب هویت',body:'نشست جدید ثبت شد.',created_at:'2026-12-25T10:00:00.000Z',read_at:null,event_type:'login'}],error:null};
       case 'mark_hoviyat_system_messages_read':
         return {data:1,error:null};
+      case 'hoviyat_get_chat_read_markers':
+        return {data:[readMarkers],error:null};
       case 'get_hoviyat_messages':
         return {data:[{
           id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':'Supabase message',
@@ -114,10 +116,40 @@ describe('HOVIYAT Supabase messages manager',()=>{
 
     expect(result.history).toContain(100);
     expect(channel).toHaveBeenCalledWith('hoviyat-messages:'+SELF_UUID+':42');
-    expect(realtimeHandlers).toHaveLength(1);
+    expect(realtimeHandlers).toHaveLength(2);
     expect(realtimeHandlers[0].filter).toMatchObject({
       event:'*',schema:'public',table:'chat_messages',filter:'chat_id=eq.chat-uuid-1'
     });
+    expect(realtimeHandlers[1].filter).toMatchObject({
+      event:'*',schema:'public',table:'hoviyat_read_marker_events',filter:'chat_id=eq.chat-uuid-1'
+    });
+  });
+
+  it('loads persisted read cursors and keeps inbox/outbox markers separate',async()=>{
+    const markers={read_inbox_max_id:95,read_outbox_max_id:80};
+    const {client,rpc}=makeBackend(markers);
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    await manager.getHistory({peerId:42,limit:20});
+    expect(rpc).toHaveBeenCalledWith('hoviyat_get_chat_read_markers',{p_peer_id:42});
+    expect(manager.getInboxReadMaxId(42)).toBe(95);
+    // The top cached message is outgoing, so the unread-divider cursor collapses to zero.
+    expect(manager.getReadMaxIdIfUnread(42)).toBe(0);
+  });
+
+  it('marks an incoming native message unread when it is above the inbox cursor',()=>{
+    const {client}=makeBackend({read_inbox_max_id:90,read_outbox_max_id:80});
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    (manager as any).readMarkersByPeer.set(42,{readInboxMaxId:90,readOutboxMaxId:80});
+    const row:any={
+      id:MESSAGE_UUID,chat_id:'chat-uuid-1',sender_id:OTHER_UUID,type:'text',body:'Incoming',
+      media_url:null,duration:null,waveform:[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
+      reply_to:null,edited_at:null
+    };
+    const message=(manager as any).toMessage(42,100,MESSAGE_UUID,row,42,SELF_UUID);
+    expect(message.pFlags.unread).toBe(true);
+    expect(message.pFlags.out).toBeUndefined();
   });
 
   it('loads private message history using the stable message identity RPC',async()=>{
