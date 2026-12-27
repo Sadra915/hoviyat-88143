@@ -392,7 +392,13 @@ export class HoviyatChatsManager {
       contentType:mime,upsert:false,cacheControl:'31536000'
     });
     if(uploadError) throw uploadError;
-    await this.setStoredChatPhoto(chatId,objectPath);
+    try {
+      await this.setStoredChatPhoto(chatId,objectPath);
+    } catch(error) {
+      // Remove the just-uploaded object if the authorized database update fails.
+      await this.supabase.storage.from('hoviyat-chat-photos').remove([objectPath]).catch(()=>undefined);
+      throw error;
+    }
   }
   async setExistingPhoto(chatId:unknown,photo:unknown):Promise<void> {
     const value=photo as any;
