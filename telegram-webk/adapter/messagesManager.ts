@@ -260,8 +260,16 @@ export class HoviyatMessagesManager {
       p_entity_type:'user',
       p_entity_ids:senderUuids
     });
-    if(error) throw error;
-    return new Map((data||[]).map((row:PeerIdentityRow)=>[row.entity_uuid,Number(row.peer_id)]));
+    if(!error) return new Map((data||[]).map((row:PeerIdentityRow)=>[row.entity_uuid,Number(row.peer_id)]));
+    // A forwarded author may no longer be discoverable as a peer in this conversation.
+    // Keep the actual message authors resolvable so one historical forward cannot break the entire page.
+    const actualSenderUuids=[...new Set(rows.map(row=>String(row.sender_id)).filter(Boolean))];
+    if(actualSenderUuids.length===senderUuids.length) throw error;
+    const fallback=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:'user',p_entity_ids:actualSenderUuids
+    });
+    if(fallback.error) throw fallback.error;
+    return new Map((fallback.data||[]).map((row:PeerIdentityRow)=>[row.entity_uuid,Number(row.peer_id)]));
   }
 
   private cache(peerId:number,message:Message.message,messageUuid:string) {
@@ -412,9 +420,13 @@ export class HoviyatMessagesManager {
     const forwardedSourceInfo=forwardedSourcePeerId
       ? this.dialogs.getConversationInfo(forwardedSourcePeerId)
       : undefined;
+    const privateForwardPeerId=forwardedSourceInfo?.kind==='user'
+      ? (row.forwarded_from_sender_id===selfUuid?this.selfPeerId:Math.abs(forwardedSourcePeerId))
+      : undefined;
+    const effectiveForwardSenderPeerId=forwardedSenderPeerId||privateForwardPeerId;
     const forwardedFromPeer:Peer|undefined=forwardedSourceInfo?.kind==='channel'
       ? {_:'peerChannel',channel_id:Math.abs(forwardedSourcePeerId)}
-      : forwardedSenderPeerId?{_:'peerUser',user_id:forwardedSenderPeerId}:undefined;
+      : effectiveForwardSenderPeerId?{_:'peerUser',user_id:effectiveForwardSenderPeerId}:undefined;
     const forwardedChannelTitle=forwardedSourceInfo?.kind==='channel'
       ? String((this.dialogs.getChat(Math.abs(forwardedSourcePeerId)) as any)?.title||'')
       : '';
