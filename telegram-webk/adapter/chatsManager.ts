@@ -353,7 +353,8 @@ export class HoviyatChatsManager {
     await this.updateSettings(chatId,{description:about});
   }
   async updateUsername(chatId:unknown,username:string):Promise<boolean> {
-    await this.updateSettings(chatId,{username});
+    const normalized=String(username||'').trim().replace(/^@/,'').toLowerCase();
+    await this.updateSettings(chatId,{username:normalized});
     return true;
   }
   async checkUsername(chatId:unknown,username:string):Promise<boolean> {
