@@ -508,7 +508,9 @@ export class HoviyatMessagesManager {
       };
     }
 
-    const supportedText=row.type==='text'||row.type==='sticker';
+    const supportedText=row.type==='text' || (row.type==='sticker'&&!row.media_url);
+    const mediaUrl=row.media_url||undefined;
+    const media=mediaUrl?{_:'messageMediaUnsupported',hoviyat_media_url:mediaUrl,hoviyat_media_type:row.type}:supportedText?undefined:{_:'messageMediaUnsupported'};
     return {
       _:'message',
       id:messageId,
@@ -520,14 +522,14 @@ export class HoviyatMessagesManager {
       date:unixDate(row.created_at),
       message:row.body||'',
       pFlags,
-      media:supportedText?undefined:{_:'messageMediaUnsupported'},
+      media,
       reactions:this.toReactionModel(row.reactions,selfUuid),
       hoviyat_reactions_raw:(row.reactions&&typeof row.reactions==='object'?row.reactions:{}),
       reply_to_mid:replyToId,
       grouped_id:undefined,
       hoviyat_uuid:messageUuid,
       hoviyat_type:row.type,
-      hoviyat_media_url:row.media_url||undefined,
+      hoviyat_media_url:mediaUrl,
       hoviyat_sender_uuid:row.sender_id,
       edit_date:row.edited_at?unixDate(row.edited_at):undefined
     } as Message.message & {
@@ -596,10 +598,11 @@ export class HoviyatMessagesManager {
       : undefined;
     const {kind,conversationKey,rows}=await this.getRows(peerId,limit,before);
     await this.ensureRealtimeSubscription(peerId,kind,conversationKey);
-    const [messageIds,senderIds,readAt]=await Promise.all([
+    const [messageIds,senderIds,readAt,signedMedia]=await Promise.all([
       this.resolveMessageIds(peerId,rows),
       this.resolveSenderPeerIds(rows),
-      this.readMarkerAt(kind,conversationKey,selfUuid)
+      this.readMarkerAt(kind,conversationKey,selfUuid),
+      this.resolveSignedMediaUrls(rows,kind,conversationKey)
     ]);
     if(readAt) this.readAtByPeer.set(peerId,readAt);
     this.readMaxByPeer.set(peerId,this.calculateReadMax(rows,messageIds,readAt));
@@ -609,7 +612,18 @@ export class HoviyatMessagesManager {
       const senderPeerId=senderIds.get(row.sender_id);
       if(!messageId||!senderPeerId) continue;
       const replyToId=row.reply_to?messageIds.get(row.reply_to):undefined;
-      const message=this.toMessage(peerId,messageId,row.id,row,senderPeerId,selfUuid,replyToId);
+      const mediaPath=String(row.media_url||'');
+      let renderedRow=row;
+      if(mediaPath.startsWith('storage://')) {
+        const bucket=this.getMediaBucket(kind);
+        const object=mediaPath.slice('storage://'.length);
+        const path=object.slice(object.indexOf('/')+1);
+        const signedUrl=signedMedia.get(path);
+        if(!signedUrl) throw new Error('HOVIYAT_MEDIA_SIGNING_INCOMPLETE');
+        renderedRow={...row,media_url:signedUrl} as HoviyatMessageRow;
+      }
+      const message=this.toMessage(peerId,messageId,row.id,renderedRow,senderPeerId,selfUuid,replyToId);
+      (message as any).hoviyat_media_storage_path=mediaPath.startsWith('storage://')?mediaPath:undefined;
       this.cache(peerId,message,row.id);
       result.push(messageId);
     }
@@ -696,6 +710,141 @@ export class HoviyatMessagesManager {
     const mid=messageIds.get(row.id);
     const senderId=senderIds.get(row.sender_id)||selfPeerId;
     if(mid) this.cache(peerId,this.toMessage(peerId,mid,row.id,row,senderId,selfUuid),row.id);
+  }
+
+  private getMediaBucket(kind:'chat'|'group'|'channel') {
+    return kind==='chat'?'chat-media':kind==='group'?'group-media':'channel-media';
+  }
+
+  private async resolveSignedMediaUrls(
+    rows:HoviyatMessageRow[],
+    kind:'chat'|'group'|'channel',
+    conversationKey:string
+  ):Promise<Map<string,string>> {
+    const bucket=this.getMediaBucket(kind);
+    const paths=[...new Set(rows.flatMap(row=>{
+      const value=String(row.media_url||'');
+      if(!value) return [];
+      if(!value.startsWith('storage://')) return [];
+      const object=value.slice('storage://'.length);
+      const slash=object.indexOf('/');
+      if(slash<1) throw new Error('HOVIYAT_MEDIA_PATH_INVALID');
+      const actualBucket=object.slice(0,slash);
+      const path=object.slice(slash+1);
+      if(actualBucket!==bucket||!path.startsWith(conversationKey+'/')) {
+        throw new Error('HOVIYAT_MEDIA_PATH_SCOPE_INVALID');
+      }
+      return [path];
+    }))];
+    if(!paths.length) return new Map();
+
+    const {data,error}=await this.supabase.storage.from(bucket).createSignedUrls(paths,3600);
+    if(error) throw error;
+    const signed=new Map<string,string>();
+    for(const entry of data||[]) {
+      const path=String((entry as any).path||'');
+      const url=String((entry as any).signedUrl||(entry as any).signedURL||'');
+      if(!path||!url||(entry as any).error) throw new Error('HOVIYAT_MEDIA_SIGNING_FAILED');
+      signed.set(path,url);
+    }
+    for(const path of paths) {
+      if(!signed.has(path)) throw new Error('HOVIYAT_MEDIA_SIGNING_INCOMPLETE');
+    }
+    return signed;
+  }
+
+  private async uploadConversationMedia(
+    file:Blob,
+    info:ConversationInfo,
+    options:any
+  ):Promise<void> {
+    if(!(file instanceof Blob)||file.size<=0) throw new Error('HOVIYAT_MEDIA_BYTES_REQUIRED');
+    if(file.size>50*1024*1024) throw new Error('HOVIYAT_MEDIA_TOO_LARGE');
+
+    const mime=String(file.type||'application/octet-stream').toLowerCase();
+    const explicit=String(options?.hoviyat_type||options?.mediaType||'');
+    let type:string;
+    if(['image','video','voice','document','sticker'].includes(explicit)) type=explicit;
+    else if(options?.isVoiceMessage) type='voice';
+    else if(mime.startsWith('image/')) type=options?.isSticker?'sticker':'image';
+    else if(mime.startsWith('video/')) type='video';
+    else type='document';
+
+    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
+    if(info.kind==='channel'&&type==='voice') throw new Error('HOVIYAT_CHANNEL_VOICE_NOT_SUPPORTED');
+    if(info.kind==='channel'&&type==='sticker') throw new Error('HOVIYAT_CHANNEL_STICKER_NOT_SUPPORTED');
+
+    const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
+    const bucket=this.getMediaBucket(info.kind);
+    const originalName=(file as File).name||'media';
+    const safeName=originalName.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-80)||'media';
+    const objectPath=info.entityUuid+'/'+selfUuid+'/'+crypto.randomUUID()+'-'+safeName;
+    const contentType=mime||'application/octet-stream';
+    const storage=this.supabase.storage.from(bucket);
+    const {error:uploadError}=await storage.upload(objectPath,file,{
+      contentType,
+      cacheControl:'3600',
+      upsert:false
+    });
+    if(uploadError) throw uploadError;
+
+    const mediaUrl='storage://'+bucket+'/'+objectPath;
+    let replyUuid:string|undefined;
+    const replyToMid=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
+    if(replyToMid) replyUuid=this.uuidByPeerAndMid.get(Number(options.peerId))?.get(replyToMid);
+
+    try {
+      const caption=String(options?.caption||'');
+      let rpcName:string;
+      let rpcArgs:Record<string,unknown>;
+      if(info.kind==='user') {
+        const chatId=await this.getPrivateChatId(info.entityUuid);
+        rpcName='send_chat_message';
+        rpcArgs={
+          p_chat_id:chatId,p_type:type,p_body:caption||null,p_media_url:mediaUrl,
+          p_duration:Number(options?.duration)||null,
+          p_waveform:Array.isArray(options?.waveform)?options.waveform:[],
+          p_reply_to:replyUuid||null
+        };
+      } else if(info.kind==='group') {
+        rpcName='send_group_message';
+        rpcArgs={
+          p_group_id:info.entityUuid,p_type:type,p_body:caption||null,p_media_url:mediaUrl,
+          p_duration:Number(options?.duration)||null,
+          p_waveform:Array.isArray(options?.waveform)?options.waveform:[],
+          p_reply_to:replyUuid||null
+        };
+      } else {
+        if(!['image','video','document'].includes(type)) {
+          throw new Error('HOVIYAT_CHANNEL_MEDIA_TYPE_NOT_SUPPORTED');
+        }
+        rpcName='post_channel_message';
+        rpcArgs={p_channel_id:info.entityUuid,p_type:type,p_body:caption||null,p_media_url:mediaUrl};
+      }
+      const {error}=await this.supabase.rpc(rpcName,rpcArgs);
+      if(error) throw error;
+    } catch(error) {
+      const {error:cleanupError}=await storage.remove([objectPath]);
+      if(cleanupError) console.warn('[HOVIYAT] uploaded object cleanup failed:',cleanupError.message);
+      throw error;
+    }
+
+    await this.getHistory({peerId:Number(options?.peerId),limit:100});
+    rootScope.dispatchEvent('history_reload',Number(options?.peerId) as any);
+    if(info.kind!=='channel') {
+      void selfPeerId;
+    }
+  }
+
+  async sendFile(options:any):Promise<void> {
+    const peerId=Number(options?.peerId);
+    if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_PEER_ID');
+    const info=this.requireConversation(peerId);
+    const file=options?.file;
+    if(!(file instanceof Blob)) {
+      throw new Error('HOVIYAT_MEDIA_BYTES_REQUIRED');
+    }
+    await this.uploadConversationMedia(file,info,options);
   }
 
   async editMessage(message:Message.message,text:string):Promise<void> {

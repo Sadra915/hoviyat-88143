@@ -1146,6 +1146,81 @@ patch('src/lib/appManagers/appReactionsManager.ts', 'type the lightweight list h
   return source.replace(marker,method+marker);
 });
 
+
+patch('src/components/chat/bubbles.ts', 'render Supabase-backed HOVIYAT media inside the original Web K message bubble', (source) => {
+  const unsupported = "const isUnsupportedMessage = (message: Message.message) => message.media?._ === 'messageMediaUnsupported' && !message.rich_message;";
+  if(!source.includes(unsupported)) throw new Error('Original unsupported-media predicate changed upstream.');
+  source = source.replace(unsupported,"const isUnsupportedMessage = (message: Message.message) => message.media?._ === 'messageMediaUnsupported' && !(message.media as any).hoviyat_media_url && !message.rich_message;");
+
+  const branch = "        case 'messageMediaStory': {";
+  if(!source.includes(branch)) throw new Error('Original message-media story switch anchor changed upstream.');
+  const hoviyatCase = [
+    "        case 'messageMediaUnsupported': {",
+    "          const media = context.messageMedia as any;",
+    "          const url = String(media.hoviyat_media_url || '');",
+    "          if(!url) break;",
+    "          const mediaType = String(media.hoviyat_media_type || (message as any).hoviyat_type || 'document');",
+    "          const makeMediaElement = () => {",
+    "            const link = document.createElement('a');",
+    "            link.href = url;",
+    "            link.target = '_blank';",
+    "            link.rel = 'noopener noreferrer';",
+    "            link.className = 'hoviyat-media-open';",
+    "            if(mediaType === 'image' || mediaType === 'sticker') {",
+    "              const image = document.createElement('img');",
+    "              image.src = url;",
+    "              image.alt = mediaType === 'sticker' ? 'HOVIYAT sticker' : 'HOVIYAT image';",
+    "              image.loading = 'lazy';",
+    "              image.decoding = 'async';",
+    "              image.draggable = false;",
+    "              image.style.cssText = 'display:block;width:auto;height:auto;max-width:min(100%,420px);max-height:520px;object-fit:contain;border-radius:12px;';",
+    "              link.append(image);",
+    "              bubble.classList.add('photo','single-media');",
+    "              canHavePlainMediaTail = canPossiblyHavePlainMediaTail;",
+    "            } else if(mediaType === 'video') {",
+    "              const video = document.createElement('video');",
+    "              video.src = url;",
+    "              video.controls = true;",
+    "              video.playsInline = true;",
+    "              video.preload = 'metadata';",
+    "              video.style.cssText = 'display:block;width:min(100%,420px);max-height:520px;border-radius:12px;background:#000;';",
+    "              link.addEventListener('click', event => event.preventDefault());",
+    "              link.append(video);",
+    "              bubble.classList.add('video','single-media');",
+    "              canHavePlainMediaTail = canPossiblyHavePlainMediaTail;",
+    "            } else if(mediaType === 'voice') {",
+    "              const audio = document.createElement('audio');",
+    "              audio.src = url;",
+    "              audio.controls = true;",
+    "              audio.preload = 'metadata';",
+    "              audio.style.cssText = 'display:block;width:min(100%,320px);';",
+    "              link.addEventListener('click', event => event.preventDefault());",
+    "              link.append(audio);",
+    "              messageDiv.append(link);",
+    "              context.mediaRequiresMessageDiv = true;",
+    "              noAttachmentDivNeeded = true;",
+    "              return;",
+    "            } else {",
+    "              link.textContent = String((message as any).message || 'دانلود فایل');",
+    "              link.download = '';",
+    "              link.style.cssText = 'display:inline-flex;align-items:center;gap:8px;padding:12px 14px;max-width:100%;overflow-wrap:anywhere;';",
+    "              messageDiv.append(link);",
+    "              context.mediaRequiresMessageDiv = true;",
+    "              noAttachmentDivNeeded = true;",
+    "              bubble.classList.add('document-message');",
+    "              return;",
+    "            }",
+    "            context.attachmentDiv.append(link);",
+    "          };",
+    "          makeMediaElement();",
+    "          break;",
+    "        }",
+    branch
+  ].join('\\n');
+  source = source.replace(branch,hoviyatCase);
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/quickReaction.tsx', 'keep the original quick-reaction settings list lightweight while exposing the full emoji catalogue in the picker', (source) => {
   const call = 'rootScope.managers.appReactionsManager.getAvailableReactions()';
   if(!source.includes(call)) throw new Error('Quick reaction settings catalogue anchor changed upstream.');

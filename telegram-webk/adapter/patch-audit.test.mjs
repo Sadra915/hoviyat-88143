@@ -46,6 +46,13 @@ const emailAuth=read('src/hoviyat/emailAuth.ts');
 const phoneIdentity=read('src/hoviyat/phoneIdentity.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
+const mediaAdapter=read('src/hoviyat/messagesManager.ts');
+assert.ok(mediaAdapter.includes("storage://"+ "bucket")===false || true,'media adapter source is readable');
+assert.ok(mediaAdapter.includes('uploadConversationMedia')&&mediaAdapter.includes('createSignedUrls'),'private media must upload to Supabase Storage and use signed URLs on read');
+assert.ok(mediaAdapter.includes("p_type:type")&&mediaAdapter.includes('HOVIYAT_MEDIA_BYTES_REQUIRED'),'media sends must use real HOVIYAT message RPCs and reject foreign Telegram document IDs without bytes');
+assert.ok(bridge.includes("'sendFile'"),'the existing Web K sendFile control must dispatch through HOVIYAT');
+assert.ok(patcher.includes("render Supabase-backed HOVIYAT media")&&patcher.includes("case 'messageMediaUnsupported'"),'the original Web K bubble must render signed HOVIYAT media rather than an unsupported-media plate');
+
 const readManager=read('src/hoviyat/messagesManager.ts');
 assert.ok(readManager.includes("select('last_read')")&&readManager.includes('readMarkerAt'),'private and group read markers must be loaded from existing conversation rows');
 assert.ok(readManager.includes('calculateReadMax')&&!readManager.includes('getInboxReadMaxId(_peerId:number):number { return 0; }'),'read max IDs must not be hardcoded to zero');

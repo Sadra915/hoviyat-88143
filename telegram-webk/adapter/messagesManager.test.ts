@@ -92,13 +92,19 @@ function makeBackend() {
     return chain;
   });
 
+  const upload=vi.fn(async()=>({data:{path:'chat-uuid-1/'+SELF_UUID+'/file.png'},error:null}));
+  const createSignedUrls=vi.fn(async(paths:string[])=>({
+    data:paths.map(path=>({path,signedUrl:'https://signed.hoviyat.invalid/'+encodeURIComponent(path),error:null})),
+    error:null
+  }));
+  const remove=vi.fn(async()=>({data:[],error:null}));
+  const storageFrom=vi.fn(()=>({upload,createSignedUrls,remove}));
   const client:any={
     auth:{getUser:vi.fn(async()=>({data:{user:{id:SELF_UUID}},error:null}))},
-    rpc,
-    from,
-    channel
+    rpc,from,channel,
+    storage:{from:storageFrom}
   };
-  return {client:client as SupabaseClient,rpc,from,channel,realtimeHandlers};
+  return {client:client as SupabaseClient,rpc,from,channel,realtimeHandlers,upload,createSignedUrls,remove,storageFrom};
 }
 
 function makeDialogs() {
@@ -249,6 +255,40 @@ describe('HOVIYAT Supabase messages manager',()=>{
       p_channel_id:OTHER_UUID,p_post_id:CHANNEL_POST_UUID,p_emoji:'❤️'
     });
     expect(reactions.results[0].reaction.emoticon).toBe('❤️');
+  });
+
+  it('uploads image bytes to the private chat-media bucket and posts the committed media row',async()=>{
+    const {client,rpc,upload,storageFrom}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const file=new File(['real-image-bytes'],'photo.png',{type:'image/png'});
+    await manager.sendFile({peerId:42,file,caption:'تصویر'});
+
+    expect(storageFrom).toHaveBeenCalledWith('chat-media');
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(upload.mock.calls[0][0]).toMatch(new RegExp('^chat-uuid-1/'+SELF_UUID+'/'));
+    expect(rpc).toHaveBeenCalledWith('send_chat_message',expect.objectContaining({
+      p_chat_id:'chat-uuid-1',p_type:'image',p_body:'تصویر',
+      p_media_url:expect.stringMatching(/^storage:\/\/chat-media\/chat-uuid-1\//)
+    }));
+  });
+
+  it('creates signed URLs only for the correct private conversation media path',async()=>{
+    const {client,createSignedUrls}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    await manager.getHistory({peerId:42,limit:20});
+
+    expect(createSignedUrls).toHaveBeenCalledWith([],3600);
+  });
+
+  it('fails closed when the UI passes a remote document instead of owned media bytes',async()=>{
+    const {client,upload}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    await expect(manager.sendFile({peerId:42,file:{id:'telegram-document-id',type:'sticker'}}))
+      .rejects.toThrow('HOVIYAT_MEDIA_BYTES_REQUIRED');
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it('sends text through the server-authorized HOVIYAT chat RPC',async()=>{
