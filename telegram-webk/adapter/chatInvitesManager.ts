@@ -84,15 +84,9 @@ export class HoviyatChatInvitesManager {
       ? Number((await this.users.getSelf()).id)
       : Number(await this.users.getUserId(options.adminId));
     let rows=(Array.isArray(data)?data:[]) as any[];
-    if(options.requested===true) rows=rows.filter(row=>row.status==='pending');
-    else if(options.requested===false) rows=rows.filter(row=>row.status==='approved');
-    if(options.q) {
-      const q=String(options.q).toLowerCase();
-      rows=rows.filter(row=>String(row.username||'').toLowerCase().includes(q)||String(row.display_name||'').toLowerCase().includes(q));
-    }
-    if(options.offsetDate) rows=rows.filter(row=>unix(row.created_at)<Number(options.offsetDate));
 
     if(options.revoked!==undefined) rows=rows.filter(row=>Boolean(row.revoked_at)===Boolean(options.revoked));
+    const totalCount=rows.length;
     if(options.offsetLink){
       const offset=rows.findIndex(row=>row.link===options.offsetLink);
       if(offset>=0) rows=rows.slice(offset+1);
@@ -100,7 +94,8 @@ export class HoviyatChatInvitesManager {
     const limit=Math.max(1,Math.min(100,Number(options.limit||50)));
     rows=rows.slice(0,limit);
     const invites=rows.map(row=>this.toNativeInvite(row,adminPeerId));
-    return {_: 'messages.exportedChatInvites',count:invites.length,invites,users:[] as any[]};
+    const users=await this.users.getApiUsers([adminPeerId]);
+    return {_: 'messages.exportedChatInvites',count:totalCount,invites,users};
   }
 
   async editExportedChatInvite(options:{chatId:unknown;link:string;expireDate?:number;usageLimit?:number;requestNeeded?:boolean;title?:string;revoked?:boolean}) {
@@ -188,7 +183,7 @@ export class HoviyatChatInvitesManager {
   async reloadPendingJoinRequests(chatId:unknown):Promise<void> {
     const result:any=await this.getChatInviteImporters({chatId,requested:true,limit:50});
     const ctx=this.context(chatId);
-    rootScope.dispatchEvent('updatePendingJoinRequests',{
+    rootScope.dispatchEvent('updatePendingJoinRequests' as any,{
       peer:ctx.chatType==='group'
         ? {_:'peerChat',chat_id:Math.abs(ctx.peerId)}
         : {_:'peerChannel',channel_id:Math.abs(ctx.peerId)},
@@ -204,6 +199,13 @@ export class HoviyatChatInvitesManager {
     });
     if(error) throw error;
     let rows=(Array.isArray(data)?data:[]) as any[];
+    if(options.requested===true) rows=rows.filter(row=>row.status==='pending');
+    else if(options.requested===false) rows=rows.filter(row=>row.status==='approved');
+    if(options.q) {
+      const q=String(options.q).toLowerCase();
+      rows=rows.filter(row=>String(row.username||'').toLowerCase().includes(q)||String(row.display_name||'').toLowerCase().includes(q));
+    }
+    if(options.offsetDate) rows=rows.filter(row=>unix(row.created_at)<Number(options.offsetDate));
     if(options.link){
       const token=getToken(options.link);
       const {data:all,error:allError}=await this.supabase.rpc('hoviyat_list_chat_invite_links',{
