@@ -681,7 +681,7 @@ async function openGroupById(groupId) {
 
   currentEntity = { mode: "group", id: groupId, data: group };
   renderChatHeader($("#chatHeader"), {
-    mode: "group", displayName: group.name, photoURL: group.photoURL, memberCount: group.members.length,
+    mode: "group", displayName: group.name, photoURL: group.photoURL, memberCount: Number(group.memberCount ?? group.members.length),
   });
   setComposerMode(true);
   showChatView();
@@ -724,7 +724,7 @@ async function openChannelById(channelId) {
 
   renderChatHeader($("#chatHeader"), {
     mode: "channel", displayName: channel.name, photoURL: channel.photoURL,
-    memberCount: (channel.subscribers || []).length, isAdminUser: admin,
+    memberCount: Number(channel.subscriberCount ?? (channel.subscribers || []).length), isAdminUser: admin,
   });
   setComposerMode(admin);
   showChatView();
@@ -1701,14 +1701,11 @@ async function bindSettingsDetail(key){
        supabase.rpc("get_hoviyat_premium_catalog"),
        supabase.from("hoviyat_premium_orders").select("id,plan_key,order_type,duration_days,stars_spent,new_expires_at,created_at,purchaser_id,recipient_id").or(`purchaser_id.eq.${uid},recipient_id.eq.${uid}`).order("created_at",{ascending:false}).limit(30),
        supabase.from("hoviyat_star_transfers").select("id,sender_id,recipient_id,amount,note,created_at").or(`sender_id.eq.${uid},recipient_id.eq.${uid}`).order("created_at",{ascending:false}).limit(30),
-      supabase.from("groups").select("id,name").contains("members",[uid]).eq("is_blocked",false).limit(200),
+      (async()=>{const {data:rows,error}=await supabase.from("hoviyat_chat_memberships").select("chat_id").eq("chat_type","group").eq("user_id",uid).is("left_at",null).limit(200);if(error)return {data:null,error};const ids=[...new Set((rows||[]).map(r=>r.chat_id))];return ids.length?await supabase.from("groups").select("id,name").in("id",ids).eq("is_blocked",false).limit(200):{data:[],error:null};})(),
       supabase.from("groups").select("id,name").eq("is_public",true).eq("is_blocked",false).limit(200),
-      supabase.from("channels").select("id,name").contains("subscribers",[uid]).limit(200),
+      (async()=>{const {data:rows,error}=await supabase.from("hoviyat_chat_memberships").select("chat_id").eq("chat_type","channel").eq("user_id",uid).is("left_at",null).limit(200);if(error)return {data:null,error};const ids=[...new Set((rows||[]).map(r=>r.chat_id))];return ids.length?await supabase.from("channels").select("id,name").in("id",ids).limit(200):{data:[],error:null};})(),
       supabase.from("channels").select("id,name").eq("is_public",true).limit(200),
-      Promise.all([
-        supabase.from("channels").select("id,name").eq("owner_id",uid).limit(100),
-        supabase.from("channels").select("id,name").contains("admins",[uid]).limit(100)
-      ]),
+      (async()=>{const {data:rows,error}=await supabase.rpc("hoviyat_get_my_admined_chat_ids",{p_chat_type:"channel"});if(error)return {data:null,error};const ids=[...new Set((rows||[]).map(r=>r.chat_id))];return ids.length?await supabase.from("channels").select("id,name").in("id",ids).limit(100):{data:[],error:null};})(),
       supabase.from("hoviyat_boost_catalog").select("plan_key,title,price_stars,duration_days,target_type").eq("active",true).order("price_stars"),
       supabase.from("hoviyat_user_gifts").select("id,gift_key,note,source,created_at").eq("recipient_id",uid).order("created_at",{ascending:false}).limit(12),
       supabase.from("hoviyat_boosts").select("id,plan_key,target_type,target_id,stars_spent,expires_at").eq("purchaser_id",uid).order("created_at",{ascending:false}).limit(10),
@@ -1730,8 +1727,7 @@ async function bindSettingsDetail(key){
      setOptions($("#member-premium-plan"),premiumPlans,"طرح اشتراک را انتخاب کن",premiumPlanLabel,p=>p.plan_key);
      setOptions($("#member-premium-gift-plan"),premiumPlans,"طرح اشتراک را انتخاب کن",premiumPlanLabel,p=>p.plan_key);
     setOptions(giftCatalog,giftsResult.data||[],"هدیه را انتخاب کن",g=>`${g.emoji} ${g.title} · ${Number(g.price_stars).toLocaleString("fa-IR")} ⭐`,g=>g.gift_key);
-    const ownedChannels=[...(adminChannelsResult[0].data||[]),...(adminChannelsResult[1].data||[])];
-    const uniqueChannels=[...new Map(ownedChannels.map(c=>[c.id,c])).values()];
+    const ownedChannels=adminChannelsResult.data||[];
     setOptions(paidChannel,uniqueChannels,"کانال را انتخاب کن",c=>c.name,c=>c.id);
 
     const groups=[...(groupsResult.data||[]),...(publicGroupsResult.data||[])].map(g=>({id:g.id,type:"group",name:g.name}));
