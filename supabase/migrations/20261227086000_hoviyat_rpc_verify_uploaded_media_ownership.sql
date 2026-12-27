@@ -78,14 +78,14 @@ $new$;
   v_definition := replace(v_definition,v_old,v_new);
 
   v_old := $old$
-  IF p_type='voice' AND NOT private.user_action_allowed(v_uid,'send_voice') THEN
+  IF p_type='voice' AND NOT private.user_action_allowed(v_uid,'send_voice') THEN RAISE EXCEPTION 'ارسال پیام صوتی برای این حساب محدود شده است'; END IF;
 $old$;
   v_new := $new$
   IF p_type='sticker' AND p_media_url IS NOT NULL
      AND NOT private.hoviyat_storage_media_owned('group-media',p_group_id::text,p_media_url,v_uid) THEN
     RAISE EXCEPTION 'فایل استیکر در Storage وجود ندارد یا متعلق به فرستنده نیست' USING errcode='42501';
   END IF;
-  IF p_type='voice' AND NOT private.user_action_allowed(v_uid,'send_voice') THEN
+  IF p_type='voice' AND NOT private.user_action_allowed(v_uid,'send_voice') THEN RAISE EXCEPTION 'ارسال پیام صوتی برای این حساب محدود شده است'; END IF;
 $new$;
   if position(v_old in v_definition)=0 then
     raise exception 'Could not locate group voice permission block';
