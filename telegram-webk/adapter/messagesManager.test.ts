@@ -38,7 +38,7 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         return {data:{ok:true,cancelled_count:1},error:null};
       case 'hoviyat_send_scheduled_messages_now':
         return {data:{ok:true,processed_count:1},error:null};
-      case 'get_hoviyat_messages':
+      case 'get_hoviyat_messages_v2':
         return {data:[{
           id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':'Supabase message',
           media_url:null,duration:null,waveform:[],reactions:{},
@@ -48,6 +48,8 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         return {data:(args.p_message_ids as string[]).map((id:string)=>({
           message_id:sentMessage?101:100,message_uuid:id,message_type:'chat'
         })),error:null};
+      case 'hoviyat_forward_messages':
+        return {data:{ok:true,count:(args.p_message_ids as string[]).length,messages:(args.p_message_ids as string[]).map((id:string)=>({source_message_id:id,message_id:MESSAGE_UUID,source_sender_id:OTHER_UUID}))},error:null};
       case 'get_hoviyat_message_identity':
         return {data:[],error:null};
       case 'toggle_chat_reaction':
@@ -202,11 +204,46 @@ describe('HOVIYAT Supabase messages manager',()=>{
 
     expect(result.history).toEqual([100]);
     expect(manager.getMessageByPeer(42,100)?.message).toBe('Supabase message');
-    expect(rpc).toHaveBeenCalledWith('get_hoviyat_messages',{
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_messages_v2',{
       p_peer_id:42,p_limit:20,p_before:null
     });
     expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{
       p_peer_id:42,p_message_ids:[MESSAGE_UUID]
+    });
+  });
+
+  it('forwards a loaded text message through the permission-aware HOVIYAT RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-202
+      ? {kind:'group' as const,entityUuid:OTHER_UUID}
+      : peerId===42?{kind:'user' as const,entityUuid:OTHER_UUID}:undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.getHistory({peerId:42,limit:20});
+    await manager.forwardMessages({peerId:-202,fromPeerId:42,mids:[100]});
+    expect(rpc).toHaveBeenCalledWith('hoviyat_forward_messages',{
+      p_from_peer_id:42,p_to_peer_id:-202,p_message_ids:[MESSAGE_UUID]
+    });
+  });
+
+  it('decodes original sender provenance into a native Web K forwarded-message header',()=>{
+    const {client}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    const row:any={
+      id:MESSAGE_UUID,chat_id:'chat-uuid-1',sender_id:SELF_UUID,type:'text',body:'Forwarded text',
+      media_url:null,duration:null,waveform:[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
+      reply_to:null,edited_at:null,forwarded_from_peer_id:42,
+      forwarded_from_message_id:CHANNEL_POST_UUID,forwarded_from_sender_id:OTHER_UUID,
+      forwarded_from_sender_name:'Original Sender',forwarded_at:'2026-12-25T09:00:00.000Z'
+    };
+    (manager as any).readMarkersByPeer.set(42,{readInboxMaxId:0,readOutboxMaxId:0});
+    const message=(manager as any).toMessage(42,101,MESSAGE_UUID,row,17,SELF_UUID,undefined,42);
+    expect(message.fwd_from).toMatchObject({
+      _: 'messageFwdHeader',
+      from_id:{_:'peerUser',user_id:42},
+      from_name:'Original Sender',
+      date:Math.floor(Date.parse('2026-12-25T09:00:00.000Z')/1000)
     });
   });
 
@@ -307,7 +344,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(result.history).toEqual([100]);
     expect(manager.getMessageByPeer(-42,100)?.message).toBe('Channel post');
     expect((manager.getMessageByPeer(-42,100)?.peer_id as any)?._).toBe('peerChannel');
-    expect(rpc).toHaveBeenCalledWith('get_hoviyat_messages',{p_peer_id:-42,p_limit:20,p_before:null});
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_messages_v2',{p_peer_id:-42,p_limit:20,p_before:null});
     expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{p_peer_id:-42,p_message_ids:[CHANNEL_POST_UUID]});
   });
 
