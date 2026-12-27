@@ -111,7 +111,7 @@ export class HoviyatProfileManager {
     ]);
     if(directoryResult.error) throw directoryResult.error;
     const directoryRows=(directoryResult.data||[]) as any[];
-    const memberUuids:string[]=directoryRows.map(row=>String(row.user_id));
+    const memberUuids:string[]=directoryRows.filter(row=>row.user_id).map(row=>String(row.user_id));
     const totalCount=Number(directoryRows[0]?.total_count||0);
     const {admins,tags}=metadata;
     const isAdminFilter=String(filter?._||'').includes('Admins');
