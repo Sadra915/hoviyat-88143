@@ -1,5 +1,5 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import type {Message,Peer} from '@layer';
+import type {Message,Peer,Reaction} from '@layer';
 import Emoji from '@config/emoji';
 import {encodeEmoji,emojiFromCodePoints} from '@vendor/emoji';
 import type {HoviyatUsersManager} from './usersManager';
@@ -330,7 +330,7 @@ export class HoviyatMessagesManager {
     const emoticon=reaction?._==='availableReaction'?String(reaction.reaction||'')
       :reaction?._==='reactionEmoji'?String(reaction.emoticon||''):'';
     if(!emoticon||!this.getReactionCached(emoticon)) throw new Error('HOVIYAT_REACTION_NOT_SUPPORTED');
-    const value={_:'reactionEmoji',emoticon};
+    const value:Reaction={_:'reactionEmoji',emoticon};
     await dispatchHoviyatStateManager('setByKey',['settings.reactions_default',value]);
     rootScope.dispatchEvent('quick_reaction',value);
     return true;

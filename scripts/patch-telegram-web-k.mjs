@@ -1043,6 +1043,19 @@ patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the origin
 
 
 
+
+patch('src/lib/appManagers/appReactionsManager.ts', 'type the lightweight list helper used by HOVIYAT quick-reaction settings', (source) => {
+  const marker = '  public getAvailableReactions() {';
+  if(!source.includes(marker)) throw new Error('Original reaction manager getAvailableReactions anchor changed.');
+  const method = [
+    '  public getQuickReactionOptions() {',
+    '    return this.getAvailableReactions();',
+    '  }',
+    ''
+  ].join('\n');
+  return source.replace(marker,method+marker);
+});
+
 patch('src/components/sidebarLeft/tabs/quickReaction.tsx', 'keep the original quick-reaction settings list lightweight while exposing the full emoji catalogue in the picker', (source) => {
   const call = 'rootScope.managers.appReactionsManager.getAvailableReactions()';
   if(!source.includes(call)) throw new Error('Quick reaction settings catalogue anchor changed upstream.');
@@ -1134,8 +1147,7 @@ patch('src/components/chat/reaction.ts', 'use local HOVIYAT emoji PNGs for react
     "      image.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block;';",
     "      this.stickerContainer.replaceChildren(image);",
     "      return;",
-    "    }",
-    "    const size = REACTIONS_SIZE[this.type];"
+    "    }"
   ].join('\n');
   if(!source.includes(renderDocAnchor)) throw new Error('Reaction bubble renderDoc anchor changed upstream.');
   source = source.replace(renderDocAnchor,renderDocReplacement);
