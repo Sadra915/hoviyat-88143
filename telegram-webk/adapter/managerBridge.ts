@@ -34,6 +34,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'fillConversations','getDialogOnly','getHistory','getMessageByPeer','getMessageById',
     'getConversationPreviews','loadConversationPreviews','sendText','sendMedia','editMessage','deleteMessages',
     'getScheduledMessages','getScheduledHistory','getScheduledMessageByPeer','deleteScheduledMessages','sendScheduledMessages',
+    'forwardMessages',
     'readHistory','readMessages','getInboxReadMaxId','getReadMaxIdIfUnread',
     'isDialogUnread','getDialogUnreadCount','canEditMessage','canDeleteMessage'
   ],
