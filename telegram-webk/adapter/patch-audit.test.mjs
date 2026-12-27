@@ -13,6 +13,19 @@ const bridge=read('src/hoviyat/managerBridge.ts');
 const users=read('src/hoviyat/usersManager.ts');
 const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
 
+const repoRead = file => fs.readFileSync(path.resolve(process.cwd(),file),'utf8');
+const legacyGroups=repoRead('js/groups.js');
+const legacyChannels=repoRead('js/channels.js');
+const legacyApp=repoRead('js/app.js');
+assert.ok(legacyGroups.includes('hoviyat_get_chat_member_directory')&&legacyGroups.includes('hoviyat_chat_memberships'),'legacy group UI must use the authorized membership directory and membership history');
+assert.ok(legacyChannels.includes('hoviyat_get_chat_member_directory')&&legacyChannels.includes('hoviyat_chat_memberships'),'legacy channel UI must use the authorized membership directory and membership history');
+assert.ok(!legacyGroups.includes('from("groups").select("*")')&&!legacyGroups.includes('contains("members"'),'legacy group UI must not read protected member/admin arrays directly');
+assert.ok(!legacyChannels.includes('from("channels").select("*")')&&!legacyChannels.includes('contains("subscribers"'),'legacy channel UI must not read protected subscriber/admin arrays directly');
+assert.ok(!legacyApp.includes('contains("members"')&&!legacyApp.includes('contains("subscribers"')&&!legacyApp.includes('contains("admins"'),'legacy economy UI must not query protected group/channel arrays');
+assert.ok(dialogsAdapter.includes('hoviyat_get_chat_member_directory')&&dialogsAdapter.includes('hoviyat_chat_metadata_events'),'native Web K must use the authorized member directory and minimal metadata realtime events');
+assert.ok(!dialogsAdapter.includes("'groups','channels','hoviyat_chat_admin_rights'"),'native Web K must not subscribe to full group/channel row changes');
+
+
 assert.ok(proxy.includes('dispatchHoviyatManager'),'proxied manager calls must route to HOVIYAT');
 assert.ok(proxy.indexOf('dispatchHoviyatManager')<proxy.indexOf("apiManagerProxy.invoke('manager'"),'HOVIYAT branch must run before Telegram transport');
 assert.ok(api.includes("VITE_HOVIYAT_MODE !== 'true'"),'worker/Service Worker/crypto worker registration must be disabled');
