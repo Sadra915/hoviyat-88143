@@ -103,12 +103,13 @@ begin
   ) values(v_type,v_chat_id,v_uid,'text',trim(p_body),p_reply_to,p_schedule_at)
   returning id,native_id into v_id,v_native_id;
 
-  perform private.hoviyat_write_chat_admin_log(
-    v_type,v_type='chat'::text and null::uuid or v_entity,
-    'scheduled_message_created',null,
-    jsonb_build_object('scheduled_id',v_id,'scheduled_at',p_schedule_at,'native_id',v_native_id),
-    v_uid
-  );
+  if v_type in ('group','channel') then
+    perform private.hoviyat_write_chat_admin_log(
+      v_type,v_entity,'scheduled_message_created',null,
+      jsonb_build_object('scheduled_id',v_id,'scheduled_at',p_schedule_at,'native_id',v_native_id),
+      v_uid
+    );
+  end if;
   return jsonb_build_object('ok',true,'id',v_id,'native_id',v_native_id,'scheduled_at',p_schedule_at,'status','pending');
 end;
 $$;
@@ -211,6 +212,11 @@ begin
       perform set_config('request.jwt.claim.sub',v_job.sender_id::text,true);
       perform set_config('request.jwt.claim.role','authenticated',true);
       perform set_config('request.jwt.claims',jsonb_build_object('sub',v_job.sender_id,'role','authenticated','aud','authenticated')::text,true);
+      if v_job.chat_type='channel' and not exists(
+        select 1 from public.channels c where c.id=v_job.chat_id::uuid and c.scheduled_posts_enabled
+      ) then
+        raise exception 'SCHEDULED_POSTS_DISABLED';
+      end if;
       if v_job.chat_type='chat' then
         v_result:=to_jsonb(public.send_chat_message(
           v_job.chat_id,'text',v_job.body,null,null,'[]'::jsonb,v_job.reply_to
