@@ -43,7 +43,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'delete','deleteChannel','deleteChat','processChatInviteJoinResult','isCommunity','isBroadcastGroup','isLikeGroup',
     'isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights',
     'canBoostsLiftRestriction','isRestrictionLiftedByBoosts','canManageDirectMessages',
-    'editTitle','editAbout','updateUsername','makeChannelPrivate','editChatDefaultBannedRights','editAdmin',
+    'editTitle','editAbout','editPhoto','setExistingPhoto','deletePhoto','updateUsername','makeChannelPrivate','editChatDefaultBannedRights','editAdmin',
     'editBanned','clearChannelParticipantBannedRights','kickFromChannel','kickFromChat','deleteChatUser',
     'editParticipantRank','setChatAvailableReactions','updateChannelPaidMessagesPrice',
     'toggleParticipantsHidden','togglePreHistoryHidden','toggleSignatures','toggleJoinToSend','toggleJoinRequest',
