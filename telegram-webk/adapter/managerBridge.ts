@@ -270,18 +270,18 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
       if(methodName==='isAnyGroup') return Boolean(chat?._==='chat'||(chat?._==='channel'&&(chat as any).pFlags?.megagroup));
       if(methodName==='isBot') return id!==undefined&&id>0 ? usersManager.isBot(id) : false;
       if(methodName==='isBroadcast') return id!==undefined&&id<0&&dialogsManager.isBroadcast(id);
-      if(methodName==='isBroadcastGroup') return false;
+      if(methodName==='isBroadcastGroup') return chatsManager.isBroadcastGroup(id);
       if(methodName==='isChannel') return id!==undefined&&id<0&&dialogsManager.isChannel(id);
       if(methodName==='isContact') return id!==undefined&&id>0 ? usersManager.isContact(id) : false;
       if(methodName==='isForum') return id!==undefined&&id<0&&dialogsManager.isForum(id);
       if(methodName==='isLikeGroup') return Boolean(chat?._==='chat'||chat?._==='channel');
       if(methodName==='isMegagroup') return id!==undefined&&id<0&&dialogsManager.isMegagroup(id);
       if(methodName==='isMonoforum') return false;
-      if(methodName==='isPeerRestricted') return false;
+      if(methodName==='isPeerRestricted') return id!==undefined&&id>0 ? usersManager.isBlocked(id) : false;
       if(methodName==='isSavedDialog') return false;
-      if(methodName==='noForwards') return false;
+      if(methodName==='noForwards') return id!==undefined&&id<0 ? chatsManager.noForwards(id) : false;
       if(methodName==='getDialogType') return id===undefined?'unknown':id>0?'user':dialogsManager.isChannel(id)?'channel':'group';
-      if(methodName==='canManageDirectMessages') return false;
+      if(methodName==='canManageDirectMessages') return id!==undefined&&id<0 ? chatsManager.canManageDirectMessages(id) : false;
       if(methodName==='canPinMessage') return id!==undefined&&id<0&&dialogsManager.hasRights(Math.abs(id),'pin_messages');
       if(methodName==='getPeerMigratedTo') return id;
     }
