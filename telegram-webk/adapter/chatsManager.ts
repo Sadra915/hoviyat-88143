@@ -668,6 +668,118 @@ export class HoviyatChatsManager {
     if(error) throw error;
     await this.refresh();
   }
+  async fetchAdminLogs(options:any):Promise<any[]> {
+    const ctx=this.context(options?.channelId??options?.chatId);
+    const adminIds:string[]=[];
+    for(const peer of (options?.admins||[])) {
+      adminIds.push(await this.users.getHoviyatUserUuid(Math.abs(numericPeer(peer))));
+    }
+    const offsetId=options?.offsetId===undefined||options?.offsetId===null
+      ? null : String(options.offsetId);
+    const {data,error}=await this.supabase.rpc('hoviyat_get_chat_admin_logs',{
+      p_chat_type:ctx.chatType,
+      p_chat_id:ctx.chatId,
+      p_offset_id:offsetId,
+      p_limit:Math.max(1,Math.min(100,Number(options?.limit||50))),
+      p_search:String(options?.search||''),
+      p_flags:options?.flags||{},
+      p_admin_ids:options?.admins===undefined?null:adminIds
+    });
+    if(error) throw error;
+    const rows=Array.isArray((data as any)?.items)?(data as any).items:[];
+    const userUuids=[...new Set(rows.flatMap((row:any)=>[row.actor_id,row.target_user_id]).filter(Boolean).map(String))];
+    const {data:resolved,error:resolveError}=userUuids.length
+      ? await this.supabase.rpc('resolve_hoviyat_peer_ids',{p_entity_type:'user',p_entity_ids:userUuids})
+      : {data:[],error:null};
+    if(resolveError) throw resolveError;
+    const peerByUuid=new Map<string,number>();
+    for(const row of resolved||[]) peerByUuid.set(String((row as any).entity_uuid),Number((row as any).peer_id));
+    const peers=[...new Set([...peerByUuid.values()])];
+    if(peers.length) await this.users.getApiUsers(peers);
+
+    const flags=(rights:any)=> {
+      const out:Record<string,boolean>={};
+      if(rights&&typeof rights==='object') for(const [key,value] of Object.entries(rights)) if(typeof value==='boolean') out[key]=value;
+      return out;
+    };
+    return rows.map((row:any)=>{
+      const actorPeer=peerByUuid.get(String(row.actor_id))||0;
+      const targetPeer=peerByUuid.get(String(row.target_user_id))||0;
+      const details=row.details||{};
+      const previous=details.previous;
+      const next=details.new;
+      const date=Math.floor(Date.parse(row.created_at||'')/1000)||Number(row.date)||Math.floor(Date.now()/1000);
+      const participant={_:'channelParticipant',date,user_id:targetPeer,pFlags:{}};
+      let action:any={_:'channelAdminLogEventActionToggleNoForwards',new_value:false};
+      const name=String(row.action||'');
+      if(name==='member_joined'||name==='member_rejoined'||name==='join_request_approved') {
+        action={_:'channelAdminLogEventActionParticipantJoin'};
+      } else if(name==='member_left'||name==='group_remove') {
+        action={_:'channelAdminLogEventActionParticipantLeave'};
+      } else if(name==='group_ban'||name==='member_restrictions_changed') {
+        const before=flags(details.previous_rights);
+        const after=flags(details.new_rights);
+        const isBanned=Boolean(after.view_messages);
+        const bannedRights={_:'chatBannedRights',until_date:details.new_until?Math.floor(Date.parse(details.new_until)/1000):0,pFlags:after};
+        const newParticipant=isBanned
+          ? {_:'channelParticipantBanned',date,peer:{_:'peerUser',user_id:targetPeer},kicked_by:actorPeer,banned_rights:bannedRights,pFlags:{left:true}}
+          : {...participant};
+        const prevParticipant=before.view_messages
+          ? {_:'channelParticipantBanned',date,peer:{_:'peerUser',user_id:targetPeer},kicked_by:actorPeer,banned_rights:{_:'chatBannedRights',pFlags:before},pFlags:{left:true}}
+          : participant;
+        action={_:'channelAdminLogEventActionParticipantToggleBan',prev_participant:prevParticipant,new_participant:newParticipant};
+      } else if(name==='admin_rights_changed') {
+        const before=flags(details.previous_rights);
+        const after=flags(details.new_rights);
+        action={
+          _:'channelAdminLogEventActionParticipantToggleAdmin',
+          prev_participant:{...participant,admin_rights:{_:'chatAdminRights',pFlags:before}},
+          new_participant:{...participant,admin_rights:{_:'chatAdminRights',pFlags:after}}
+        };
+      } else if(name==='member_rank_changed') {
+        action={_:'channelAdminLogEventActionParticipantEditRank',prev_rank:String(details.previous_rank||''),new_rank:String(details.new_rank||'')};
+      } else if(name.startsWith('setting_')) {
+        const key=name.slice('setting_'.length);
+        const newValue=next;
+        const oldValue=previous;
+        const map:Record<string,string>={
+          name:'channelAdminLogEventActionChangeTitle',
+          description:'channelAdminLogEventActionChangeAbout',
+          rules:'channelAdminLogEventActionChangeAbout',
+          username:'channelAdminLogEventActionChangeUsername',
+          content_protection:'channelAdminLogEventActionToggleNoForwards',
+          slow_mode_seconds:'channelAdminLogEventActionToggleSlowMode',
+          anti_spam_enabled:'channelAdminLogEventActionToggleAntiSpam',
+          is_forum:'channelAdminLogEventActionToggleForum',
+          pre_history_hidden:'channelAdminLogEventActionTogglePreHistoryHidden',
+          join_approval:'channelAdminLogEventActionToggleInvites',
+          signatures_enabled:'channelAdminLogEventActionToggleSignatures',
+          signatures_profiles_enabled:'channelAdminLogEventActionToggleSignatureProfiles',
+          autotranslation_enabled:'channelAdminLogEventActionToggleAutotranslation',
+          allowed_reactions:'channelAdminLogEventActionChangeAvailableReactions',
+          discussion_group_id:'channelAdminLogEventActionChangeLinkedChat'
+        };
+        action={_:(map[key]||'channelAdminLogEventActionToggleNoForwards'),new_value:newValue,prev_value:oldValue};
+      } else if(name.startsWith('invite_link_')) {
+        action={_:'channelAdminLogEventActionToggleInvites',new_value:name!=='invite_link_deleted'&&name!=='invite_link_revoked'};
+      } else if(name.startsWith('join_request_')) {
+        action={_:'channelAdminLogEventActionParticipantJoin'};
+      }
+      return {
+        _:'channelAdminLogEvent',
+        id:Number(row.id),
+        date,
+        user_id:actorPeer,
+        action,
+        pFlags:{}
+      };
+    });
+  }
+
+  async getAdminLogs(options:any):Promise<{items:any[]}> {
+    return {items:await this.fetchAdminLogs(options)};
+  }
+
   parseInviteToken(link:string):string {
     const match=String(link).match(/(?:join\/)([a-f0-9]{48})$/i);
     if(!match) throw new Error('HOVIYAT_INVALID_INVITE_LINK');
