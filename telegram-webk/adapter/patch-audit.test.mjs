@@ -5,6 +5,7 @@ import path from 'node:path';
 const sourceRoot = path.resolve(process.argv[2] || '');
 if(!process.argv[2]) throw new Error('Pass the patched Telegram Web K source root.');
 const read = file => fs.readFileSync(path.join(sourceRoot,file),'utf8');
+const patcher=fs.readFileSync(path.resolve(process.cwd(),'scripts/patch-telegram-web-k.mjs'),'utf8');
 
 const proxy=read('src/lib/getProxiedManagers.ts');
 const api=read('src/lib/apiManagerProxy.ts');
