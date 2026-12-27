@@ -581,10 +581,122 @@ export class HoviyatMessagesManager {
     }));
   }
 
+
+  private scheduledIdsByPeer=new Map<number,Map<number,string>>();
+
+  private scheduleDateToIso(value:any):string {
+    const raw=value instanceof Date?value.getTime():Number(value);
+    if(!Number.isFinite(raw)) throw new Error('HOVIYAT_INVALID_SCHEDULE_TIME');
+    const seconds=raw>1_000_000_000_000?Math.floor(raw/1000):Math.floor(raw);
+    return new Date(seconds*1000).toISOString();
+  }
+
+  private async getScheduledPeerIds(peerId:number):Promise<Map<number,string>> {
+    const {data,error}=await this.supabase.rpc('hoviyat_list_scheduled_messages',{
+      p_peer_id:peerId,p_limit:100
+    });
+    if(error) throw error;
+    const rows=Array.isArray((data as any)?.items)?(data as any).items:[];
+    const byNativeId=new Map<number,string>();
+    const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
+    const info=this.requireConversation(peerId);
+    const peer:Peer=info.kind==='group'
+      ? {_:'peerChat',chat_id:Math.abs(peerId)}
+      : info.kind==='channel'
+        ? {_:'peerChannel',channel_id:Math.abs(peerId)}
+        : {_:'peerUser',user_id:peerId};
+    for(const row of rows) {
+      const mid=Number(row.native_id);
+      const queueId=String(row.id||'');
+      if(!Number.isSafeInteger(mid)||mid<=0||!queueId) continue;
+      byNativeId.set(mid,queueId);
+      const message:any={
+        _:'message',id:mid,mid,peer_id:peer,peerId:peerId as any,
+        from_id:{_:'peerUser',user_id:selfPeerId},fromId:selfPeerId as any,
+        date:unixDate(row.scheduled_for||row.scheduled_at||row.created_at),
+        message:String(row.body||''),pFlags:{out:true,is_scheduled:true},
+        media:{_:'messageMediaEmpty'},entities:[],
+        hoviyat_uuid:queueId,hoviyat_scheduled_id:queueId,
+        hoviyat_scheduled_status:String(row.status||'queued'),
+        hoviyat_scheduled_error:row.error?String(row.error):undefined,
+        hoviyat_sender_uuid:selfUuid
+      };
+      this.cache(peerId,message,queueId);
+    }
+    this.scheduledIdsByPeer.set(peerId,byNativeId);
+    return byNativeId;
+  }
+
+  async getScheduledMessages(peerId:number):Promise<number[]> {
+    const ids=await this.getScheduledPeerIds(Number(peerId));
+    return [...ids.keys()].sort((a,b)=>a-b);
+  }
+
+  async getScheduledHistory(peerId:number):Promise<number[]> {
+    return this.getScheduledMessages(peerId);
+  }
+
+  getScheduledMessageByPeer(peerId:number,messageId:number):any|undefined {
+    return this.getMessageByPeer(Number(peerId),Number(messageId));
+  }
+
+  private async mutateScheduledMessages(
+    method:'hoviyat_cancel_scheduled_messages'|'hoviyat_send_scheduled_messages_now',
+    peerId:number,messageIds:number[]
+  ):Promise<any> {
+    const idsMap=await this.getScheduledPeerIds(Number(peerId));
+    const ids=(messageIds||[]).map(id=>idsMap.get(Number(id))).filter(Boolean) as string[];
+    if(!ids.length) throw new Error('HOVIYAT_SCHEDULED_MESSAGE_NOT_FOUND');
+    const {data,error}=await this.supabase.rpc(method,{p_ids:ids});
+    if(error) throw error;
+    if(method==='hoviyat_send_scheduled_messages_now'&&(data as any)?.ok===false) {
+      const failure=(data as any)?.failed?.[0];
+      throw new Error(String(failure?.error||'HOVIYAT_SCHEDULED_DELIVERY_FAILED'));
+    }
+    if(method==='hoviyat_cancel_scheduled_messages') {
+      for(const mid of messageIds||[]) {
+        this.messagesByPeer.get(peerId)?.delete(Number(mid));
+        this.uuidByPeerAndMid.get(peerId)?.delete(Number(mid));
+      }
+    }
+    await this.getScheduledPeerIds(Number(peerId));
+    rootScope.dispatchEvent('history_reload',peerId as any);
+    return data;
+  }
+
+  async deleteScheduledMessages(peerId:number,messageIds:number[]):Promise<void> {
+    await this.mutateScheduledMessages('hoviyat_cancel_scheduled_messages',peerId,messageIds);
+  }
+
+  async sendScheduledMessages(peerId:number,messageIds:number[]):Promise<void> {
+    await this.mutateScheduledMessages('hoviyat_send_scheduled_messages_now',peerId,messageIds);
+  }
+
+  async sendMedia(options:any):Promise<never> {
+    const scheduleDate=options?.scheduleDate??options?.schedule_date;
+    if(scheduleDate!==undefined&&scheduleDate!==null&&Number(scheduleDate)!==0) {
+      throw new Error('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET');
+    }
+    throw new Error('HOVIYAT_MEDIA_UPLOAD_NOT_CONNECTED');
+  }
+
   async sendText(options:any):Promise<void> {
     const peerId=Number(options?.peerId);
     const text=String(options?.text||'');
     if(!text.trim()) return;
+    const scheduleDate=options?.scheduleDate??options?.schedule_date;
+    if(scheduleDate!==undefined&&scheduleDate!==null&&Number(scheduleDate)!==0) {
+      const scheduledReply=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
+      if(scheduledReply) throw new Error('HOVIYAT_SCHEDULED_REPLIES_NOT_SUPPORTED_YET');
+      const {data,error}=await this.supabase.rpc('hoviyat_schedule_message',{
+        p_peer_id:peerId,
+        p_body:text.trim(),
+        p_schedule_at:this.scheduleDateToIso(scheduleDate),
+        p_reply_to:null
+      });
+      if(error) throw error;
+      return;
+    }
     const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
     const info=this.requireConversation(peerId);
     if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
