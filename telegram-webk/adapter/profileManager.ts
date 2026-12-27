@@ -29,7 +29,8 @@ export class HoviyatProfileManager {
     const table=ctx.chatType==='group'?'groups':'channels';
     const groupColumns='id,name,description,photo_url,owner_id,created_at,username,is_public,permissions,rules,max_members,is_forum,slow_mode_seconds,join_approval,content_protection,welcome_message,member_tags_enabled,admin_log_enabled,participants_hidden,pre_history_hidden,join_to_send,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,sticker_set,emoji_set,linked_channel_id,pinned_message_id,boosts_to_unblock_restrictions,is_blocked';
     const channelColumns='id,name,description,photo_url,owner_id,created_at,username,is_public,comments_enabled,signatures_enabled,content_protection,slow_mode_seconds,welcome_message,scheduled_posts_enabled,participants_hidden,pre_history_hidden,join_to_send,join_approval,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,signatures_profiles_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,paid_messages_stars,paid_messages_enabled,sticker_set,emoji_set,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions';
-    const {data,error}=await this.supabase.from(table)
+    const query=(this.supabase as any).from(table);
+    const {data,error}=await query
       .select(ctx.chatType==='group'?groupColumns:channelColumns)
       .eq('id',ctx.chatId).maybeSingle();
     if(error) throw error;
