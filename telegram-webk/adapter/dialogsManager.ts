@@ -288,7 +288,7 @@ export class HoviyatDialogsManager {
     for(const table of [
       'groups','channels','hoviyat_chat_admin_rights',
       'hoviyat_chat_member_restrictions','hoviyat_chat_member_tags',
-      'hoviyat_chat_join_requests','hoviyat_chat_invite_links'
+      'hoviyat_chat_join_requests','hoviyat_chat_invite_links','hoviyat_chat_memberships'
     ]) {
       channel.on('postgres_changes',{event:'*',schema:'public',table},scheduleRefresh);
     }
