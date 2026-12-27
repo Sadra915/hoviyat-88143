@@ -95,6 +95,7 @@ function toUser(row: HoviyatPeerUserRow): MTUser.user {
 export class HoviyatUsersManager {
   private readonly users: Record<number, MTUser.user> = Object.create(null);
   private readonly contacts = new Set<number>();
+  private readonly blockedUsers = new Set<number>();
   private lastPhonebookSyncAt = 0;
 
   constructor(private readonly supabase: SupabaseClient) {}
@@ -396,7 +397,16 @@ export class HoviyatUsersManager {
         .filter((id:number)=>Number.isSafeInteger(id)&&id>0);
       await this.loadPeerUsers(peerIds);
     }
+    if(!myStoriesFrom) {
+      this.blockedUsers.clear();
+      for(const peerId of peerIds) this.blockedUsers.add(peerId);
+    }
     return {count:Number(count||0),peerIds};
+  }
+
+  isBlocked(id:unknown):boolean {
+    const peerId=asPeerId(id);
+    return Boolean(peerId&&this.blockedUsers.has(peerId));
   }
 
   async toggleBlock(peerId:unknown,block:boolean,blockMyStoriesFrom?:boolean):Promise<void> {
@@ -416,6 +426,10 @@ export class HoviyatUsersManager {
       p_block_my_stories_from:blockMyStoriesFrom===undefined?null:true
     });
     if(error) throw error;
+    if(blockMyStoriesFrom===undefined) {
+      if(block) this.blockedUsers.add(numeric);
+      else this.blockedUsers.delete(numeric);
+    }
     rootScope.dispatchEventSingle('peer_block',{
       peerId:numeric,
       blocked:Boolean(data),
