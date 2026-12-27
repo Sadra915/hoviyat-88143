@@ -400,7 +400,7 @@ export class HoviyatChatsManager {
       await this.setStoredChatPhoto(chatId,objectPath);
     } catch(error) {
       // Remove the just-uploaded object if the authorized database update fails.
-      await this.supabase.storage.from('hoviyat-chat-photos').remove([objectPath]).catch(()=>undefined);
+      await this.supabase.storage.from('hoviyat-chat-photos').remove([objectPath]).catch((): void => undefined);
       throw error;
     }
   }
