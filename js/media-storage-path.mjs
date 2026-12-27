@@ -9,9 +9,10 @@ function safeSinglePathSegment(value, label) {
 }
 
 /**
- * Storage policies and private.hoviyat_storage_media_owned require:
- *   <conversation-id>/<full-auth-user-uuid>/<filename>
- * Keep each component a single path segment; never shorten the UUID.
+ * Storage layouts are bucket-specific:
+ *   conversation buckets: <conversation-id>/<full-auth-user-uuid>/<filename>
+ *   story-media:          <full-auth-user-uuid>/<story-uuid>/<filename>
+ * Keep identifiers in the exact folder positions enforced by Storage RLS.
  */
 export function buildPrivateMediaObjectPath({
   scopeId,
