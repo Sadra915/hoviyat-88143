@@ -42,6 +42,7 @@ const logo=read('public/assets/img/hoviyat-logo.svg');
 const bundledLogo=read('src/hoviyat/assets/hoviyat-logo.svg');
 const avatar=read('src/components/avatarNew.tsx');
 const authGate=read('src/hoviyat/authGate.ts');
+const emailAuth=read('src/hoviyat/emailAuth.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
@@ -64,9 +65,14 @@ assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange 
 assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID')&&avatar.includes('HOVIYAT_SERVICE_LOGO'),'service avatar must render the bundled HOVIYAT logo');
 assert.ok(bundledLogo.includes('#f47721')&&bundledLogo.includes('>ه</text>'),'bundled HOVIYAT logo SVG must exist inside the Vite source graph');
 assert.ok(authGate.includes('record_hoviyat_login_event'),'login must create the HOVIYAT system event');
-assert.ok(authGate.includes("functions.invoke('hoviyat-device-auth'"),'first-run identity must be created silently by the server bootstrap function');
-assert.ok(authGate.includes('sync_hoviyat_device_session'),'silent account must register a device session');
-assert.ok(!authGate.includes('verifyOtp')&&!authGate.includes('signInWithPassword')&&!authGate.includes('createPasswordPhoneAccount'),'the original UI must not show phone OTP or password verification');
+assert.ok(authGate.includes('record_hoviyat_login_event')&&authGate.includes('sync_hoviyat_device_session'),'device sessions and login history must use HOVIYAT backend RPCs');
+assert.ok(authGate.includes('signInWithHoviyatEmail')&&authGate.includes('signUpWithHoviyatEmail'),'email/password auth must be used by the app startup gate');
+assert.ok(emailAuth.includes('signInWithPassword')&&emailAuth.includes("auth.signUp("),'email/password login and signup must use Supabase Auth');
+assert.ok(emailAuth.includes('auth.resend(')&&emailAuth.includes("type:'signup'"),'confirmation resend must use Supabase Auth');
+assert.ok(emailAuth.includes('resetPasswordForEmail')&&emailAuth.includes('updateUser({password}'),'password recovery must use Supabase Auth');
+assert.ok(!authGate.includes("functions.invoke('hoviyat-device-auth'")&&!authGate.includes('ensureSilentDeviceIdentity'),'startup must not create silent synthetic users');
+assert.ok(authGate.includes('hv-auth-login')&&authGate.includes('hv-auth-signup')&&authGate.includes('hv-resend'),'the existing HOVIYAT email flow must cover login, signup and resend');
+assert.ok(authGate.includes('hoviyat-email-auth')&&!authGate.includes('background:#f47721'),'auth errors must not use the broken orange full-screen failure panel');
 
 const economy=read('src/hoviyat/economyManager.ts');
 const starsPopup=read('src/components/popups/stars.tsx');
@@ -142,12 +148,9 @@ assert.ok(viewport.includes("VITE_HOVIYAT_MODE === 'true' && /Android/i.test(nav
 assert.ok(viewport.includes("(w as VisualViewport).addEventListener('resize', setVH)"),'Android WebView viewport changes must update the app height');
 
 
-assert.ok(authGate.includes("functions.invoke('hoviyat-device-auth'"),'new HOVIYAT installs must silently provision a server-issued device identity');
-assert.ok(authGate.includes('ensureSilentDeviceIdentity'),'auth gate must create an identity automatically without a login screen');
-assert.ok(authGate.includes('sync_hoviyat_device_session'),'silent identities must be registered as device sessions');
-assert.ok(authGate.includes('record_hoviyat_login_event'),'silent identities must retain HOVIYAT session logging');
-assert.ok(!authGate.includes('hv-auth-form')&&!authGate.includes('verifyOtp')&&!authGate.includes('one-time-code'),'Web K must not display a phone/password/OTP login form');
-assert.ok(!authGate.includes('createPasswordPhoneAccount')&&!authGate.includes('phoneLoginEmail'),'the new no-login path must not require a phone alias or password');
+assert.ok(authGate.includes('signInWithHoviyatEmail')&&authGate.includes('signUpWithHoviyatEmail'),'Web K must require email and password for new sessions');
+assert.ok(authGate.includes('hv-auth-login')&&authGate.includes('hv-auth-signup')&&authGate.includes('hv-auth-recovery'),'email login, signup and password recovery forms must exist');
+assert.ok(!authGate.includes("functions.invoke('hoviyat-device-auth'")&&!authGate.includes('ensureSilentDeviceIdentity'),'synthetic device account creation must be retired from Web K startup');
 
 
 const privacySettings=read('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx');
