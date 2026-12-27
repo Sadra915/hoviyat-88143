@@ -7,8 +7,8 @@ import {readHoviyatState} from './stateStore';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
-type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; members:string[]; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>};
-type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; subscribers:string[]; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean};
+type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; members:string[]; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean;}
+type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; admins:string[]; subscribers:string[]; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean;}
 
 const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, show_previews:true, silent:false};
 
@@ -82,13 +82,13 @@ export class HoviyatDialogsManager {
         .order('last_message_at',{ascending:false})
         .limit(300),
       this.supabase.from('groups')
-        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id')
+        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
         .contains('members',[uid])
         .eq('is_blocked',false)
         .order('last_message_at',{ascending:false})
         .limit(300),
       this.supabase.from('channels')
-        .select('id,name,description,photo_url,owner_id,admins,subscribers,last_message,last_message_at,verified,username,is_public,participants_hidden,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval')
+        .select('id,name,description,photo_url,owner_id,admins,subscribers,last_message,last_message_at,verified,username,is_public,participants_hidden,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval,content_protection,pre_history_hidden,join_to_send,anti_spam_enabled,signatures_enabled,signatures_profiles_enabled,paid_messages_enabled,paid_messages_stars')
         .contains('subscribers',[uid])
         .order('last_message_at',{ascending:false})
         .limit(300),
@@ -156,7 +156,18 @@ export class HoviyatDialogsManager {
         _:'chat',
         id:numeric,
         title:row.name||'گروه',
-        pFlags:{forum:row.is_forum||undefined},
+        pFlags:{forum:row.is_forum||undefined,noforwards:row.content_protection||undefined},
+        content_protection:Boolean(row.content_protection),
+        boosts_unrestrict:Number(row.boosts_to_unblock_restrictions||0),
+        boosts_applied:0,
+        hoviyat_restricted_actions:[],
+        slowmode_seconds:Number(row.slow_mode_seconds||0),
+        participants_hidden:Boolean(row.participants_hidden),
+        join_approval:Boolean(row.join_approval),
+        pre_history_hidden:Boolean(row.pre_history_hidden),
+        join_to_send:Boolean(row.join_to_send),
+        anti_spam_enabled:Boolean(row.anti_spam_enabled),
+        allowed_reactions:row.allowed_reactions||undefined,
         photo:{_:'chatPhotoEmpty'},
         participants_count:row.members?.length||0,
         date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
@@ -187,7 +198,22 @@ export class HoviyatDialogsManager {
         id:numeric,
         title:row.name||'کانال',
         username:row.username||undefined,
-        pFlags:{broadcast:true,verified:row.verified||undefined},
+        pFlags:{broadcast:true,verified:row.verified||undefined,noforwards:row.content_protection||undefined},
+        content_protection:Boolean(row.content_protection),
+        boosts_unrestrict:Number(row.boosts_to_unblock_restrictions||0),
+        boosts_applied:0,
+        hoviyat_restricted_actions:[],
+        slowmode_seconds:Number(row.slow_mode_seconds||0),
+        participants_hidden:Boolean(row.participants_hidden),
+        join_approval:Boolean(row.join_approval),
+        pre_history_hidden:Boolean(row.pre_history_hidden),
+        join_to_send:Boolean(row.join_to_send),
+        anti_spam_enabled:Boolean(row.anti_spam_enabled),
+        allowed_reactions:row.allowed_reactions||undefined,
+        signatures_enabled:Boolean(row.signatures_enabled),
+        signatures_profiles_enabled:Boolean(row.signatures_profiles_enabled),
+        paid_messages_enabled:Boolean(row.paid_messages_enabled),
+        paid_messages_stars:Number(row.paid_messages_stars||0),
         photo:{_:'chatPhotoEmpty'},
         date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
         participants_count:row.subscribers?.length||0
@@ -287,6 +313,10 @@ export class HoviyatDialogsManager {
   }
   isChannel(chatId:number):boolean { return this.chats.get(Math.abs(chatId))?._==='channel'; }
   isBroadcast(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.broadcast); }
+  noForwards(chatId:number):boolean {
+    const chat=this.chats.get(Math.abs(chatId)) as any;
+    return Boolean(chat?.content_protection||chat?.pFlags?.noforwards);
+  }
   isForum(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.forum); }
   isMegagroup(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.megagroup); }
   isInChat(chatId:number,userPeerId?:number):boolean {
