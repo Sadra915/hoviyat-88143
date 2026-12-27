@@ -1120,8 +1120,14 @@ async function runChannelSearch(term) {
   const results = await searchPublicChannels(term);
   const mySubs = new Set(latestChannels.map(c => c.id));
   renderChannelSearchResults($("#channelSearchResults"), results, mySubs, async (channelId, isSubbed) => {
-    if (isSubbed) await unsubscribeChannel(channelId);
-    else await subscribeChannel(channelId);
+    if (isSubbed) {
+      await unsubscribeChannel(channelId);
+      toast("عضویت لغو شد");
+    } else {
+      const result = await subscribeChannel(channelId);
+      if (result?.status === "pending") toast("درخواست عضویت برای مدیران ارسال شد", "success");
+      else if (result?.status === "joined" || result?.status === "already_member") toast("به کانال پیوستی", "success");
+    }
     runChannelSearch($("#channelSearchInput").value.trim());
   });
 }
