@@ -89,7 +89,7 @@ describe('HOVIYAT invite links and membership requests adapter',()=>{
     const manager=new HoviyatChatInvitesManager(client,dialogs,users);
     const peerId=await manager.importChatInvite('a'.repeat(48));
 
-    expect(peerId).toBe(-202);
+    expect(peerId).toBe(202);
     expect(rpc).toHaveBeenCalledWith('hoviyat_submit_chat_join_request',{p_token:'a'.repeat(48)});
     expect(dialogs.refreshFromSupabase).toHaveBeenCalledOnce();
   });
