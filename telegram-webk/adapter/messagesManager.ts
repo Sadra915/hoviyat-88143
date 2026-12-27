@@ -105,7 +105,7 @@ export class HoviyatMessagesManager {
       if(error) throw error;
       return {kind:'chat',conversationKey:chatId,rows:(data||[]) as ChatMessageRow[]};
     }
-    const {data,error}=await this.supabase.rpc('get_hoviyat_messages',{
+    const {data,error}=await this.supabase.rpc('get_hoviyat_messages_v2',{
       p_peer_id:peerId,
       p_limit:limit,
       p_before:before||null
