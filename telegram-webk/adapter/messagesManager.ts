@@ -731,9 +731,17 @@ export class HoviyatMessagesManager {
       if(slash<1) throw new Error('HOVIYAT_MEDIA_PATH_INVALID');
       const actualBucket=object.slice(0,slash);
       const path=object.slice(slash+1);
-      if(actualBucket!==bucket||!path.startsWith(conversationKey+'/')) {
+      const folderEnd=path.indexOf('/');
+      if(actualBucket!==bucket||folderEnd<1||folderEnd===path.length-1) {
         throw new Error('HOVIYAT_MEDIA_PATH_SCOPE_INVALID');
       }
+      const firstFolder=path.slice(0,folderEnd);
+      const currentLayout=firstFolder===conversationKey;
+      const legacyOwner=firstFolder.startsWith(conversationKey+'_')
+        ? firstFolder.slice(conversationKey.length+1)
+        : '';
+      const legacyLayout=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(legacyOwner);
+      if(!currentLayout&&!legacyLayout) throw new Error('HOVIYAT_MEDIA_PATH_SCOPE_INVALID');
       return [path];
     }))];
     if(!paths.length) return new Map();
