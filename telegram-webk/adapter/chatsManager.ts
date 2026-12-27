@@ -88,9 +88,31 @@ export class HoviyatChatsManager {
   isInChat(chatId:unknown,userId?:unknown):boolean {
     return this.dialogs.isInChat(-Math.abs(numericPeer(chatId)),userId===undefined?undefined:Math.abs(numericPeer(userId)));
   }
-  hasRights(chatId:unknown,right:string):boolean {
+  hasRights(chatId:unknown,right:string,rights?:unknown,_isThread?:boolean):boolean {
+    if(rights===undefined && this.isSendRight(right) && this.isRestrictionLiftedByBoosts(chatId,right)) return true;
     return this.dialogs.hasRights(-Math.abs(numericPeer(chatId)),right);
   }
+  private isSendRight(right:string):boolean {
+    return new Set([
+      'send_messages','send_plain','send_media','send_photos','send_videos',
+      'send_documents','send_files','send_voice','send_stickers','send_gifs',
+      'send_polls','send_games','embed_links'
+    ]).has(right);
+  }
+  canBoostsLiftRestriction(chatId:unknown,action?:string):boolean {
+    const chat=this.getChat(chatId) as any;
+    if(!chat || Number(chat.boosts_unrestrict||0)<=0) return false;
+    const restricted=Array.isArray(chat.hoviyat_restricted_actions)?chat.hoviyat_restricted_actions:[];
+    if(action && (restricted.includes(action) || (action==='send_plain'&&restricted.includes('send_messages')))) return false;
+    return true;
+  }
+  isRestrictionLiftedByBoosts(chatId:unknown,action?:string):boolean {
+    if(!this.canBoostsLiftRestriction(chatId,action)) return false;
+    const chat=this.getChat(chatId) as any;
+    return Number(chat?.boosts_applied||0)>=Number(chat?.boosts_unrestrict||0);
+  }
+  saveApiChat(chat:any):void { this.dialogs.saveApiChat(chat); }
+  saveApiChats(chats:any[]):void { this.dialogs.saveApiChats(chats); }
   canManageDirectMessages(chatId:unknown):boolean {
     const chat=this.getChat(chatId) as any;
     return Boolean(chat?.paid_messages_enabled && this.hasRights(chatId,'change_info'));
@@ -246,10 +268,9 @@ export class HoviyatChatsManager {
 
   async setBoostsToUnblockRestrictions(chatId:unknown,boosts?:number):Promise<void> {
     const ctx=this.context(chatId);
-    if(ctx.chatType!=='channel') throw new Error('HOVIYAT_BOOST_RESTRICTION_ONLY_FOR_CHANNELS');
     const count=Math.max(0,Math.min(100000,Math.floor(Number(boosts||0))));
-    const {error}=await this.supabase.rpc('hoviyat_set_channel_boost_restriction_threshold',{
-      p_channel_id:ctx.chatId,p_boosts:count
+    const {error}=await this.supabase.rpc('hoviyat_set_chat_boost_restriction_threshold',{
+      p_chat_type:ctx.chatType,p_chat_id:ctx.chatId,p_boosts:count
     });
     if(error) throw error;
     await this.refresh();
