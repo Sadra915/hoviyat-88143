@@ -1,0 +1,71 @@
+import {createRequire} from 'node:module';
+import {spawn} from 'node:child_process';
+import {join} from 'node:path';
+
+const workDir=process.argv[2];
+if(!workDir) throw new Error('Usage: node test-hoviyat-webk-startup.mjs <webk-workdir>');
+const require=createRequire(join(workDir,'package.json'));
+const {chromium}=require('@playwright/test');
+
+const server=spawn('pnpm',['exec','vite','preview','--host','127.0.0.1','--port','4173','--strictPort'],{
+  cwd:workDir,
+  stdio:['ignore','pipe','pipe']
+});
+let serverLogs='';
+server.stdout.on('data',chunk=>{serverLogs+=String(chunk);});
+server.stderr.on('data',chunk=>{serverLogs+=String(chunk);});
+
+let browser;
+try {
+  const origin='http://127.0.0.1:4173';
+  const deadline=Date.now()+30000;
+  let ready=false;
+  while(Date.now()<deadline) {
+    try {
+      const response=await fetch(origin);
+      if(response.ok) {ready=true;break;}
+    } catch {}
+    await new Promise(resolve=>setTimeout(resolve,300));
+  }
+  if(!ready) throw new Error('Vite preview did not start. '+serverLogs.slice(-5000));
+
+  browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+  const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1});
+  const pageErrors=[];
+  page.on('pageerror',error=>pageErrors.push(error.message));
+  page.on('console',message=>{
+    if(message.type()==='error') pageErrors.push(message.text());
+  });
+  await page.goto(origin,{waitUntil:'domcontentloaded',timeout:30000});
+  await page.waitForFunction(()=>{
+    return window.__hoviyatBootStage==='ui-mounted'
+      || Boolean(document.getElementById('hoviyat-bootstrap-error'))
+      || Boolean(document.getElementById('hoviyat-startup-failure'));
+  },{timeout:65000});
+
+  const state=await page.evaluate(()=>({
+    stage:window.__hoviyatBootStage||'missing',
+    startupFailure:document.getElementById('hoviyat-startup-failure')?.innerText||'',
+    bootstrapFailure:document.getElementById('hoviyat-bootstrap-error')?.innerText||'',
+    mainColumnsExists:Boolean(document.getElementById('main-columns')),
+    mainColumnsOpacity:document.getElementById('main-columns')
+      ? getComputedStyle(document.getElementById('main-columns')).opacity : 'missing',
+    pageChatsExists:Boolean(document.getElementById('page-chats')),
+    pageChatsDisplay:document.getElementById('page-chats')
+      ? getComputedStyle(document.getElementById('page-chats')).display : 'missing'
+  }));
+
+  if(state.stage!=='ui-mounted') {
+    throw new Error('HOVIYAT did not mount. '+JSON.stringify(state)+'\nBrowser errors:\n'+pageErrors.join('\n')+'\nPreview:\n'+serverLogs.slice(-3000));
+  }
+  if(!state.mainColumnsExists||state.mainColumnsOpacity==='0') {
+    throw new Error('HOVIYAT main columns remained hidden. '+JSON.stringify(state));
+  }
+  if(state.startupFailure||state.bootstrapFailure) {
+    throw new Error('HOVIYAT startup reported an error after mount. '+JSON.stringify(state));
+  }
+  console.log('[HOVIYAT] Chromium startup smoke passed:',JSON.stringify(state));
+} finally {
+  if(browser) await browser.close();
+  server.kill('SIGTERM');
+}
