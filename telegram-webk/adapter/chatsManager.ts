@@ -352,6 +352,60 @@ export class HoviyatChatsManager {
   async editAbout(chatId:unknown,about:string):Promise<void> {
     await this.updateSettings(chatId,{description:about});
   }
+  private async setStoredChatPhoto(chatId:unknown,storagePath:string|null):Promise<void> {
+    const ctx=this.context(chatId);
+    const publicUrl=storagePath
+      ? this.supabase.storage.from('hoviyat-chat-photos').getPublicUrl(storagePath).data.publicUrl
+      : null;
+    const {error}=await this.supabase.rpc('hoviyat_set_chat_photo',{
+      p_chat_type:ctx.chatType,p_chat_id:ctx.chatId,
+      p_storage_path:storagePath,p_public_url:publicUrl
+    });
+    if(error) throw error;
+    await this.refresh();
+  }
+  async editPhoto(chatId:unknown,photo:unknown):Promise<void> {
+    if(photo===null||photo===undefined) {
+      await this.setStoredChatPhoto(chatId,null);
+      return;
+    }
+    const candidate:any=photo;
+    const file:any=(typeof Blob!=='undefined'&&candidate instanceof Blob)
+      ? candidate
+      : candidate?.file instanceof Blob ? candidate.file
+      : candidate?.blob instanceof Blob ? candidate.blob
+      : candidate?.data instanceof Blob ? candidate.data
+      : null;
+    if(!file) throw new Error('HOVIYAT_CHAT_PHOTO_FILE_REQUIRED');
+    const mime=String(file.type||candidate?.mimeType||'');
+    const extensions:Record<string,string>={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/avif':'avif'};
+    const extension=extensions[mime];
+    if(!extension) throw new Error('HOVIYAT_CHAT_PHOTO_MIME_NOT_ALLOWED');
+    if(Number(file.size||0)>5*1024*1024) throw new Error('HOVIYAT_CHAT_PHOTO_TOO_LARGE');
+    const {data:authData,error:authError}=await this.supabase.auth.getUser();
+    if(authError) throw authError;
+    const uid=authData.user?.id;
+    if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    const ctx=this.context(chatId);
+    const objectPath=uid+'/'+ctx.chatType+'/'+ctx.chatId+'/'+crypto.randomUUID()+'.'+extension;
+    const {error:uploadError}=await this.supabase.storage.from('hoviyat-chat-photos').upload(objectPath,file,{
+      contentType:mime,upsert:false,cacheControl:'31536000'
+    });
+    if(uploadError) throw uploadError;
+    await this.setStoredChatPhoto(chatId,objectPath);
+  }
+  async setExistingPhoto(chatId:unknown,photo:unknown):Promise<void> {
+    const value=photo as any;
+    const path=typeof value==='string'?value:String(value?.hoviyat_storage_path||value?.storage_path||'');
+    if(!path) {
+      if(value?.file||value?.blob||value instanceof Blob) return this.editPhoto(chatId,value);
+      throw new Error('HOVIYAT_EXISTING_CHAT_PHOTO_NOT_FOUND');
+    }
+    await this.setStoredChatPhoto(chatId,path);
+  }
+  async deletePhoto(chatId:unknown):Promise<void> {
+    await this.setStoredChatPhoto(chatId,null);
+  }
   async updateUsername(chatId:unknown,username:string):Promise<boolean> {
     const normalized=String(username||'').trim().replace(/^@/,'').toLowerCase();
     await this.updateSettings(chatId,{username:normalized});
