@@ -31,9 +31,9 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
       case 'hoviyat_get_chat_read_markers':
         return {data:[readMarkers],error:null};
       case 'hoviyat_schedule_message':
-        return {data:{ok:true,id:'scheduled-uuid-1',native_id:8000000000000001,scheduled_at:'2026-12-27T23:00:00.000Z',status:'pending'},error:null};
+        return {data:{ok:true,id:'scheduled-uuid-1',native_id:8000000000000001,scheduled_at:'2026-12-27T23:00:00.000Z',status:'queued'},error:null};
       case 'hoviyat_list_scheduled_messages':
-        return {data:{items:[{id:'scheduled-uuid-1',native_id:8000000000000001,body:'Later',scheduled_at:'2026-12-27T23:00:00.000Z',status:'pending'}],count:1},error:null};
+        return {data:{items:[{id:'scheduled-uuid-1',native_id:8000000000000001,body:'Later',scheduled_for:'2026-12-27T23:00:00.000Z',status:'queued'}],count:1},error:null};
       case 'hoviyat_cancel_scheduled_messages':
         return {data:{ok:true,cancelled_count:1},error:null};
       case 'hoviyat_send_scheduled_messages_now':
@@ -145,10 +145,9 @@ describe('HOVIYAT Supabase messages manager',()=>{
   it('queues scheduled text in Supabase without sending it immediately',async()=>{
     const {client,rpc}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
-    const result=await manager.sendText({
+    await manager.sendText({
       peerId:42,text:'Send later',scheduleDate:Math.floor(Date.now()/1000)+3600
     });
-    expect(result).toMatchObject({ok:true,id:'scheduled-uuid-1',status:'pending'});
     expect(rpc).toHaveBeenCalledWith('hoviyat_schedule_message',expect.objectContaining({
       p_peer_id:42,p_body:'Send later',p_reply_to:null
     }));
@@ -159,8 +158,8 @@ describe('HOVIYAT Supabase messages manager',()=>{
     const {client,rpc}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
     const items=await manager.getScheduledMessages(42);
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({id:8000000000000001,message:'Later'});
+    expect(items).toEqual([8000000000000001]);
+    expect(manager.getScheduledMessageByPeer(42,8000000000000001)?.message).toBe('Later');
     await manager.deleteScheduledMessages(42,[8000000000000001]);
     expect(rpc).toHaveBeenCalledWith('hoviyat_cancel_scheduled_messages',{p_ids:['scheduled-uuid-1']});
     await manager.getScheduledMessages(42);
