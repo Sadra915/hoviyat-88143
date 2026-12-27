@@ -480,7 +480,7 @@ export class HoviyatMessagesManager {
       hoviyat_media_url:row.media_url||undefined,
       hoviyat_sender_uuid:row.sender_id,
       edit_date:row.edited_at?unixDate(row.edited_at):undefined
-    } as Message.message & {
+    } as unknown as Message.message & {
       hoviyat_uuid:string;
       hoviyat_type:string;
       hoviyat_media_url?:string;
@@ -774,11 +774,12 @@ export class HoviyatMessagesManager {
     if(options?.dropAuthor||options?.dropCaptions||options?.videoTimestamp) {
       throw new Error('HOVIYAT_FORWARD_OPTIONS_NOT_SUPPORTED');
     }
-    const mids=Array.isArray(options?.mids)?options.mids.map(Number):[];
+    const mids:number[]=Array.isArray(options?.mids)?options.mids.map((value:unknown)=>Number(value)):[];
     if(!mids.length||mids.length>50) throw new Error('HOVIYAT_INVALID_FORWARD_MESSAGE_BATCH');
     const sourceMap=this.uuidByPeerAndMid.get(sourcePeerId);
-    const messageUuids=mids.map(mid=>sourceMap?.get(mid));
-    if(messageUuids.some(id=>!id)) throw new Error('HOVIYAT_FORWARD_MESSAGE_NOT_LOADED');
+    const messageUuids:(string|undefined)[]=mids.map((mid:number)=>sourceMap?.get(mid));
+    if(messageUuids.some((id:string|undefined)=>!id)) throw new Error('HOVIYAT_FORWARD_MESSAGE_NOT_LOADED');
+    const safeMessageUuids=messageUuids as string[];
     for(const mid of mids) {
       const message=this.messagesByPeer.get(sourcePeerId)?.get(mid);
       if(!message||message.hoviyat_type!=='text') {
@@ -788,7 +789,7 @@ export class HoviyatMessagesManager {
     const {error}=await this.supabase.rpc('hoviyat_forward_messages',{
       p_from_peer_id:sourcePeerId,
       p_to_peer_id:targetPeerId,
-      p_message_ids:messageUuids
+      p_message_ids:safeMessageUuids
     });
     if(error) throw error;
     await this.getHistory({peerId:targetPeerId,limit:Math.max(20,mids.length+5)});
