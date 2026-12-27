@@ -126,6 +126,22 @@ export class HoviyatMessagesManager {
         table,
         filter:column+'=eq.'+conversationKey
       },()=>this.scheduleRealtimeRefresh(peerId))
+      .on('postgres_changes',{
+        event:'*',
+        schema:'public',
+        table:'hoviyat_read_marker_events',
+        filter:'chat_id=eq.'+conversationKey
+      },()=>{
+        if(kind==='channel') return;
+        void this.refreshReadMarkers(peerId).then(markers=>{
+          for(const [id,message] of this.messagesByPeer.get(peerId)||[]) {
+            if(message?.pFlags?.out) continue;
+            if(id>markers.readInboxMaxId) message.pFlags={...(message.pFlags||{}),unread:true};
+            else if(message?.pFlags) delete message.pFlags.unread;
+          }
+          rootScope.dispatchEvent('history_reload',peerId as any);
+        }).catch(error=>console.warn('[HOVIYAT] read marker realtime refresh failed:',peerId,error));
+      })
       .subscribe((status:string)=>{
         if(status==='CHANNEL_ERROR'||status==='TIMED_OUT') {
           console.warn('[HOVIYAT] Realtime subscription unavailable:',table,peerId,status);
