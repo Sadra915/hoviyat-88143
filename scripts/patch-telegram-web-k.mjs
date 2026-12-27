@@ -651,6 +651,96 @@ patch('src/components/sidebarLeft/tabs/session.tsx', 'hide call and secret-chat 
   return source;
 });
 
+
+patch('src/components/sidebarLeft/tabs/privacy/phoneNumber.tsx', 'bind the existing privacy phone page to verified HOVIYAT email-account phone identity', (source) => {
+  const importMarker = "import type {AppPrivacyPhoneNumberTab} from '@components/solidJsTabs/tabs';";
+  if(!source.includes(importMarker)) throw new Error('Existing phone privacy page import marker changed upstream.');
+  source = source.replace(importMarker, importMarker + [
+    "",
+    "import {getHoviyatPhoneIdentity,requestHoviyatPhoneVerification,verifyHoviyatPhoneNumber} from '../../../../hoviyat/phoneIdentity';"
+  ].join('\\n'));
+
+  const formattedMarker = "    const formatted = '+' + (await tab.managers.appUsersManager.getSelf()).phone;";
+  if(!source.includes(formattedMarker)) throw new Error('Existing phone display source marker changed upstream.');
+  source = source.replace(formattedMarker, [
+    "    let phoneIdentity = await getHoviyatPhoneIdentity();",
+    "    const formatted = phoneIdentity?.phone || '';"
+  ].join('\\n'));
+
+  const captionAnchor = "    const captionEl = document.createElement('div');";
+  if(!source.includes(captionAnchor)) throw new Error('Existing phone privacy caption marker changed upstream.');
+  const panel = [
+    "    const phonePanel = document.createElement('section');",
+    "    phonePanel.className = 'hoviyat-phone-identity-panel';",
+    "    phonePanel.dir = 'auto';",
+    "    phonePanel.innerHTML = [",
+    "      '<div class=\"hoviyat-phone-title\">شماره تلفن حساب هویت</div>',",
+    "      '<div class=\"hoviyat-phone-help\">شماره فقط پس از تأیید پیامکی به حساب متصل می‌شود و در پروفایل عمومی نمایش داده نمی‌شود.</div>',",
+    "      '<label>شماره با کد کشور<input class=\"hoviyat-phone-value\" type=\"tel\" inputmode=\"tel\" autocomplete=\"tel\" placeholder=\"+33123456789\" dir=\"ltr\" maxlength=\"20\"></label>',",
+    "      '<div class=\"hoviyat-phone-status\" role=\"status\" aria-live=\"polite\"></div>',",
+    "      '<div class=\"hoviyat-phone-otp-row\" hidden><label>کد ۶ رقمی پیامک<input class=\"hoviyat-phone-otp\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"6\" dir=\"ltr\"></label></div>',",
+    "      '<div class=\"hoviyat-phone-actions\"><button type=\"button\" class=\"btn-primary hoviyat-phone-send\">ارسال کد تأیید</button><button type=\"button\" class=\"btn-primary hoviyat-phone-verify\" hidden>تأیید و اتصال شماره</button></div>'",
+    "    ].join('');",
+    "    const phoneValue = phonePanel.querySelector<HTMLInputElement>('.hoviyat-phone-value')!;",
+    "    const phoneOtp = phonePanel.querySelector<HTMLInputElement>('.hoviyat-phone-otp')!;",
+    "    const phoneStatus = phonePanel.querySelector<HTMLElement>('.hoviyat-phone-status')!;",
+    "    const phoneOtpRow = phonePanel.querySelector<HTMLElement>('.hoviyat-phone-otp-row')!;",
+    "    const sendPhoneCode = phonePanel.querySelector<HTMLButtonElement>('.hoviyat-phone-send')!;",
+    "    const verifyPhoneCode = phonePanel.querySelector<HTMLButtonElement>('.hoviyat-phone-verify')!;",
+    "    if(phoneIdentity?.verified) {",
+    "      phoneValue.value = phoneIdentity.phone;",
+    "      phoneStatus.textContent = 'شماره تأیید شده است. برای تغییر، شماره جدید را وارد کنید.';",
+    "    } else {",
+    "      phoneStatus.textContent = 'هنوز شماره تأییدشده‌ای به این حساب متصل نیست.';",
+    "    }",
+    "    let pendingPhone = '';",
+    "    sendPhoneCode.addEventListener('click', async() => {",
+    "      if(sendPhoneCode.disabled) return;",
+    "      sendPhoneCode.disabled = true;",
+    "      phoneStatus.textContent = 'در حال درخواست کد تأیید…';",
+    "      try {",
+    "        pendingPhone = await requestHoviyatPhoneVerification(phoneValue.value);",
+    "        phoneValue.value = pendingPhone;",
+    "        phoneOtpRow.hidden = false;",
+    "        verifyPhoneCode.hidden = false;",
+    "        phoneStatus.textContent = 'کد تأیید ارسال شد. پیامک را دریافت و کد ۶ رقمی را وارد کنید.';",
+    "      } catch(error) {",
+    "        phoneStatus.textContent = error instanceof Error ? error.message : 'ارسال کد تأیید ناموفق بود.';",
+    "      } finally { sendPhoneCode.disabled = false; }",
+    "    });",
+    "    verifyPhoneCode.addEventListener('click', async() => {",
+    "      if(verifyPhoneCode.disabled || !pendingPhone) return;",
+    "      verifyPhoneCode.disabled = true;",
+    "      phoneStatus.textContent = 'در حال تأیید شماره…';",
+    "      try {",
+    "        phoneIdentity = await verifyHoviyatPhoneNumber(pendingPhone,phoneOtp.value);",
+    "        phoneValue.value = phoneIdentity.phone;",
+    "        phoneOtpRow.hidden = true;",
+    "        verifyPhoneCode.hidden = true;",
+    "        pendingPhone = '';",
+    "        phoneStatus.textContent = 'شماره با موفقیت تأیید و به حساب هویت متصل شد. اکنون با اجازهٔ جست‌وجوی شماره می‌توانید در مخاطبین پیدا شوید.';",
+    "      } catch(error) {",
+    "        phoneStatus.textContent = error instanceof Error ? error.message : 'کد تأیید نامعتبر است.';",
+    "      } finally { verifyPhoneCode.disabled = false; }",
+    "    });",
+    "    if(!document.getElementById('hoviyat-phone-identity-style')) {",
+    "      const style = document.createElement('style');",
+    "      style.id = 'hoviyat-phone-identity-style';",
+    "      style.textContent = '.hoviyat-phone-identity-panel{margin:12px 0 20px;padding:16px;border:1px solid var(--border-color,rgba(127,127,127,.25));border-radius:14px}.hoviyat-phone-identity-panel .hoviyat-phone-title{font-weight:700;margin-bottom:6px}.hoviyat-phone-identity-panel .hoviyat-phone-help,.hoviyat-phone-identity-panel .hoviyat-phone-status{font-size:13px;line-height:1.8;opacity:.8;margin:6px 0 12px}.hoviyat-phone-identity-panel label{display:grid;gap:6px;margin:9px 0;font-size:13px}.hoviyat-phone-identity-panel input{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--border-color,rgba(127,127,127,.35));border-radius:9px;background:var(--surface-color,var(--background-color));color:inherit}.hoviyat-phone-actions{display:flex;gap:8px;flex-wrap:wrap}.hoviyat-phone-actions button{min-height:38px;padding:7px 14px;border:0;border-radius:9px}.hoviyat-phone-identity-panel [hidden]{display:none!important}';",
+    "      document.head.append(style);",
+    "    }"
+  ].join('\\n');
+
+  source = source.replace(captionAnchor, panel + '\\n' + captionAnchor);
+  const insertionMarker = "    const phoneSection = new PrivacySection({";
+  if(!source.includes(insertionMarker)) throw new Error('Existing phone privacy section constructor marker changed upstream.');
+  source = source.replace(insertionMarker, [
+    "    tab.scrollable.container.append(phonePanel);",
+    insertionMarker
+  ].join('\\n'));
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/contacts.tsx', 'request Android phonebook access only after an explicit sync tap', (source) => {
   const marker = "import ContactsList from '@components/sidebarLeft/contactsList';";
   if(!source.includes(marker)) throw new Error('Contacts tab import anchor changed upstream.');

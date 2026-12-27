@@ -43,8 +43,14 @@ const bundledLogo=read('src/hoviyat/assets/hoviyat-logo.svg');
 const avatar=read('src/components/avatarNew.tsx');
 const authGate=read('src/hoviyat/authGate.ts');
 const emailAuth=read('src/hoviyat/emailAuth.ts');
+const phoneIdentity=read('src/hoviyat/phoneIdentity.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
+const phonePrivacy=read('src/components/sidebarLeft/tabs/privacy/phoneNumber.tsx');
+assert.ok(phoneIdentity.includes("auth.updateUser({phone})")&&phoneIdentity.includes("type:'phone_change'"),'existing HOVIYAT account must support verified Supabase phone linking');
+assert.ok(phoneIdentity.includes("get_my_phone_verification_status")&&phonePrivacy.includes('requestHoviyatPhoneVerification')&&phonePrivacy.includes('verifyHoviyatPhoneNumber'),'phone identity must be verified and read through the existing privacy phone page');
+assert.ok(phonePrivacy.includes('privacy-tab')&&phonePrivacy.includes('PhoneNumber'),'the original phone privacy route must remain the host for phone linking');
+
 const reactionManager=read('src/hoviyat/messagesManager.ts');
 assert.ok(reactionManager.includes("import Emoji from '@config/emoji'")&&reactionManager.includes('Object.keys(Emoji)'),'the original built-in emoji index must supply the complete HOVIYAT reaction catalogue');
 assert.ok(reactionManager.includes('assets/img/emoji/')&&reactionManager.includes('hoviyatEmojiUrl'),'built-in reaction assets must be rendered locally without Telegram sticker documents');
