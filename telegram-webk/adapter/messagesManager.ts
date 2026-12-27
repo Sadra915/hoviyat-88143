@@ -12,16 +12,19 @@ type ChatMessageRow={
   id:string;chat_id:string;sender_id:string;type:string;body:string|null;
   media_url:string|null;duration:number|null;waveform:any;reactions:any;
   created_at:string;reply_to:string|null;edited_at?:string|null;deleted_at?:string|null;
+  forwarded_from_peer_id?:number|null;forwarded_from_message_id?:string|null;forwarded_from_sender_id?:string|null;forwarded_from_sender_name?:string|null;forwarded_at?:string|null;
 };
 type GroupMessageRow={
   id:string;group_id:string;sender_id:string;sender_name:string;type:string;body:string|null;
   media_url:string|null;duration:number|null;waveform:any;reactions:any;
   created_at:string;reply_to:string|null;edited_at?:string|null;deleted_at?:string|null;
+  forwarded_from_peer_id?:number|null;forwarded_from_message_id?:string|null;forwarded_from_sender_id?:string|null;forwarded_from_sender_name?:string|null;forwarded_at?:string|null;
 };
 type ChannelPostRow={
   id:string;channel_id:string;sender_id:string;type:string;body:string|null;
   media_url:string|null;duration:number|null;waveform:any;reactions:any;
   created_at:string;reply_to:string|null;edited_at?:string|null;deleted_at?:string|null;
+  forwarded_from_peer_id?:number|null;forwarded_from_message_id?:string|null;forwarded_from_sender_id?:string|null;forwarded_from_sender_name?:string|null;forwarded_at?:string|null;
 };
 type HoviyatMessageRow=ChatMessageRow|GroupMessageRow|ChannelPostRow;
 type IdentityRow={message_id:number|string;message_uuid:string;message_type:string};
@@ -94,7 +97,7 @@ export class HoviyatMessagesManager {
     const info=this.requireConversation(peerId);
     if(info.kind==='user') {
       const chatId=await this.getPrivateChatId(info.entityUuid);
-      const {data,error}=await this.supabase.rpc('get_hoviyat_messages',{
+      const {data,error}=await this.supabase.rpc('get_hoviyat_messages_v2',{
         p_peer_id:peerId,
         p_limit:limit,
         p_before:before||null
@@ -249,7 +252,9 @@ export class HoviyatMessagesManager {
   }
 
   private async resolveSenderPeerIds(rows:HoviyatMessageRow[]):Promise<Map<string,number>> {
-    const senderUuids=[...new Set(rows.map(row=>row.sender_id).filter(Boolean))];
+    const senderUuids=[...new Set(rows.flatMap(row=>[
+      row.sender_id,(row as any).forwarded_from_sender_id
+    ]).filter(Boolean).map(String))];
     if(!senderUuids.length) return new Map();
     const {data,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
       p_entity_type:'user',
@@ -391,7 +396,8 @@ export class HoviyatMessagesManager {
     row:HoviyatMessageRow,
     senderPeerId:number,
     selfUuid:string,
-    replyToId?:number
+    replyToId?:number,
+    forwardedSenderPeerId?:number
   ):any {
     const conversation=this.dialogs.getConversationInfo(peerId);
     const peer:Peer=conversation?.kind==='group'
@@ -402,6 +408,12 @@ export class HoviyatMessagesManager {
     const from:Peer={_:'peerUser',user_id:senderPeerId};
     const isOutgoing=row.sender_id===selfUuid;
     const hasInboxReadCursor=conversation?.kind==='user'||conversation?.kind==='group';
+    const forwardedFrom=row.forwarded_from_message_id?{
+      _:'messageFwdHeader',
+      from_id:forwardedSenderPeerId?{_:'peerUser',user_id:forwardedSenderPeerId}:undefined,
+      from_name:row.forwarded_from_sender_name||undefined,
+      date:unixDate(row.forwarded_at||row.created_at)
+    }:undefined;
     const pFlags:any={
       out:isOutgoing||undefined,
       is_outgoing:isOutgoing||undefined,
@@ -449,6 +461,7 @@ export class HoviyatMessagesManager {
       pFlags,
       media:supportedText?undefined:{_:'messageMediaUnsupported'},
       reactions:this.toReactionModel(row.reactions,selfUuid),
+      fwd_from:forwardedFrom,
       hoviyat_reactions_raw:(row.reactions&&typeof row.reactions==='object'?row.reactions:{}),
       reply_to_mid:replyToId,
       grouped_id:undefined,
@@ -534,7 +547,8 @@ export class HoviyatMessagesManager {
       const senderPeerId=senderIds.get(row.sender_id);
       if(!messageId||!senderPeerId) continue;
       const replyToId=row.reply_to?messageIds.get(row.reply_to):undefined;
-      const message=this.toMessage(peerId,messageId,row.id,row,senderPeerId,selfUuid,replyToId);
+      const forwardedSenderPeerId=(row as any).forwarded_from_sender_id?senderIds.get(String((row as any).forwarded_from_sender_id)):undefined;
+      const message=this.toMessage(peerId,messageId,row.id,row,senderPeerId,selfUuid,replyToId,forwardedSenderPeerId);
       this.cache(peerId,message,row.id);
       result.push(messageId);
     }
@@ -735,6 +749,40 @@ export class HoviyatMessagesManager {
     const mid=messageIds.get(row.id);
     const senderId=senderIds.get(row.sender_id)||selfPeerId;
     if(mid) this.cache(peerId,this.toMessage(peerId,mid,row.id,row,senderId,selfUuid),row.id);
+  }
+
+  async forwardMessages(options:any):Promise<void> {
+    const sourcePeerId=Number(options?.fromPeerId);
+    const targetPeerId=Number(options?.peerId);
+    if(!Number.isSafeInteger(sourcePeerId)||sourcePeerId===0||!Number.isSafeInteger(targetPeerId)||targetPeerId===0) {
+      throw new Error('HOVIYAT_INVALID_FORWARD_PEER');
+    }
+    const sourceInfo=this.requireConversation(sourcePeerId);
+    const targetInfo=this.requireConversation(targetPeerId);
+    if(sourceInfo.kind==='system'||targetInfo.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_FORWARD_NOT_SUPPORTED');
+    if(options?.replyToMsgId||options?.replyTo) throw new Error('HOVIYAT_FORWARD_WITH_REPLY_NOT_SUPPORTED');
+    if(options?.dropAuthor||options?.dropCaptions||options?.videoTimestamp) {
+      throw new Error('HOVIYAT_FORWARD_OPTIONS_NOT_SUPPORTED');
+    }
+    const mids=Array.isArray(options?.mids)?options.mids.map(Number):[];
+    if(!mids.length||mids.length>50) throw new Error('HOVIYAT_INVALID_FORWARD_MESSAGE_BATCH');
+    const sourceMap=this.uuidByPeerAndMid.get(sourcePeerId);
+    const messageUuids=mids.map(mid=>sourceMap?.get(mid));
+    if(messageUuids.some(id=>!id)) throw new Error('HOVIYAT_FORWARD_MESSAGE_NOT_LOADED');
+    for(const mid of mids) {
+      const message=this.messagesByPeer.get(sourcePeerId)?.get(mid);
+      if(!message||message.hoviyat_type!=='text') {
+        throw new Error('HOVIYAT_FORWARD_SUPPORTS_TEXT_ONLY');
+      }
+    }
+    const {error}=await this.supabase.rpc('hoviyat_forward_messages',{
+      p_from_peer_id:sourcePeerId,
+      p_to_peer_id:targetPeerId,
+      p_message_ids:messageUuids
+    });
+    if(error) throw error;
+    await this.getHistory({peerId:targetPeerId,limit:Math.max(20,mids.length+5)});
+    rootScope.dispatchEvent('history_reload',targetPeerId as any);
   }
 
   async editMessage(message:Message.message,text:string):Promise<void> {
