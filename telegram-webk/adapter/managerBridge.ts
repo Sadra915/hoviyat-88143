@@ -43,7 +43,8 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'editParticipantRank','setChatAvailableReactions','updateChannelPaidMessagesPrice',
     'toggleParticipantsHidden','togglePreHistoryHidden','toggleSignatures','toggleJoinToSend','toggleJoinRequest',
     'toggleForum','toggleAntiSpam','toggleViewForumAsMessages','toggleAutotranslation','setGroupStickerSet',
-    'toggleSlowMode','toggleNoForwards','setDiscussionGroup','hideChatJoinRequest','hideAllChatJoinRequests'
+    'toggleSlowMode','toggleNoForwards','setDiscussionGroup','getGroupsForDiscussion','isPublic',
+    'setBoostsToUnblockRestrictions','hideChatJoinRequest','hideAllChatJoinRequests'
   ],
   appReactionsManager:[
     'sendReaction','getAvailableReactions','getActiveAvailableReactions','getAvailableReactionsForPeer',
