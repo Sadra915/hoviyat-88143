@@ -20,6 +20,7 @@ assert.ok(api.includes('buildHoviyatWorkerlessStates'),'Supabase state bootstrap
 assert.ok(api.includes('HOVIYAT_DIRECT_WORKER_CALL_DISABLED'),'direct Telegram worker invokes must fail closed');
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
 assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
+assert.ok(index.includes('HOVIYAT_FONT_LOAD_SKIPPED')&&index.includes('Promise.race')&&index.includes('elem.style.opacity = \'\';'),'font loading must fail open and never leave the signed-in UI at opacity zero');
 assert.ok(read('index.html').includes('hoviyat-startup-guard')&&read('index.html').includes('unhandledrejection')&&read('index.html').includes('hoviyat-startup-failure'),'fatal startup errors and unhandled promises must be visible instead of leaving only the wallpaper');
 assert.ok(index.includes("if(!isHoviyatMode) await checkLastActiveAccountFromTMe()"),'Telegram t.me account restore must be disabled');
 assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported manager methods must reject');
