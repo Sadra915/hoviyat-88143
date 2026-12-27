@@ -107,7 +107,7 @@ export class HoviyatChatsManager {
   }
   canBoostsLiftRestriction(chatId:unknown,action?:string):boolean {
     const chat=this.getChat(chatId) as any;
-    if(!chat || Number(chat.boosts_unrestrict||0)<=0 || chat.hoviyat_permanent_ban) return false;
+    if(!chat || chat.hoviyat_permanent_ban) return false;
     const restricted=Array.isArray(chat.hoviyat_restricted_actions)?chat.hoviyat_restricted_actions:[];
     if(action) {
       const aliases:Record<string,string>={send_plain:'send_messages',send_files:'send_media',send_photos:'send_media',send_videos:'send_media',send_documents:'send_media',send_voice:'send_media',send_stickers:'send_media',send_gifs:'send_media'};
@@ -118,7 +118,8 @@ export class HoviyatChatsManager {
   isRestrictionLiftedByBoosts(chatId:unknown,action?:string):boolean {
     if(!this.canBoostsLiftRestriction(chatId,action)) return false;
     const chat=this.getChat(chatId) as any;
-    return Number(chat?.boosts_applied||0)>=Number(chat?.boosts_unrestrict||0);
+    const threshold=Number(chat?.boosts_unrestrict||0);
+    return threshold>0&&Number(chat?.boosts_applied||0)>=threshold;
   }
   saveApiChat(chat:any):void { this.dialogs.saveApiChat(chat); }
   saveApiChats(chats:any[]):void { this.dialogs.saveApiChats(chats); }
