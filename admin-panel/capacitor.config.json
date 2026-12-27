@@ -1,0 +1,8 @@
+{
+  "appId": "ir.hoviyat.admin",
+  "appName": "هویت مدیریت",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}

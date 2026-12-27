@@ -1,0 +1,40 @@
+name: HOVIYAT Telegram Web K Source Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [hoviyat-economy-notifications]
+    paths:
+      - "scripts/fetch-telegram-web-k.sh"
+      - "scripts/audit-telegram-web-k.mjs"
+      - ".github/workflows/telegram-webk-source-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout HOVIYAT
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+
+      - name: Fetch pinned upstream source
+        run: bash scripts/fetch-telegram-web-k.sh "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Inventory managers and legacy network surfaces
+        run: node scripts/audit-telegram-web-k.mjs --source="$RUNNER_TEMP/telegram-web-k"
+
+      - name: Upload source inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-telegram-webk-source-audit
+          path: TELEGRAM_WEBK_SOURCE_AUDIT.json
+          if-no-files-found: warn
+          retention-days: 30

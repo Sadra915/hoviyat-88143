@@ -1,0 +1,99 @@
+name: HOVIYAT Original Web K Supabase Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [hoviyat-economy-notifications]
+    paths:
+      - "telegram-webk/adapter/**"
+      - "scripts/fetch-telegram-web-k.sh"
+      - "scripts/patch-telegram-web-k.mjs"
+      - "scripts/verify-hoviyat-webk-dist.mjs"
+      - ".github/workflows/telegram-webk-hoviyat-build.yml"
+      - "supabase/migrations/*hoviyat_webk*"
+      - "supabase/migrations/*hoviyat_silent_device_bootstrap*"
+      - "supabase/functions/hoviyat-device-auth/index.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  webk-hoviyat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout HOVIYAT integration
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11.16.0"
+          run_install: false
+
+      - name: Fetch pinned original Telegram Web K source
+        run: bash scripts/fetch-telegram-web-k.sh "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Apply HOVIYAT Supabase integration patch
+        run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify the fail-closed dispatch boundary
+        run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify Supabase silent device bootstrap and clean up probe account
+        env:
+          SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: |
+          response="$(curl --silent --show-error --fail-with-body \
+            -X POST "$SUPABASE_URL/functions/v1/hoviyat-device-auth" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            --data '{"client":"hoviyat-webk","probe":true}')"
+          node -e 'const r=JSON.parse(process.argv[1]); if(!r.ok || !r.session_issued || !r.account_deleted) { console.error(r); process.exit(1); } console.log("HOVIYAT_DEVICE_AUTH_PROBE_PASS: session issued and probe user deleted");' "$response"
+
+      - name: Install original Web K dependencies
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Supabase adapter unit tests
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: pnpm exec vitest run src/hoviyat/usersManager.test.ts src/hoviyat/messagesManager.test.ts src/hoviyat/themesManager.test.ts
+
+      - name: TypeScript validation
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: pnpm exec tsc --noEmit
+
+      - name: Build original Web K UI in HOVIYAT mode
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: pnpm exec vite build
+
+      - name: Verify the emitted HOVIYAT logo, favicon, ads removal and system chat
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: node "$GITHUB_WORKSPACE/scripts/verify-hoviyat-webk-dist.mjs" dist
+
+      - name: Upload HOVIYAT-mode original UI build
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-original-webk-supabase-build
+          path: ${{ runner.temp }}/telegram-web-k/dist
+          if-no-files-found: error
+          retention-days: 14

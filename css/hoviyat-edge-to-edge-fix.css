@@ -1,0 +1,148 @@
+/* HOVIYAT final Android/WebView layout correction.
+   Use one vertical flex layout for the shell. The bottom navigation is in-flow,
+   not fixed over the last message or settings card. Safe-area is consumed once. */
+html, body {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#appShell {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: var(--hv-vh, 100dvh) !important;
+  min-height: 0 !important;
+  max-height: var(--hv-vh, 100dvh) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+#appShell > .topbar {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+}
+#appShell > .hv-product-strip {
+  flex: 0 0 auto !important;
+}
+html.hv-phone-webview #appShell > .hv-product-strip {
+  display: none !important;
+}
+#appShell > .announcement-banner {
+  flex: 0 0 auto !important;
+}
+#appShell > .views-area {
+  flex: 1 1 0 !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  height: auto !important;
+  position: relative !important;
+  overflow: hidden !important;
+}
+#appShell .views-area > .view:not([hidden]) {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+}
+#appShell > .bottom-nav {
+  position: relative !important;
+  inset: auto !important;
+  left: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  flex: 0 0 auto !important;
+  display: flex !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  border-radius: 16px 16px 0 0 !important;
+  box-sizing: border-box !important;
+}
+#appShell[data-chat-open="1"] > .bottom-nav {
+  display: none !important;
+}
+#appShell[data-chat-open="1"] .views-area > #view-chat {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+#appShell #view-chat {
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+#appShell #view-chat .messages-area {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+#appShell #view-chat .composer {
+  flex: 0 0 auto !important;
+  margin-bottom: max(4px, env(safe-area-inset-bottom, 0px)) !important;
+  padding-bottom: 7px !important;
+}
+#appShell .settings-list {
+  padding-bottom: 24px !important;
+  scroll-padding-bottom: 24px !important;
+}
+#appShell .settings-detail {
+  max-height: min(58dvh, 640px) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+#appShell[hidden], #appShell[hidden] * {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #appShell *, #appShell *::before, #appShell *::after {
+    scroll-behavior: auto !important;
+  }
+}
+html[data-motion="reduced"] #appShell *,
+html[data-motion="reduced"] #appShell *::before,
+html[data-motion="reduced"] #appShell *::after {
+  animation-duration: .12s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .12s !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="off"] #appShell *,
+html[data-motion="off"] #appShell *::before,
+html[data-motion="off"] #appShell *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-bubble-style="soft"] #appShell .bubble {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+html[data-bubble-style="compact"] #appShell .bubble {
+  border-radius: 10px !important;
+  padding-block: 5px !important;
+  padding-inline: 9px !important;
+  line-height: 1.35 !important;
+}
+html[data-chat-wallpaper="plain"] #appShell .messages-area {
+  background: var(--card-bg, #f4f6fb) !important;
+}
+html[data-chat-wallpaper="soft"] #appShell .messages-area {
+  background: linear-gradient(160deg, #f5f7fb, #e9edf5) !important;
+}
+html[data-chat-wallpaper="night"] #appShell .messages-area {
+  background: linear-gradient(160deg, #111827, #0b1220) !important;
+}
+html[data-chat-wallpaper="night"][data-theme="dark"] #appShell .messages-area {
+  background: linear-gradient(160deg, #101722, #080d15) !important;
+}
