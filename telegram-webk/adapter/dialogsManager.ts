@@ -30,6 +30,7 @@ export class HoviyatDialogsManager {
   private adminsByChatId = new Map<number,Set<string>>();
   private ownersByChatId = new Map<number,string>();
   private permissionsByChatId = new Map<number,Record<string,boolean>>();
+  private adminRightsByChatId = new Map<number,Record<string,boolean>>();
   private loaded = false;
   private loading?: Promise<void>;
 
@@ -74,27 +75,31 @@ export class HoviyatDialogsManager {
     if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
     this.currentUid=uid;
 
-    const [chatResult,groupResult,channelResult] = await Promise.all([
+    const [chatResult,groupResult,channelResult,adminRightsResult] = await Promise.all([
       this.supabase.from('chats')
         .select('id,members,member_info,last_message,last_message_at,unread_counts,last_read')
         .contains('members',[uid])
         .order('last_message_at',{ascending:false})
         .limit(300),
       this.supabase.from('groups')
-        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions')
+        .select('id,name,description,photo_url,owner_id,admins,members,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id')
         .contains('members',[uid])
         .eq('is_blocked',false)
         .order('last_message_at',{ascending:false})
         .limit(300),
       this.supabase.from('channels')
-        .select('id,name,description,photo_url,owner_id,admins,subscribers,last_message,last_message_at,verified,username,is_public')
+        .select('id,name,description,photo_url,owner_id,admins,subscribers,last_message,last_message_at,verified,username,is_public,participants_hidden,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval')
         .contains('subscribers',[uid])
         .order('last_message_at',{ascending:false})
-        .limit(300)
+        .limit(300),
+      this.supabase.from('hoviyat_chat_admin_rights')
+        .select('chat_type,chat_id,rights')
+        .eq('user_id',uid)
     ]);
     if(chatResult.error) throw chatResult.error;
     if(groupResult.error) throw groupResult.error;
     if(channelResult.error) throw channelResult.error;
+    if(adminRightsResult.error) throw adminRightsResult.error;
 
     const chats=(chatResult.data||[]) as ChatRow[];
     const groups=(groupResult.data||[]) as GroupRow[];
@@ -105,6 +110,11 @@ export class HoviyatDialogsManager {
       this.resolveIds('group',groups.map(row=>row.id)),
       this.resolveIds('channel',channels.map(row=>row.id))
     ]);
+    for(const row of adminRightsResult.data||[]) {
+      const item=row as any;
+      const numeric=item.chat_type==='group'?groupIds.get(String(item.chat_id)):channelIds.get(String(item.chat_id));
+      if(numeric) this.adminRightsByChatId.set(numeric,item.rights||{});
+    }
     const userPeerIds=[...new Set([...userIds.values()])];
     if(userPeerIds.length) await this.users.getApiUsers(userPeerIds);
 
@@ -231,6 +241,7 @@ export class HoviyatDialogsManager {
     this.adminsByChatId.clear();
     this.ownersByChatId.clear();
     this.permissionsByChatId.clear();
+    this.adminRightsByChatId.clear();
     await this.fillConversations();
   }
 
@@ -272,7 +283,12 @@ export class HoviyatDialogsManager {
     const members=this.membersByChatId.get(id);
     const selfUuid=this.currentUid;
     if(!members||!selfUuid) return false;
-    if(owner===selfUuid||admins?.has(selfUuid)) return true;
+    if(owner===selfUuid) return true;
+    if(admins?.has(selfUuid)) {
+      const granular=this.adminRightsByChatId.get(id);
+      // Legacy admins without a granular rights row retain their previous administrator scope.
+      return granular?Boolean(granular[right]):true;
+    }
     const permissions=this.permissionsByChatId.get(id)||{};
     const aliases:Record<string,string>={send_plain:'send_messages',send_media:'media',edit_messages:'edit_messages',delete_messages:'delete_messages',pin_messages:'pin_messages'};
     return Boolean(permissions[aliases[right]||right]);
