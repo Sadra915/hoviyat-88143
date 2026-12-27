@@ -27,7 +27,11 @@ export class HoviyatProfileManager {
 
   private async getRecord(ctx:ChatContext):Promise<any> {
     const table=ctx.chatType==='group'?'groups':'channels';
-    const {data,error}=await this.supabase.from(table).select('*').eq('id',ctx.chatId).maybeSingle();
+    const groupColumns='id,name,description,photo_url,owner_id,created_at,username,is_public,permissions,rules,max_members,is_forum,slow_mode_seconds,join_approval,content_protection,welcome_message,member_tags_enabled,admin_log_enabled,participants_hidden,pre_history_hidden,join_to_send,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,sticker_set,emoji_set,linked_channel_id,pinned_message_id,boosts_to_unblock_restrictions,is_blocked';
+    const channelColumns='id,name,description,photo_url,owner_id,created_at,username,is_public,comments_enabled,signatures_enabled,content_protection,slow_mode_seconds,welcome_message,scheduled_posts_enabled,participants_hidden,pre_history_hidden,join_to_send,join_approval,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,signatures_profiles_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,paid_messages_stars,paid_messages_enabled,sticker_set,emoji_set,discussion_group_id,linked_channel_id,boosts_to_unblock_restrictions';
+    const {data,error}=await this.supabase.from(table)
+      .select(ctx.chatType==='group'?groupColumns:channelColumns)
+      .eq('id',ctx.chatId).maybeSingle();
     if(error) throw error;
     if(!data) throw new Error('HOVIYAT_CHAT_NOT_FOUND_OR_FORBIDDEN');
     return data;
@@ -99,8 +103,17 @@ export class HoviyatProfileManager {
   }
 
   private async loadParticipants(ctx:ChatContext,record:any,filter?:any,offset=0,limit=100) {
-    const memberUuids:string[]=ctx.chatType==='group'?(record.members||[]):(record.subscribers||[]);
-    const {admins,tags}=await this.metadata(ctx);
+    const [directoryResult,metadata]=await Promise.all([
+      this.supabase.rpc('hoviyat_get_chat_member_directory',{
+        p_chat_type:ctx.chatType,p_chat_ids:[ctx.chatId]
+      }),
+      this.metadata(ctx)
+    ]);
+    if(directoryResult.error) throw directoryResult.error;
+    const directoryRows=(directoryResult.data||[]) as any[];
+    const memberUuids:string[]=directoryRows.map(row=>String(row.user_id));
+    const totalCount=Number(directoryRows[0]?.total_count||0);
+    const {admins,tags}=metadata;
     const isAdminFilter=String(filter?._||'').includes('Admins');
     const isBannedFilter=String(filter?._||'').includes('Banned')||String(filter?._||'').includes('Kicked');
     const isRequestsFilter=String(filter?._||'').includes('Requests');
@@ -147,7 +160,7 @@ export class HoviyatProfileManager {
     });
     const sliced=participants.slice(Math.max(0,offset),Math.max(0,offset)+Math.max(1,Math.min(limit,200)));
     const participantUsers=sliced.map((participant:any)=>usersByPeer.get(Number(participant.user_id))).filter(Boolean);
-    return {participants:sliced,users:participantUsers,count:participants.length,admins,peerByUuid,usersByPeer,restrictions};
+    return {participants:sliced,users:participantUsers,count:participants.length,totalCount,admins,peerByUuid,usersByPeer,restrictions};
   }
 
   async getChatFull(chatId:unknown,override=false):Promise<any> {
@@ -194,7 +207,7 @@ export class HoviyatProfileManager {
     const visible=!record.participants_hidden||Boolean(selfAdmin);
     const result:any={
       _:'channelFull',id:numeric,about:String(record.description||''),
-      participants_count:(record.subscribers||[]).length,admins_count:(record.admins||[]).length+1,
+      participants_count:full.totalCount,admins_count:full.admins.size,
       kicked_count:full.restrictions.length,banned_count:full.restrictions.length,
       online_count:0,read_inbox_max_id:0,read_outbox_max_id:0,unread_count:0,
       slowmode_seconds:Number(record.slow_mode_seconds||0),
@@ -241,8 +254,13 @@ export class HoviyatProfileManager {
     const userPeer=Math.abs(Number(peerId));
     const userUuid=await this.users.getHoviyatUserUuid(userPeer);
     const record=await this.getRecord(ctx);
-    const memberUuids:string[]=ctx.chatType==='group'?(record.members||[]):(record.subscribers||[]);
-    if(!memberUuids.includes(userUuid)) throw Object.assign(new Error('USER_NOT_PARTICIPANT'),{type:'USER_NOT_PARTICIPANT'});
+    const {data:directory,error:directoryError}=await this.supabase.rpc('hoviyat_get_chat_member_directory',{
+      p_chat_type:ctx.chatType,p_chat_ids:[ctx.chatId]
+    });
+    if(directoryError) throw directoryError;
+    if(!(directory||[]).some((row:any)=>String(row.user_id)===userUuid)) {
+      throw Object.assign(new Error('USER_NOT_PARTICIPANT'),{type:'USER_NOT_PARTICIPANT'});
+    }
     const {admins,tags}=await this.metadata(ctx);
     const meta=admins.get(userUuid);
     return this.makeParticipant(ctx,userUuid,userPeer,meta,tags.get(userUuid)||'',seconds(record.created_at));
