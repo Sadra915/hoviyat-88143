@@ -26,6 +26,7 @@ type ChannelPostRow={
 type HoviyatMessageRow=ChatMessageRow|GroupMessageRow|ChannelPostRow;
 type IdentityRow={message_id:number|string;message_uuid:string;message_type:string};
 type PeerIdentityRow={entity_uuid:string;peer_id:number|string};
+type ReadMarkers={readInboxMaxId:number;readOutboxMaxId:number};
 
 function unixDate(value:string):number {
   const ms=Date.parse(value);
@@ -48,6 +49,7 @@ export class HoviyatMessagesManager {
   private realtimeRefreshTimers=new Map<number,ReturnType<typeof setTimeout>>();
   private realtimeRefreshInFlight=new Set<number>();
   private realtimeRefreshPending=new Set<number>();
+  private readMarkersByPeer=new Map<number,ReadMarkers>();
 
   constructor(
     private readonly supabase:SupabaseClient,
@@ -197,6 +199,30 @@ export class HoviyatMessagesManager {
     });
     if(error) throw error;
     return new Map((data||[]).map((row:IdentityRow)=>[row.message_uuid,Number(row.message_id)]));
+  }
+
+  private async refreshReadMarkers(peerId:number):Promise<ReadMarkers> {
+    const info=this.requireConversation(peerId);
+    if(info.kind==='system'||info.kind==='channel') {
+      const empty={readInboxMaxId:0,readOutboxMaxId:0};
+      this.readMarkersByPeer.set(peerId,empty);
+      return empty;
+    }
+    const {data,error}=await this.supabase.rpc('hoviyat_get_chat_read_markers',{p_peer_id:peerId});
+    if(error) throw error;
+    const row=(Array.isArray(data)?data[0]:data) as any;
+    const markers:ReadMarkers={
+      readInboxMaxId:Math.max(0,Number(row?.read_inbox_max_id||0)),
+      readOutboxMaxId:Math.max(0,Number(row?.read_outbox_max_id||0))
+    };
+    this.readMarkersByPeer.set(peerId,markers);
+    const dialog=this.dialogs.getDialogOnly(peerId);
+    if(dialog) {
+      dialog.read_inbox_max_id=markers.readInboxMaxId;
+      dialog.read_outbox_max_id=markers.readOutboxMaxId;
+      rootScope.dispatchEvent('dialogs_multiupdate',new Map([[peerId,{dialog}]]) as any);
+    }
+    return markers;
   }
 
   private async resolveSenderPeerIds(rows:HoviyatMessageRow[]):Promise<Map<string,number>> {
@@ -355,7 +381,7 @@ export class HoviyatMessagesManager {
     const pFlags:any={
       out:isOutgoing||undefined,
       is_outgoing:isOutgoing||undefined,
-      unread:undefined
+      unread:!isOutgoing&&this.readMarkersByPeer.get(peerId)?.readInboxMaxId!==undefined&&messageId>(this.readMarkersByPeer.get(peerId)?.readInboxMaxId||0)?true:undefined
     };
 
     if(row.type==='service') {
@@ -477,6 +503,7 @@ export class HoviyatMessagesManager {
       this.resolveMessageIds(peerId,rows),
       this.resolveSenderPeerIds(rows)
     ]);
+    await this.refreshReadMarkers(peerId);
     const result:number[]=[];
     for(const row of rows) {
       const messageId=messageIds.get(row.id);
@@ -622,16 +649,31 @@ export class HoviyatMessagesManager {
       const chatId=await this.getPrivateChatId(info.entityUuid);
       const {error}=await this.supabase.rpc('mark_chat_read',{p_chat_id:chatId});
       if(error) throw error;
+      await this.refreshReadMarkers(peerId);
     } else {
       const {error}=await this.supabase.rpc('mark_group_read',{p_group_id:info.entityUuid});
       if(error) throw error;
+      await this.refreshReadMarkers(peerId);
     }
   }
   async readMessages(peerId:number,_messageIds:number[]):Promise<void> {
     await this.readHistory({peerId});
   }
-  getInboxReadMaxId(_peerId:number):number { return 0; }
-  getReadMaxIdIfUnread(_peerId:number):number { return 0; }
+  getInboxReadMaxId(peerId:number):number {
+    return this.readMarkersByPeer.get(peerId)?.readInboxMaxId||0;
+  }
+  getReadMaxIdIfUnread(peerId:number):number {
+    const readMaxId=this.getInboxReadMaxId(peerId);
+    if(!readMaxId) return 0;
+    const messages=this.messagesByPeer.get(peerId);
+    if(!messages?.size) return 0;
+    let maxId=0;
+    let top:any;
+    for(const [id,message] of messages) {
+      if(id>maxId) { maxId=id; top=message; }
+    }
+    return !top?.pFlags?.out&&readMaxId<maxId?readMaxId:0;
+  }
   isDialogUnread(dialog:any):boolean { return Number(dialog?.unread_count||0)>0; }
   getDialogUnreadCount(dialog:any):number { return Number(dialog?.unread_count||0); }
   canEditMessage(message:Message.message):boolean {
