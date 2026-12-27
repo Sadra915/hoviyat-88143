@@ -13,6 +13,33 @@ function sanitizeFilename(name) {
   return cleaned.slice(-60) || "file";
 }
 
+const GROUP_SAFE_COLUMNS = "id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,last_sender_id,created_at,permissions,invite_code,rules,max_members,is_public,pinned_message_id,is_blocked,blocked_reason,blocked_at,username,is_forum,slow_mode_seconds,join_approval,content_protection,welcome_message,member_tags_enabled,admin_log_enabled,last_read,participants_hidden,pre_history_hidden,join_to_send,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,sticker_set,emoji_set,linked_channel_id,boosts_to_unblock_restrictions";
+
+async function attachGroupDirectory(rows) {
+  const list = rows || [];
+  if (!list.length) return [];
+  const { data, error } = await supabase.rpc("hoviyat_get_chat_member_directory", {
+    p_chat_type: "group", p_chat_ids: list.map(row => row.id),
+  });
+  if (error) throw error;
+  const byChat = new Map();
+  for (const item of data || []) {
+    const key = String(item.chat_id);
+    const bucket = byChat.get(key) || [];
+    bucket.push(item);
+    byChat.set(key, bucket);
+  }
+  return list.map(row => {
+    const directory = byChat.get(String(row.id)) || [];
+    return {
+      ...row,
+      members: directory.filter(item => item.user_id).map(item => item.user_id),
+      admins: directory.filter(item => item.user_id && (item.is_admin || item.is_owner)).map(item => item.user_id),
+      member_count: Number(directory[0]?.total_count || 0),
+    };
+  });
+}
+
 const DEFAULT_GROUP_PERMISSIONS = {
   send_messages: true, forward: true, media: true, stickers_gifs: true,
   links: true, view_members: true, add_users: true,
@@ -24,7 +51,7 @@ function mapGroup(row) {
     rules: row.rules || "", inviteCode: row.invite_code, maxMembers: row.max_members,
     isPublic: !!row.is_public, pinnedMessageId: row.pinned_message_id,
     photoURL: row.photo_url, permissions: { ...DEFAULT_GROUP_PERMISSIONS, ...(row.permissions || {}) },
-    ownerId: row.owner_id, admins: row.admins || [], members: row.members || [],
+    ownerId: row.owner_id, admins: row.admins || [], members: row.members || [], memberCount: Number(row.member_count ?? row.members?.length ?? 0),
     memberInfo: row.member_info || {}, unreadCounts: row.unread_counts || {},
     lastMessage: row.last_message, lastMessageAt: row.last_message_at,
     lastSenderId: row.last_sender_id, createdAt: row.created_at,
@@ -65,11 +92,11 @@ export async function joinGroupByCode(code) {
 
 /** جستجوی گروه‌های عمومی (قابل جستجو برای همه، حتی غیرعضو) */
 export async function searchPublicGroups(term) {
-  let q = supabase.from("groups").select("*").eq("is_public", true).limit(20);
+  let q = supabase.from("groups").select(GROUP_SAFE_COLUMNS).eq("is_public", true).limit(20);
   if (term) q = q.ilike("name", `%${term}%`);
   const { data, error } = await q;
   if (error) throw error;
-  return (data || []).map(mapGroup);
+  return (await attachGroupDirectory(data || [])).map(mapGroup);
 }
 
 export function watchMyGroups(callback) {
@@ -77,9 +104,16 @@ export function watchMyGroups(callback) {
   let stopped = false;
 
   async function refetch() {
-    const { data } = await supabase.from("groups")
-      .select("*").contains("members", [me.uid]).order("last_message_at", { ascending: false });
-    if (!stopped) callback((data || []).map(mapGroup));
+    const { data: membershipRows, error: membershipError } = await supabase.from("hoviyat_chat_memberships")
+      .select("chat_id").eq("chat_type", "group").eq("user_id", me.uid).is("left_at", null).limit(300);
+    if (membershipError) throw membershipError;
+    const ids = [...new Set((membershipRows || []).map(row => row.chat_id))];
+    const { data, error } = ids.length
+      ? await supabase.from("groups").select(GROUP_SAFE_COLUMNS).in("id", ids).eq("is_blocked", false).order("last_message_at", { ascending: false })
+      : { data: [], error: null };
+    if (error) throw error;
+    const enriched = await attachGroupDirectory(data || []);
+    if (!stopped) callback(enriched.map(mapGroup));
   }
 
   refetch();
@@ -192,8 +226,11 @@ export function isGroupAdmin(group) {
 }
 
 export async function getGroup(groupId) {
-  const { data } = await supabase.from("groups").select("*").eq("id", groupId).maybeSingle();
-  return data ? mapGroup(data) : null;
+  const { data, error } = await supabase.from("groups").select(GROUP_SAFE_COLUMNS).eq("id", groupId).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const [enriched] = await attachGroupDirectory([data]);
+  return mapGroup(enriched);
 }
 
 /** ویرایش نام/توضیحات گروه — فقط ادمین‌ها اجازه دارند (توسط تریگر _groups_guard در دیتابیس چک می‌شود) */
@@ -280,9 +317,9 @@ export async function updateGroupPhoto(groupId, file) {
 
 /** فقط برای پنل ادمین: همه‌ی گروه‌ها (نه فقط گروه‌هایی که خودش عضو است) */
 export async function adminListAllGroups() {
-  const { data, error } = await supabase.from("groups").select("*").order("created_at", { ascending: false }).limit(200);
+  const { data, error } = await supabase.from("groups").select(GROUP_SAFE_COLUMNS).order("created_at", { ascending: false }).limit(200);
   if (error) throw error;
-  return (data || []).map(mapGroup);
+  return (await attachGroupDirectory(data || [])).map(mapGroup);
 }
 
 /** مسدود/آزاد کردن یک گروه — فقط ادمین (چک واقعی سمت سرور در تابع RPC است) */
