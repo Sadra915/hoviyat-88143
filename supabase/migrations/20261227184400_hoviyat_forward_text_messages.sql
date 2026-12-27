@@ -119,9 +119,10 @@ begin
       where m.id=v_message_id and m.group_id=v_source_entity and m.deleted_at is null
         and (m.expires_at is null or m.expires_at>now()) and m.type='text';
     else
-      select m.sender_id,coalesce(p.display_name,'مدیر کانال'),m.body,m.created_at
+      select m.sender_id,coalesce(nullif(c.name,''),nullif(p.display_name,''),nullif(p.username,''),'کانال'),m.body,m.created_at
         into v_sender,v_sender_name,v_body,v_source_created
       from public.channel_posts m
+      join public.channels c on c.id=m.channel_id
       left join public.profiles p on p.id=m.sender_id
       where m.id=v_message_id and m.channel_id=v_source_entity and m.deleted_at is null
         and (m.expires_at is null or m.expires_at>now()) and m.type='text';
@@ -143,7 +144,7 @@ begin
         forwarded_from_message_id=v_message_id,
         forwarded_from_sender_id=v_sender,
         forwarded_from_sender_name=v_sender_name,
-        forwarded_at=now()
+        forwarded_at=v_source_created
       where id=v_new_id and chat_id=v_target_id;
       perform set_config('app.hoviyat_server_write','',true);
     elsif v_target_type='group' then
