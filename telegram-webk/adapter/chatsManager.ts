@@ -245,8 +245,14 @@ export class HoviyatChatsManager {
   }
 
   async setBoostsToUnblockRestrictions(chatId:unknown,boosts?:number):Promise<void> {
+    const ctx=this.context(chatId);
+    if(ctx.chatType!=='channel') throw new Error('HOVIYAT_BOOST_RESTRICTION_ONLY_FOR_CHANNELS');
     const count=Math.max(0,Math.min(100000,Math.floor(Number(boosts||0))));
-    await this.updateSettings(chatId,{boosts_to_unblock_restrictions:count});
+    const {error}=await this.supabase.rpc('hoviyat_set_channel_boost_restriction_threshold',{
+      p_channel_id:ctx.chatId,p_boosts:count
+    });
+    if(error) throw error;
+    await this.refresh();
   }
 
   async setDiscussionGroup(chatId:unknown,groupPeerId:unknown):Promise<void> {
