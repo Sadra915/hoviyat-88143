@@ -114,7 +114,10 @@ export class HoviyatChatsManager {
     const restricted=Array.isArray(chat.hoviyat_restricted_actions)?chat.hoviyat_restricted_actions:[];
     if(action) {
       const aliases:Record<string,string>={send_plain:'send_messages',send_files:'send_media',send_photos:'send_media',send_videos:'send_media',send_documents:'send_media',send_voice:'send_media',send_stickers:'send_media',send_gifs:'send_media'};
-      return restricted.includes(aliases[action]||action);
+      const canonical=aliases[action]||action;
+      if(!this.isSendRight(canonical)) return false;
+      // Explicit per-member restrictions and permanent bans are never bypassed by boosts.
+      return !restricted.includes(canonical);
     }
     return true;
   }
@@ -604,7 +607,7 @@ export class HoviyatChatsManager {
       if(!chat) continue;
       const isDiscussionGroup=chat._==='chat'||(chat._==='channel'&&Boolean(chat.pFlags?.megagroup));
       if(!isDiscussionGroup||!this.dialogs.isDialogMember(peerId)) continue;
-      if(!this.hasRights(peerId,'change_info')) continue;
+      if(!this.dialogs.hasRights(Math.abs(peerId),'change_info')) continue;
       seen.add(Math.abs(peerId));
       candidates.push(chat);
     }
