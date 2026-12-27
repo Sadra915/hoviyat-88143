@@ -196,6 +196,13 @@ function fieldTextarea(label:string,name:string,wide=true):HTMLLabelElement {
   wrapper.append(caption,input);
   return wrapper;
 }
+function fieldCheckbox(label:string,name:string):HTMLLabelElement {
+  const wrapper=node('label','hv-news-field');
+  const caption=node('span');caption.textContent=label;
+  const input=node('input');input.name=name;input.type='checkbox';input.style.width='auto';
+  wrapper.append(input,caption);
+  return wrapper;
+}
 function inputValue(form:HTMLFormElement,name:string):string {
   const value=new FormData(form).get(name);
   return typeof value==='string'?value.trim():'';
@@ -302,9 +309,12 @@ export async function openHoviyatNewsCenter():Promise<void> {
     const rightsField=fieldSelect('وضعیت حقوق محتوا','rights_status',[['original','محتوای مستقل هویت'],['licensed','دارای مجوز انتشار'],['summary_only','خلاصه مستقل با منبع']]);
     const sourceName=fieldInput('نام منبع (در صورت استفاده)','source_name');
     const sourceUrl=fieldInput('پیوند منبع','source_url','url');
+    const sourcePublished=fieldInput('تاریخ انتشار منبع','source_published_at','datetime-local');
     const attribution=fieldInput('متن اعتبار/ذکر منبع','attribution');
     const appVersion=fieldInput('نسخهٔ برنامه (اختیاری)','app_version');
     const scheduled=fieldInput('زمان انتشار','scheduled_at','datetime-local',true);
+    const pinnedField=fieldCheckbox('سنجاق در بالای فهرست','is_pinned');
+    const featuredField=fieldCheckbox('مطلب ویژه','is_featured');
     const upload=node('label','hv-news-field wide');
     const uploadTitle=node('span');uploadTitle.textContent='پیوست رسانه (تصویر، MP4 یا PDF؛ حداکثر ۱۰۰ مگابایت برای هر فایل)';
     const fileInput=node('input');fileInput.type='file';fileInput.multiple=true;fileInput.accept='image/jpeg,image/png,image/webp,image/gif,video/mp4,application/pdf';
@@ -314,7 +324,7 @@ export async function openHoviyatNewsCenter():Promise<void> {
     const save=button('ذخیره مطلب',()=>form.requestSubmit());
     const clear=button('مطلب جدید',()=>{form.reset();postId.value='';},'hv-news-button secondary');
     actions.append(save,clear);
-    form.append(postId,titleField,slugField,summaryField,categoryField,statusField,rightsField,sourceName,sourceUrl,attribution,appVersion,scheduled,bodyField,upload);
+    form.append(postId,titleField,slugField,summaryField,categoryField,statusField,rightsField,sourceName,sourceUrl,sourcePublished,attribution,appVersion,scheduled,pinnedField,featuredField,bodyField,upload);
     panel.append(returnButton,heading,form,actions,statusText);
     const list=node('div','hv-news-admin-list');
     panel.append(list);
@@ -322,13 +332,15 @@ export async function openHoviyatNewsCenter():Promise<void> {
 
     const populate=(post:any)=>{
       postId.value=String(post.id||'');
-      for(const name of ['title','slug','summary','body_md','category','status','rights_status','source_name','source_url','attribution','app_version','scheduled_at']) {
+      for(const name of ['title','slug','summary','body_md','category','status','rights_status','source_name','source_url','source_published_at','attribution','app_version','scheduled_at']) {
         const input=form.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement|null;
         if(!input)continue;
         let value=post[name]??'';
-        if(name==='scheduled_at'&&value)value=new Date(value).toISOString().slice(0,16);
+        if((name==='scheduled_at'||name==='source_published_at')&&value)value=new Date(value).toISOString().slice(0,16);
         input.value=String(value);
       }
+      (form.elements.namedItem('is_pinned') as HTMLInputElement).checked=Boolean(post.is_pinned);
+      (form.elements.namedItem('is_featured') as HTMLInputElement).checked=Boolean(post.is_featured);
     };
     async function refreshAdminList():Promise<void>{
       const {data,error}=await hoviyatSupabase.rpc('hoviyat_admin_list_news_posts',{p_status:null,p_limit:100});
@@ -352,8 +364,11 @@ export async function openHoviyatNewsCenter():Promise<void> {
           rights_status:inputValue(form,'rights_status'),
           source_name:inputValue(form,'source_name')||null,
           source_url:inputValue(form,'source_url')||null,
+          source_published_at:inputValue(form,'source_published_at')?new Date(inputValue(form,'source_published_at')).toISOString():null,
           attribution:inputValue(form,'attribution')||null,
           app_version:inputValue(form,'app_version')||null,
+          is_pinned:(form.elements.namedItem('is_pinned') as HTMLInputElement).checked,
+          is_featured:(form.elements.namedItem('is_featured') as HTMLInputElement).checked,
           scheduled_at:inputValue(form,'scheduled_at')?new Date(inputValue(form,'scheduled_at')).toISOString():null
         };
         const {data:result,error}=await hoviyatSupabase.rpc('hoviyat_admin_upsert_news_post',{
