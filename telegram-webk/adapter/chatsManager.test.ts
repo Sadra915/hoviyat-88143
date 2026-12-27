@@ -59,7 +59,7 @@ describe('HOVIYAT native group/channel management adapter',()=>{
       getHoviyatUserUuid:vi.fn(async()=>targetUuid),
       getApiUsers:vi.fn(async(ids:number[])=>ids.map(id=>({id,first_name:'Added'})))
     };
-    rpc.mockImplementation(async(name:string,args:any)=>{
+    (rpc as any).mockImplementation(async(name:string,args:any):Promise<any>=>{
       if(name==='hoviyat_add_chat_members') return {data:{ok:true,added_user_ids:[targetUuid],added_count:1},error:null};
       if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:targetUuid,peer_id:303}],error:null};
       return {data:{ok:true,name,args},error:null};
