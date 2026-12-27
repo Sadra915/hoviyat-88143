@@ -85,7 +85,7 @@ describe('HOVIYAT native group/channel management adapter',()=>{
     const groups=manager.getGroupsForDiscussion();
 
     expect(groups.map((chat:any)=>chat.title)).toEqual(['Discussion group']);
-    expect(dialogs.hasRights).toHaveBeenCalledWith(-202,'change_info');
+    expect(dialogs.hasRights).toHaveBeenCalledWith(202,'change_info');
   });
 
   it('resolves public channel state from its persisted username',()=>{
