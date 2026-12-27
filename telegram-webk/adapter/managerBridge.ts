@@ -9,6 +9,8 @@ import {HoviyatPrivacyManager} from './privacyManager';
 import {HoviyatAccountManager} from './accountManager';
 import {HoviyatThemesManager} from './themesManager';
 import {HoviyatEconomyManager} from './economyManager';
+import {HoviyatChatsManager} from './chatsManager';
+import {HoviyatChatInvitesManager} from './chatInvitesManager';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
   readonly code='HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
@@ -33,7 +35,15 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'readHistory','readMessages','getInboxReadMaxId','getReadMaxIdIfUnread',
     'isDialogUnread','getDialogUnreadCount','canEditMessage','canDeleteMessage'
   ],
-  appChatsManager:['getChat','isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights','canManageDirectMessages'],
+  appChatsManager:[
+    'getChat','isBroadcast','isChannel','isForum','isMegagroup','isInChat','hasRights','canManageDirectMessages',
+    'editTitle','editAbout','updateUsername','makeChannelPrivate','editChatDefaultBannedRights','editAdmin',
+    'editBanned','clearChannelParticipantBannedRights','kickFromChannel','kickFromChat','deleteChatUser',
+    'editParticipantRank','setChatAvailableReactions','updateChannelPaidMessagesPrice',
+    'toggleParticipantsHidden','togglePreHistoryHidden','toggleSignatures','toggleJoinToSend','toggleJoinRequest',
+    'toggleForum','toggleAntiSpam','toggleViewForumAsMessages','toggleAutotranslation','setGroupStickerSet',
+    'toggleSlowMode','toggleNoForwards','setDiscussionGroup','hideChatJoinRequest','hideAllChatJoinRequests'
+  ],
   appReactionsManager:[
     'sendReaction','getAvailableReactions','getActiveAvailableReactions','getAvailableReactionsForPeer',
     'getAvailableReactionsByMessage','getQuickReaction','getReactionCached','getReaction',
@@ -98,6 +108,12 @@ export const HOVIYAT_APP_BOOST_METHODS=[
   'saveBoost','saveBoosts','getBoostsList','getMyBoosts','getBoostsStatus','applyBoost'
 ] as const;
 
+export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
+  'exportChatInvite','checkChatInvite','importChatInvite','getExportedChatInvites',
+  'editExportedChatInvite','deleteRevokedExportedChatInvites','deleteExportedChatInvite',
+  'getAdminsWithInvites','getChatInviteImporters'
+] as const;
+
 export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams'] as const;
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
@@ -109,6 +125,8 @@ const privacyManager=new HoviyatPrivacyManager(hoviyatSupabase);
 const accountManager=new HoviyatAccountManager(hoviyatSupabase);
 const themesManager=new HoviyatThemesManager(hoviyatSupabase);
 const economyManager=new HoviyatEconomyManager(hoviyatSupabase);
+const chatsManager=new HoviyatChatsManager(hoviyatSupabase,dialogsManager,usersManager);
+const chatInvitesManager=new HoviyatChatInvitesManager(hoviyatSupabase,dialogsManager,usersManager);
 const methodSets=new Map<string,Set<string>>([
   ...Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)] as [string,Set<string>]),
   ['appPrivacyManager',new Set<string>(HOVIYAT_APP_PRIVACY_METHODS)],
@@ -117,6 +135,7 @@ const methodSets=new Map<string,Set<string>>([
   ['appPaymentsManager',new Set<string>(HOVIYAT_APP_PAYMENT_METHODS)],
   ['appGiftsManager',new Set<string>(HOVIYAT_APP_GIFT_METHODS)],
   ['appBoostsManager',new Set<string>(HOVIYAT_APP_BOOST_METHODS)],
+  ['appChatInvitesManager',new Set<string>(HOVIYAT_APP_CHAT_INVITE_METHODS)],
   ['apiManager',new Set<string>(HOVIYAT_APP_API_METHODS)]
 ]);
 const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
@@ -151,6 +170,11 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
     return await method.apply(economyManager,args);
   }
+  if(managerName==='appChatInvitesManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(chatInvitesManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(chatInvitesManager,args);
+  }
   if(managerName==='rootScope' && methodName==='getPremium'){
     const {data,error}=await hoviyatSupabase.rpc('get_my_economy');
     if(error) throw error;
@@ -174,15 +198,9 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
       return await method.apply(messagesManager,args);
     }
     if(managerName==='appChatsManager'){
-      const chatId=Number(args[0]);
-      if(methodName==='getChat') return dialogsManager.getChat(chatId);
-      if(methodName==='isBroadcast') return dialogsManager.isBroadcast(chatId);
-      if(methodName==='isChannel') return dialogsManager.isChannel(chatId);
-      if(methodName==='isForum') return dialogsManager.isForum(chatId);
-      if(methodName==='isMegagroup') return dialogsManager.isMegagroup(chatId);
-      if(methodName==='isInChat') return dialogsManager.isInChat(chatId,args[1]===undefined?undefined:Number(args[1]));
-      if(methodName==='hasRights') return dialogsManager.hasRights(chatId,String(args[1]||''));
-      if(methodName==='canManageDirectMessages') return false;
+      const method=(chatsManager as any)[methodName];
+      if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+      return await method.apply(chatsManager,args);
     }
     if(managerName==='appPeersManager'){
       const value=args[0] as any;
