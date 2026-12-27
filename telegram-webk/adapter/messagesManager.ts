@@ -774,11 +774,14 @@ export class HoviyatMessagesManager {
     if(info.kind==='channel'&&type==='voice') throw new Error('HOVIYAT_CHANNEL_VOICE_NOT_SUPPORTED');
     if(info.kind==='channel'&&type==='sticker') throw new Error('HOVIYAT_CHANNEL_STICKER_NOT_SUPPORTED');
 
-    const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
-    const bucket=this.getMediaBucket(info.kind);
+    const {uuid:selfUuid}=await this.getSelf();
+    const storageKind=info.kind==='user'?'chat':info.kind;
+    if(storageKind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
+    const conversationKey=info.kind==='user'?await this.getPrivateChatId(info.entityUuid):info.entityUuid;
+    const bucket=this.getMediaBucket(storageKind as 'chat'|'group'|'channel');
     const originalName=(file as File).name||'media';
     const safeName=originalName.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-80)||'media';
-    const objectPath=info.entityUuid+'/'+selfUuid+'/'+crypto.randomUUID()+'-'+safeName;
+    const objectPath=conversationKey+'/'+selfUuid+'/'+crypto.randomUUID()+'-'+safeName;
     const contentType=mime||'application/octet-stream';
     const storage=this.supabase.storage.from(bucket);
     const {error:uploadError}=await storage.upload(objectPath,file,{
@@ -798,12 +801,11 @@ export class HoviyatMessagesManager {
       let rpcName:string;
       let rpcArgs:Record<string,unknown>;
       if(info.kind==='user') {
-        const chatId=await this.getPrivateChatId(info.entityUuid);
         rpcName='send_chat_message';
         rpcArgs={
-          p_chat_id:chatId,p_type:type,p_body:caption||null,p_media_url:mediaUrl,
+          p_chat_id:conversationKey,p_type:type,p_body:caption||null,p_media_url:mediaUrl,
           p_duration:Number(options?.duration)||null,
-          p_waveform:Array.isArray(options?.waveform)?options.waveform:[],
+          p_waveform:options?.waveform?Array.from(options.waveform as ArrayLike<number>):[],
           p_reply_to:replyUuid||null
         };
       } else if(info.kind==='group') {
@@ -831,9 +833,6 @@ export class HoviyatMessagesManager {
 
     await this.getHistory({peerId:Number(options?.peerId),limit:100});
     rootScope.dispatchEvent('history_reload',Number(options?.peerId) as any);
-    if(info.kind!=='channel') {
-      void selfPeerId;
-    }
   }
 
   async sendFile(options:any):Promise<void> {

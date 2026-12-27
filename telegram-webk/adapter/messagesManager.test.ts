@@ -273,13 +273,28 @@ describe('HOVIYAT Supabase messages manager',()=>{
     }));
   });
 
-  it('creates signed URLs only for the correct private conversation media path',async()=>{
-    const {client,createSignedUrls}=makeBackend();
+  it('signs private chat media and exposes the signed URL to the original message renderer',async()=>{
+    const {client,rpc,createSignedUrls}=makeBackend();
+    const base=rpc.getMockImplementation()!;
+    const objectPath='chat-uuid-1/'+SELF_UUID+'/media.png';
+    rpc.mockImplementation(async(name:string,args:any)=>{
+      if(name==='get_hoviyat_messages') {
+        return {data:[{
+          id:MESSAGE_UUID,sender_id:SELF_UUID,type:'image',body:'',media_url:'storage://chat-media/'+objectPath,
+          duration:null,waveform:[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',reply_to:null,edited_at:null
+        }],error:null};
+      }
+      return base(name,args);
+    });
     const users=new HoviyatUsersManager(client);
     const manager=new HoviyatMessagesManager(client,users,makeDialogs());
     await manager.getHistory({peerId:42,limit:20});
+    const message=manager.getMessageByPeer(42,100)!;
 
-    expect(createSignedUrls).toHaveBeenCalledWith([],3600);
+    expect(createSignedUrls).toHaveBeenCalledWith([objectPath],3600);
+    expect((message.media as any).hoviyat_media_url).toBe('https://signed.hoviyat.invalid/'+encodeURIComponent(objectPath));
+    expect((message.media as any).hoviyat_media_type).toBe('image');
+    expect((message as any).hoviyat_media_storage_path).toBe('storage://chat-media/'+objectPath);
   });
 
   it('fails closed when the UI passes a remote document instead of owned media bytes',async()=>{
