@@ -51,4 +51,18 @@ describe('HOVIYAT dialog folders and pin order',()=>{
       unreadUnmutedCount:2,unreadCount:2,unreadMentionsCount:0
     });
   });
+
+  it('honours granular Supabase administrator rights instead of treating every admin as all-powerful',()=>{
+    const internals=manager as any;
+    internals.currentUid='admin-uuid';
+    internals.membersByChatId.set(7,new Set(['owner-uuid','admin-uuid']));
+    internals.adminsByChatId.set(7,new Set(['admin-uuid']));
+    internals.ownersByChatId.set(7,'owner-uuid');
+    internals.adminRightsByChatId.set(7,{change_info:true,invite_users:true,change_permissions:false,ban_users:false});
+
+    expect(manager.hasRights(7,'change_info')).toBe(true);
+    expect(manager.hasRights(7,'invite_users')).toBe(true);
+    expect(manager.hasRights(7,'change_permissions')).toBe(false);
+    expect(manager.hasRights(7,'ban_users')).toBe(false);
+  });
 });
