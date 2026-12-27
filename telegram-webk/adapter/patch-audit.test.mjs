@@ -52,8 +52,6 @@ const messageIdentityFix=repoRead('supabase/migrations/20261227183100_hoviyat_me
 assert.ok(readMarkerRpc.includes('read_inbox_max_id')&&readMarkerRpc.includes('read_outbox_max_id')&&readMarkerRpc.includes('hoviyat_message_identity_map'),'read cursors must be derived from persisted timestamps and native message ID mappings');
 assert.ok(readMarkerEvents.includes('hoviyat_read_marker_events')&&readMarkerEvents.includes('hoviyat_can_read_read_marker_event'),'read receipt invalidations must be minimal and membership-authorized');
 assert.ok(messageIdentityFix.includes('on conflict on constraint hoviyat_message_identity_entity_uuid_key'),'message ID resolver must use its named unique constraint to avoid PL/pgSQL output variable ambiguity');
-assert.ok(messageAdapter.includes('hoviyat_get_chat_read_markers')&&messageAdapter.includes('hoviyat_read_marker_events'),'native messages adapter must load and refresh inbox/outbox markers through Supabase');
-assert.ok(!messageAdapter.includes('getInboxReadMaxId(_peerId:number):number { return 0; }')&&!messageAdapter.includes('getReadMaxIdIfUnread(_peerId:number):number { return 0; }'),'message read marker manager methods must not remain hardcoded zero stubs');
 
 
 
@@ -97,6 +95,8 @@ const avatar=read('src/components/avatarNew.tsx');
 const authGate=read('src/hoviyat/authGate.ts');
 const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
+assert.ok(messageAdapter.includes('hoviyat_get_chat_read_markers')&&messageAdapter.includes('hoviyat_read_marker_events'),'native messages adapter must load and refresh inbox/outbox markers through Supabase');
+assert.ok(!messageAdapter.includes('getInboxReadMaxId(_peerId:number):number { return 0; }')&&!messageAdapter.includes('getReadMaxIdIfUnread(_peerId:number):number { return 0; }'),'message read marker manager methods must not remain hardcoded zero stubs');
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
 assert.ok(topbar.includes('export type TopbarPlates')&&topbar.includes('export function createTopbarPlates'),'topbar module must remain intact after ad removal');
 const reportAd=read('src/components/popups/reportAd.tsx');
