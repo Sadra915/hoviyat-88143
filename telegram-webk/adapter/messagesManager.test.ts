@@ -133,6 +133,15 @@ describe('HOVIYAT Supabase messages manager',()=>{
     });
   });
 
+  it('fails closed for scheduled media rather than sending it immediately',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    await expect(manager.sendMedia({
+      peerId:42,scheduleDate:Math.floor(Date.now()/1000)+3600,media:{}
+    } as any)).rejects.toThrow('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET');
+    expect(rpc).not.toHaveBeenCalledWith('send_chat_media',expect.anything());
+  });
+
   it('queues scheduled text in Supabase without sending it immediately',async()=>{
     const {client,rpc}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
