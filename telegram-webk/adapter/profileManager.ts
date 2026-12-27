@@ -190,6 +190,7 @@ export class HoviyatProfileManager {
     ]);
     const self=await this.users.getSelf();
     const selfUuid=await this.users.getHoviyatUserUuid(self.id);
+    const selfAdmin=full.admins.get(selfUuid);
     const visible=!record.participants_hidden||Boolean(selfAdmin);
     const result:any={
       _:'channelFull',id:numeric,about:String(record.description||''),
