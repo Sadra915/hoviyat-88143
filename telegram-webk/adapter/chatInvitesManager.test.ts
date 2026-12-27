@@ -30,7 +30,8 @@ function makeBackend() {
     getConversationInfo:vi.fn((peerId:number)=>peerId===-101
       ? {kind:'channel',entityUuid:GROUP_UUID}
       : peerId===-202?{kind:'group',entityUuid:GROUP_UUID}:undefined),
-    refreshFromSupabase:vi.fn(async()=>undefined)
+    refreshFromSupabase:vi.fn(async()=>undefined),
+    saveApiChat:vi.fn()
   };
   const users:any={
     getSelf:vi.fn(async()=>({id:42})),
@@ -76,9 +77,10 @@ describe('HOVIYAT invite links and membership requests adapter',()=>{
     const invite:any=await manager.checkChatInvite('a'.repeat(48));
 
     expect(rpc).toHaveBeenCalledWith('hoviyat_preview_chat_invite',{p_token:'a'.repeat(48)});
-    expect(invite._).toBe('chatInvite');
+    expect(invite._).toBe('chatInvitePeek');
     expect(invite.chat._).toBe('chat');
     expect(invite.chat.id).toBe(202);
+    expect(dialogs.saveApiChat).toHaveBeenCalledWith(expect.objectContaining({hoviyat_entity_uuid:GROUP_UUID}));
     expect(invite.pFlags.request_needed).toBe(true);
   });
 
