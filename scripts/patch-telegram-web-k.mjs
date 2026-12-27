@@ -131,7 +131,21 @@ patch('src/lib/apiManagerProxy.ts', 'no Telegram worker/service-worker/crypto-wo
   return source;
 });
 
-patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restoration', (source) => {
+patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup diagnostics', (source) => {
+  const bootStartMarker = "/* false &&  */document.addEventListener('DOMContentLoaded', async() => {\\n  const perf = performance.now();";
+  if(!source.includes(bootStartMarker)) throw new Error('DOMContentLoaded startup marker missing.');
+  source = source.replace(bootStartMarker, [
+    "/* false &&  */document.addEventListener('DOMContentLoaded', async() => {",
+    "  const perf = performance.now();",
+    "  const markHoviyatStage = (stage: string) => {",
+    "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "      (window as any).__hoviyatBootStage = stage;",
+    "      console.info('[HOVIYAT_BOOT]', stage);",
+    "      window.dispatchEvent(new CustomEvent('hoviyat:boot-stage', {detail: stage}));",
+    "    }",
+    "  };",
+    "  markHoviyatStage('dom-ready');"
+  ].join('\\n'));
   const rootMarker = [
     "  setHotReloadGuardLoader(() => import('./pages/bootstrapIm').then(({importAppTopLevel}) => importAppTopLevel()));",
     "",
@@ -142,12 +156,15 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
     "  const isHoviyatMode = import.meta.env.VITE_HOVIYAT_MODE === 'true';",
     "  if(isHoviyatMode) {",
     "    const {ensureHoviyatAuthenticated} = await import('./hoviyat/authGate');",
+    "    markHoviyatStage('auth-starting');",
     "    if(!await ensureHoviyatAuthenticated()) return;",
+    "    markHoviyatStage('auth-ready');",
     "  }",
     "",
     "  setHotReloadGuardLoader(() => import('./pages/bootstrapIm').then(({importAppTopLevel}) => importAppTopLevel()));",
     "",
     "  rootScope.managers = getProxiedManagers();",
+    "  markHoviyatStage('manager-bridge-ready');",
     "  if(!isHoviyatMode) await checkLastActiveAccountFromTMe();"
   ].join('\n');
   if(!source.includes(rootMarker)) throw new Error('Main app account bootstrap anchor changed upstream.');
@@ -187,6 +204,10 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
   if(!source.includes(instanceMarker)) throw new Error('Telegram single-instance bootstrap anchor changed upstream.');
   source = source.replace(instanceMarker, instanceReplacement);
 
+  const stateLoadedMarker = "  const allStates = await apiManagerProxy.loadAllStates();";
+  if(!source.includes(stateLoadedMarker)) throw new Error('Workerless HOVIYAT state-load marker missing.');
+  source = source.replace(stateLoadedMarker, stateLoadedMarker + "\\n  markHoviyatStage('state-loaded');");
+
   const authImportAssignment = "authState = {_: 'authStateSignImport', data}";
   if(!source.includes(authImportAssignment)) throw new Error('Auth import state assignment anchor changed upstream.');
   source = source.replace(authImportAssignment, "authState = {_: 'authStateSignImport', data} as typeof authState");
@@ -207,6 +228,18 @@ patch('src/index.ts', 'Supabase auth bootstrap without Telegram account restorat
   ].join('\n');
   if(!source.includes(langMarker)) throw new Error('Telegram language refresh anchor changed upstream.');
   source = source.replace(langMarker, langReplacement);
+
+  const languageReadyMarker = "  const langPack = await I18n.getCacheLangPackAndApply();";
+  if(!source.includes(languageReadyMarker)) throw new Error('HOVIYAT language readiness marker missing.');
+  source = source.replace(languageReadyMarker, languageReadyMarker + "\\n  markHoviyatStage('language-ready');");
+
+  const authMountMarker = "      openAccount: (accountNumber) => changeAccount(accountNumber)\\n    });";
+  if(!source.includes(authMountMarker)) throw new Error('HOVIYAT auth mount completion marker missing.');
+  source = source.replace(authMountMarker, authMountMarker + "\\n    markHoviyatStage('ui-mounted');");
+
+  if(!source.includes("await bootstrapIm();")) throw new Error('HOVIYAT chat UI mount marker missing.');
+  source = source.replaceAll("await bootstrapIm();", "await bootstrapIm();\\n      markHoviyatStage('ui-mounted');");
+
   return source;
 });
 
@@ -305,7 +338,30 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
   source = source.replace('href="assets/img/favicon-32x32.png?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
   source = source.replace('href="assets/img/favicon.ico?v=jw3mK7G9Ry"', 'href="assets/img/hoviyat-logo.svg"');
   source = source.replace('<link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=jw3mK7G9Ry">', '<link rel="apple-touch-icon" sizes="180x180" href="assets/img/hoviyat-logo.svg">');
-  source = source.replace('</head>', '<style id="hoviyat-brand-theme">:root{--primary-color:#f47721;--primary-color-rgb:244,119,33;--link-color:#f47721;--brand-color:#f47721}.hoviyat-service-avatar{width:100%;height:100%;object-fit:contain;background:#f47721;border-radius:50%;padding:10%;box-sizing:border-box}</style>' + String.fromCharCode(10) + '  </head>');
+  const startupGuard = [
+    '<script id="hoviyat-startup-guard">',
+    '(function(){',
+    "var stage='html-ready';",
+    "function show(kind,detail){",
+    "if(document.getElementById('hoviyat-startup-failure'))return;",
+    "var panel=document.createElement('section');panel.id='hoviyat-startup-failure';panel.setAttribute('role','alert');",
+    "panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:22px;background:#17162b;color:#fff;font-family:system-ui,sans-serif;box-sizing:border-box';",
+    "var card=document.createElement('div');card.style.cssText='width:min(100%,440px);padding:24px;border-radius:18px;background:#25223c;border:1px solid #ffffff22;box-shadow:0 16px 48px #0006;direction:rtl;text-align:right';",
+    "var title=document.createElement('h2');title.textContent='هویت کامل اجرا نشد';title.style.cssText='margin:0 0 12px;font-size:20px';",
+    "var message=document.createElement('p');message.textContent='برنامه در مرحله راه‌اندازی متوقف شده است. جزئیات خطا برای عیب‌یابی ثبت شده‌اند.';message.style.cssText='line-height:1.9;margin:0 0 10px';",
+    "var detailNode=document.createElement('pre');detailNode.textContent='مرحله: '+(window.__hoviyatBootStage||stage)+'\\n'+kind+'\\n'+String(detail||'بدون جزئیات');detailNode.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;background:#100f20;padding:12px;border-radius:10px;font:12px/1.6 monospace;max-height:34vh;overflow:auto';",
+    "var retry=document.createElement('button');retry.type='button';retry.textContent='تلاش دوباره';retry.style.cssText='border:0;border-radius:10px;padding:12px 20px;background:#f47721;color:white;font-size:15px;font-weight:700;margin-top:12px';retry.addEventListener('click',function(){window.location.reload();});",
+    "card.append(title,message,detailNode,retry);panel.append(card);document.body.append(panel);",
+    "console.error('[HOVIYAT_STARTUP_FAILURE]',kind,detail,window.__hoviyatBootStage||stage);",
+    "}",
+    "window.addEventListener('hoviyat:boot-stage',function(event){stage=String(event.detail||stage);if(stage==='ui-mounted'){document.getElementById('hoviyat-startup-failure')?.remove();}});",
+    "window.addEventListener('error',function(event){show('JavaScript',String(event.message||'Script error')+' '+String(event.filename||'')+':'+String(event.lineno||''));});",
+    "window.addEventListener('unhandledrejection',function(event){var reason=event.reason;show('Promise',reason&&reason.stack||reason&&reason.message||reason);});",
+    "window.setTimeout(function(){if((window.__hoviyatBootStage||'')!=='ui-mounted')show('Startup timeout','رابط اصلی تا ۳۵ ثانیه mount نشد. مرحله آخر: '+(window.__hoviyatBootStage||stage));},35000);",
+    '})();',
+    '</script>'
+  ].join(String.fromCharCode(10));
+  source = source.replace('</head>', '<style id="hoviyat-brand-theme">:root{--primary-color:#f47721;--primary-color-rgb:244,119,33;--link-color:#f47721;--brand-color:#f47721}.hoviyat-service-avatar{width:100%;height:100%;object-fit:contain;background:#f47721;border-radius:50%;padding:10%;box-sizing:border-box}</style>' + startupGuard + String.fromCharCode(10) + '  </head>');
   return source;
 });
 
