@@ -170,30 +170,37 @@ export class HoviyatChatsManager {
     return Boolean(chat?._==='chat'||(chat?._==='channel'&&chat.pFlags?.megagroup));
   }
   async getAdminedPublicChannels(_params?:any):Promise<any[]> {
-    const {data:auth,error:authError}=await this.supabase.auth.getUser();
-    if(authError) throw authError;
-    const uid=auth.user?.id;
-    if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
-    const [owned,admined]=await Promise.all([
-      this.supabase.from('channels').select('*').eq('is_public',true).eq('owner_id',uid),
-      this.supabase.from('channels').select('*').eq('is_public',true).contains('admins',[uid])
-    ]);
-    if(owned.error) throw owned.error;
-    if(admined.error) throw admined.error;
-    const rows=[...(owned.data||[]),...(admined.data||[])];
-    const unique=[...new Map(rows.map((row:any)=>[String(row.id),row])).values()];
-    if(!unique.length) return [];
-    const {data:mapped,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
-      p_entity_type:'channel',p_entity_ids:unique.map((row:any)=>String(row.id))
+    const {data:admined,error:adminError}=await this.supabase.rpc('hoviyat_get_my_admined_chat_ids',{
+      p_chat_type:'channel'
     });
+    if(adminError) throw adminError;
+    const entityIds=[...new Set((admined||[]).map((row:any)=>String(row.chat_id)))];
+    if(!entityIds.length) return [];
+    const {data:rows,error}=await this.supabase.from('channels')
+      .select('id,name,description,photo_url,owner_id,is_public,verified,username,last_message_at')
+      .in('id',entityIds).eq('is_public',true);
     if(error) throw error;
-    const ids=new Map((mapped||[]).map((row:any)=>[String(row.entity_uuid),Number(row.peer_id)]));
-    const chats=unique.map((row:any)=>{
+    const unique=(rows||[]) as any[];
+    if(!unique.length) return [];
+    const [mapped,directory]=await Promise.all([
+      this.supabase.rpc('resolve_hoviyat_peer_ids',{
+        p_entity_type:'channel',p_entity_ids:unique.map(row=>String(row.id))
+      }),
+      this.supabase.rpc('hoviyat_get_chat_member_directory',{
+        p_chat_type:'channel',p_chat_ids:unique.map(row=>String(row.id))
+      })
+    ]);
+    if(mapped.error) throw mapped.error;
+    if(directory.error) throw directory.error;
+    const ids=new Map((mapped.data||[]).map((row:any)=>[String(row.entity_uuid),Number(row.peer_id)]));
+    const counts=new Map<string,number>();
+    for(const row of directory.data||[]) counts.set(String((row as any).chat_id),Number((row as any).total_count||0));
+    const chats=unique.map(row=>{
       const id=ids.get(String(row.id));
       if(!id) return undefined;
       return {
         _:'channel',id,title:String(row.name||''),about:String(row.description||''),
-        username:row.username||undefined,participants_count:(row.subscribers||[]).length,
+        username:row.username||undefined,participants_count:counts.get(String(row.id))||0,
         pFlags:{broadcast:true,verified:Boolean(row.verified)},
         hoviyat_entity_uuid:String(row.id)
       };
