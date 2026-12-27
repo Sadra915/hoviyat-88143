@@ -149,7 +149,7 @@ export class HoviyatChatInvitesManager {
       if(resolveError) throw resolveError;
       const row=(resolved||[]).find((x:any)=>String(x.entity_uuid)===chatId);
       const peerId=Number(row?.peer_id);
-      if(Number.isSafeInteger(peerId)&&peerId>0) return -peerId;
+      if(Number.isSafeInteger(peerId)&&peerId>0) return peerId;
     }
     return undefined;
   }
