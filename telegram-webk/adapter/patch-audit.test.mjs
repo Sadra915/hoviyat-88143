@@ -97,6 +97,13 @@ const dialogs=read('src/hoviyat/dialogsManager.ts');
 const messageAdapter=read('src/hoviyat/messagesManager.ts');
 assert.ok(messageAdapter.includes('hoviyat_get_chat_read_markers')&&messageAdapter.includes('hoviyat_read_marker_events'),'native messages adapter must load and refresh inbox/outbox markers through Supabase');
 assert.ok(!messageAdapter.includes('getInboxReadMaxId(_peerId:number):number { return 0; }')&&!messageAdapter.includes('getReadMaxIdIfUnread(_peerId:number):number { return 0; }'),'message read marker manager methods must not remain hardcoded zero stubs');
+const scheduledQueueMigration=repoRead('supabase/migrations/20261227183400_hoviyat_scheduled_message_queue.sql');
+assert.ok(scheduledQueueMigration.includes('hoviyat_scheduled_messages')&&scheduledQueueMigration.includes('process_hoviyat_scheduled_messages'),'scheduled messages must persist in a real queue and be dispatched by a database worker');
+assert.ok(scheduledQueueMigration.includes("cron.schedule(")&&scheduledQueueMigration.includes("'* * * * *'"),'scheduled messages must have a real recurring dispatcher');
+assert.ok(scheduledQueueMigration.includes('hoviyat_cancel_scheduled_messages')&&scheduledQueueMigration.includes('hoviyat_send_scheduled_messages_now'),'scheduled messages must support cancel and send-now operations');
+assert.ok(messageAdapter.includes('hoviyat_schedule_message')&&messageAdapter.includes('hoviyat_list_scheduled_messages')&&messageAdapter.includes('hoviyat_cancel_scheduled_messages')&&messageAdapter.includes('hoviyat_send_scheduled_messages_now'),'native Web K scheduled message APIs must use the HOVIYAT queue');
+assert.ok(messageAdapter.includes('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET'),'scheduled media must fail closed instead of being sent immediately');
+
 assert.ok(!topbar.includes('createChatSponsoredPlate'),'sponsored topbar must be removed');
 assert.ok(topbar.includes('export type TopbarPlates')&&topbar.includes('export function createTopbarPlates'),'topbar module must remain intact after ad removal');
 const reportAd=read('src/components/popups/reportAd.tsx');
