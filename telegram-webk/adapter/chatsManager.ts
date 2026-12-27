@@ -460,7 +460,12 @@ export class HoviyatChatsManager {
     const {data,error}=await this.supabase.from('channels').select('id').eq('username',username).maybeSingle();
     if(error) throw error;
     if(!data?.id) throw new Error('HOVIYAT_CHANNEL_NOT_FOUND');
-    const peerId=await this.resolveChatPeerId('channel',String(data.id));
+    const {data:mapped,error:mapError}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:'channel',p_entity_ids:[String(data.id)]
+    });
+    if(mapError) throw mapError;
+    const peerId=Number(mapped?.[0]?.peer_id);
+    if(!Number.isSafeInteger(peerId)||peerId<=0) throw new Error('HOVIYAT_CHANNEL_PEER_ID_UNAVAILABLE');
     await this.dialogs.refreshFromSupabase();
     const chat=this.getChat(-peerId);
     if(!chat) throw new Error('HOVIYAT_CHANNEL_NOT_FOUND');
