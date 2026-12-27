@@ -152,8 +152,8 @@ export class HoviyatProfileManager {
   async getChatFull(chatId:unknown,override=false):Promise<any> {
     const ctx=this.context(chatId);
     const numeric=Math.abs(Number(chatId));
-    const cached=this.fullChats.get(numeric);
-    if(cached&&!override) return cached;
+    // The full-chat cache is a presentation cache only. Always re-read the canonical
+    // Supabase row so settings changed by another admin/session are visible immediately.
     const record=await this.getRecord(ctx);
     if(ctx.chatType==='channel') return this.getChannelFull(chatId,override);
     const [full,boostState]=await Promise.all([
@@ -180,8 +180,8 @@ export class HoviyatProfileManager {
   async getChannelFull(chatId:unknown,override=false):Promise<any> {
     const ctx=this.context(chatId);
     const numeric=Math.abs(Number(chatId));
-    const cached=this.fullChats.get(numeric);
-    if(cached&&!override&&cached._==='channelFull') return cached;
+    // Never use the cached peer snapshot as the source of truth for permissions,
+    // stickers, links, reactions or Boost thresholds.
     const record=await this.getRecord(ctx);
     const [full,boostState]=await Promise.all([
       this.loadParticipants(ctx,record),
