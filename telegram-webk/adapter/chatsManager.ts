@@ -113,6 +113,215 @@ export class HoviyatChatsManager {
   }
   saveApiChat(chat:any):void { this.dialogs.saveApiChat(chat); }
   saveApiChats(chats:any[]):void { this.dialogs.saveApiChats(chats); }
+
+  getChats():Record<number,any> {
+    const result:Record<number,any>={};
+    for(const dialog of this.dialogs.getAllDialogs()) {
+      const peerId=Number((dialog as any).peerId);
+      if(!Number.isSafeInteger(peerId)||peerId>=0) continue;
+      const chat=this.dialogs.getChat(peerId);
+      if(chat) result[Math.abs(peerId)]=chat;
+    }
+    return result;
+  }
+  hasChat(chatId:unknown,allowMin=false):boolean {
+    const chat=this.getChat(chatId) as any;
+    if(!chat) return false;
+    return Boolean(allowMin||!chat.pFlags?.min);
+  }
+  getChatInputPeer(chatId:unknown):any {
+    return {_:'inputPeerChat',chat_id:Math.abs(numericPeer(chatId))};
+  }
+  getChannelInput(chatId:unknown):any {
+    const id=Math.abs(numericPeer(chatId));
+    const chat=this.getChat(id) as any;
+    if(!chat||chat._!=='channel') return {_:'inputChannelEmpty'};
+    return {_:'inputChannel',channel_id:id,access_hash:'0'};
+  }
+  getChannelInputPeer(chatId:unknown):any {
+    const channel=this.getChannelInput(chatId);
+    if(channel._==='inputChannelEmpty') throw new Error('HOVIYAT_CHANNEL_NOT_FOUND');
+    return {_:'inputPeerChannel',channel_id:Math.abs(numericPeer(chatId)),access_hash:'0'};
+  }
+  getInputPeer(chatId:unknown):any {
+    return this.isChannel(chatId)?this.getChannelInputPeer(chatId):this.getChatInputPeer(chatId);
+  }
+  isBroadcastGroup(_chatId:unknown):boolean { return false; }
+  isCommunity(_chatId:unknown):boolean { return false; }
+  isLikeGroup(chatId:unknown):boolean {
+    const chat=this.getChat(chatId) as any;
+    return Boolean(chat?._==='chat'||(chat?._==='channel'&&chat.pFlags?.megagroup));
+  }
+  async getAdminedPublicChannels(_params?:any):Promise<any[]> {
+    const {data:auth,error:authError}=await this.supabase.auth.getUser();
+    if(authError) throw authError;
+    const uid=auth.user?.id;
+    if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    const [owned,admined]=await Promise.all([
+      this.supabase.from('channels').select('*').eq('is_public',true).eq('owner_id',uid),
+      this.supabase.from('channels').select('*').eq('is_public',true).contains('admins',[uid])
+    ]);
+    if(owned.error) throw owned.error;
+    if(admined.error) throw admined.error;
+    const rows=[...(owned.data||[]),...(admined.data||[])];
+    const unique=[...new Map(rows.map((row:any)=>[String(row.id),row])).values()];
+    if(!unique.length) return [];
+    const {data:mapped,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:'channel',p_entity_ids:unique.map((row:any)=>String(row.id))
+    });
+    if(error) throw error;
+    const ids=new Map((mapped||[]).map((row:any)=>[String(row.entity_uuid),Number(row.peer_id)]));
+    const chats=unique.map((row:any)=>{
+      const id=ids.get(String(row.id));
+      if(!id) return undefined;
+      return {
+        _:'channel',id,title:String(row.name||''),about:String(row.description||''),
+        username:row.username||undefined,participants_count:(row.subscribers||[]).length,
+        pFlags:{broadcast:true,verified:Boolean(row.verified)},
+        hoviyat_entity_uuid:String(row.id)
+      };
+    }).filter(Boolean);
+    this.saveApiChats(chats as any[]);
+    return chats;
+  }
+
+  private async resolveChatPeerId(chatType:'group'|'channel',entityUuid:string):Promise<number> {
+    const {data,error}=await this.supabase.rpc('resolve_hoviyat_peer_ids',{
+      p_entity_type:chatType,p_entity_ids:[entityUuid]
+    });
+    if(error) throw error;
+    const peerId=Number((data||[]).find((row:any)=>String(row.entity_uuid)===entityUuid)?.peer_id);
+    if(!Number.isSafeInteger(peerId)||peerId<=0) throw new Error('HOVIYAT_CHAT_PEER_ID_UNAVAILABLE');
+    return peerId;
+  }
+
+  async createChat(title:string,userIds:unknown[]=[]):Promise<{chatId:number;missingInvitees:any[]}> {
+    const members:string[]=[];
+    for(const id of userIds||[]) {
+      const uuid=await this.users.getHoviyatUserUuid(id);
+      members.push(uuid);
+    }
+    const {data,error}=await this.supabase.rpc('create_group',{
+      p_name:String(title||'').trim(),p_member_ids:[...new Set(members)]
+    });
+    if(error) throw error;
+    const entityUuid=String((data as any)?.id||'');
+    if(!entityUuid) throw new Error('HOVIYAT_GROUP_CREATE_FAILED');
+    const peerId=await this.resolveChatPeerId('group',entityUuid);
+    await this.refresh();
+    return {chatId:peerId,missingInvitees:[]};
+  }
+
+  async createChannel(options:any):Promise<number> {
+    const title=String(options?.title||'').trim();
+    const about=String(options?.about||'');
+    if(!title) throw new Error('HOVIYAT_CHANNEL_TITLE_REQUIRED');
+    if(options?.megagroup||options?.broadcast===false) {
+      const created=await this.createChat(title,[]);
+      if(options?.forum) await this.toggleForum(-created.chatId,true);
+      if(about) await this.editAbout(-created.chatId,about);
+      return created.chatId;
+    }
+    const {data:auth,error:authError}=await this.supabase.auth.getUser();
+    if(authError) throw authError;
+    const uid=auth.user?.id;
+    if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    const {data,error}=await this.supabase.from('channels').insert({
+      name:title,description:about,owner_id:uid,admins:[uid],subscribers:[uid],
+      is_public:Boolean(options?.is_public||options?.public),
+      username:options?.username||null
+    }).select('id').single();
+    if(error) throw error;
+    const entityUuid=String((data as any)?.id||'');
+    if(!entityUuid) throw new Error('HOVIYAT_CHANNEL_CREATE_FAILED');
+    const peerId=await this.resolveChatPeerId('channel',entityUuid);
+    await this.refresh();
+    return peerId;
+  }
+
+  private async addMembers(chatId:unknown,userIds:unknown[]):Promise<any[]> {
+    const ctx=this.context(chatId);
+    const uuids:string[]=[];
+    for(const id of userIds||[]) uuids.push(await this.users.getHoviyatUserUuid(id));
+    const {data,error}=await this.supabase.rpc('hoviyat_add_chat_members',{
+      p_chat_type:ctx.chatType,p_chat_id:ctx.chatId,p_user_ids:[...new Set(uuids)]
+    });
+    if(error) throw error;
+    await this.refresh();
+    return [];
+  }
+  async inviteToChannel(chatId:unknown,userIds:unknown[]):Promise<any[]> {
+    const ctx=this.context(chatId);
+    if(ctx.chatType!=='channel') throw new Error('HOVIYAT_EXPECTED_CHANNEL');
+    return this.addMembers(chatId,userIds);
+  }
+  async addChatUser(chatId:unknown,userId:unknown):Promise<any[]> {
+    return this.addMembers(chatId,Array.isArray(userId)?userId:[userId]);
+  }
+  async addToChat(chatId:unknown,userIds:unknown[]):Promise<any[]> {
+    return this.addMembers(chatId,Array.isArray(userIds)?userIds:[userIds]);
+  }
+  async joinChannel(chatId:unknown):Promise<unknown> {
+    const ctx=this.context(chatId);
+    const {data,error}=await this.supabase.rpc('hoviyat_join_public_chat',{
+      p_chat_type:ctx.chatType,p_chat_id:ctx.chatId
+    });
+    if(error) throw error;
+    if((data as any)?.status==='joined'||(data as any)?.status==='already_member') await this.refresh();
+    return data;
+  }
+  async joinChat(chatId:unknown):Promise<unknown> {
+    return this.joinChannel(chatId);
+  }
+  async leaveChannel(chatId:unknown):Promise<void> {
+    const ctx=this.context(chatId);
+    if(ctx.chatType!=='channel') throw new Error('HOVIYAT_EXPECTED_CHANNEL');
+    const {error}=await this.supabase.rpc('unsubscribe_channel',{p_channel_id:ctx.chatId});
+    if(error) throw error;
+    await this.refresh();
+  }
+  async leaveChat(chatId:unknown):Promise<void> {
+    const ctx=this.context(chatId);
+    if(ctx.chatType!=='group') throw new Error('HOVIYAT_EXPECTED_GROUP');
+    const self=await this.users.getSelf();
+    const uid=await this.users.getHoviyatUserUuid(self.id);
+    const {error}=await this.supabase.rpc('remove_group_member',{p_group_id:ctx.chatId,p_uid:uid});
+    if(error) throw error;
+    await this.refresh();
+  }
+  async leave(chatId:unknown):Promise<void> {
+    const ctx=this.context(chatId);
+    return ctx.chatType==='group'?this.leaveChat(chatId):this.leaveChannel(chatId);
+  }
+  async deleteChat(chatId:unknown):Promise<boolean> {
+    const ctx=this.context(chatId);
+    const {data,error}=await this.supabase.from('groups').delete().eq('id',ctx.chatId).select('id').maybeSingle();
+    if(error) throw error;
+    if(!data) throw new Error('HOVIYAT_GROUP_DELETE_DENIED_OR_NOT_FOUND');
+    await this.refresh();
+    return true;
+  }
+  async deleteChannel(chatId:unknown):Promise<boolean> {
+    const ctx=this.context(chatId);
+    if(ctx.chatType!=='channel') throw new Error('HOVIYAT_EXPECTED_CHANNEL');
+    const {data,error}=await this.supabase.from('channels').delete().eq('id',ctx.chatId).select('id').maybeSingle();
+    if(error) throw error;
+    if(!data) throw new Error('HOVIYAT_CHANNEL_DELETE_DENIED_OR_NOT_FOUND');
+    await this.refresh();
+    return true;
+  }
+  async delete(chatId:unknown):Promise<boolean> {
+    return this.context(chatId).chatType==='group'?this.deleteChat(chatId):this.deleteChannel(chatId);
+  }
+  processChatInviteJoinResult(result:any):any {
+    return result?.updates||result;
+  }
+  async migrateChat(_chatId:unknown):Promise<never> {
+    throw new Error('HOVIYAT_CHAT_MIGRATION_NOT_AVAILABLE');
+  }
+  async convertToGigagroup(_chatId:unknown):Promise<never> {
+    throw new Error('HOVIYAT_CHANNEL_CONVERSION_NOT_AVAILABLE');
+  }
   canManageDirectMessages(chatId:unknown):boolean {
     const chat=this.getChat(chatId) as any;
     return Boolean(chat?.paid_messages_enabled && this.hasRights(chatId,'change_info'));
