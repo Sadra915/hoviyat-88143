@@ -46,6 +46,9 @@ assert.ok(adminLogMigration.includes('hoviyat_chat_admin_logs')&&adminLogMigrati
 assert.ok(adminLogMigration.includes('admin_rights_changed')&&adminLogMigration.includes('member_restrictions_changed')&&adminLogMigration.includes('invite_link_'),'admin audit events must cover roles, member restrictions and invite link changes');
 assert.ok(adminLogMigration.includes('view_admin_log')&&adminLogMigration.toLowerCase().includes('revoke all on function public.hoviyat_get_chat_admin_logs'),'admin log reads must be permission-gated and RPC-only');
 assert.ok(adminLogManager.includes('async fetchAdminLogs')&&adminLogManager.includes('async getAdminLogs')&&adminLogManager.includes('hoviyat_get_chat_admin_logs'),'the native Web K admin log UI must retrieve persistent HOVIYAT events');
+const chatSettingsBranchFix=repoRead('supabase/migrations/20261227183300_hoviyat_chat_settings_missing_channel_branches.sql');
+assert.ok(chatSettingsBranchFix.includes('scheduled_posts_enabled')&&chatSettingsBranchFix.includes('manage_welcome_messages')&&chatSettingsBranchFix.includes('_channels_guard'),'channel scheduled-post toggles and welcome-message rights must be enforced by server settings guards');
+
 const readMarkerRpc=repoRead('supabase/migrations/20261227183000_hoviyat_message_read_markers_rpc.sql');
 const readMarkerEvents=repoRead('supabase/migrations/20261227183200_hoviyat_read_marker_realtime_events.sql');
 const messageIdentityFix=repoRead('supabase/migrations/20261227183100_hoviyat_message_identity_conflict_fix.sql');
