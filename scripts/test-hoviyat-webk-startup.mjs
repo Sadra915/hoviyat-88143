@@ -8,8 +8,8 @@ if(!workDir) throw new Error('Usage: node test-hoviyat-webk-startup.mjs <webk-wo
 const require=createRequire(join(workDir,'package.json'));
 const {chromium}=require('@playwright/test');
 const supabaseClientSource=readFileSync(join(workDir,'src/hoviyat/supabaseClient.ts'),'utf8');
-const supabaseUrl=supabaseClientSource.match(/VITE_SUPABASE_URL\\s*\\|\\|\\s*'([^']+)'/)?.[1];
-const supabaseKey=supabaseClientSource.match(/VITE_SUPABASE_PUBLISHABLE_KEY\\s*\\|\\|\\s*'([^']+)'/)?.[1];
+const supabaseUrl=supabaseClientSource.match(/VITE_SUPABASE_URL\s*\|\|\s*'([^']+)'/)?.[1];
+const supabaseKey=supabaseClientSource.match(/VITE_SUPABASE_PUBLISHABLE_KEY\s*\|\|\s*'([^']+)'/)?.[1];
 if(!supabaseUrl||!supabaseKey) throw new Error('Could not resolve the public Supabase URL/key used by HOVIYAT.');
 
 const server=spawn('pnpm',['exec','vite','preview','--host','127.0.0.1','--port','4173','--strictPort'],{
@@ -41,7 +41,7 @@ try {
   const screenshotDir=join(process.cwd(),'artifacts');
   await page.addInitScript(()=>{
     window.__hoviyatManagerNetworkErrors=[];
-    window.addEventListener('hoviyat:manager-network-error',(event:any)=>{
+    window.addEventListener('hoviyat:manager-network-error',(event)=>{
       window.__hoviyatManagerNetworkErrors.push(event.detail||{});
     });
   });
@@ -118,7 +118,7 @@ try {
     const storageKey='sb-'+ref+'-auth-token';
     const raw=localStorage.getItem(storageKey);
     if(!raw) throw new Error('HOVIYAT_AUTH_STORAGE_MISSING:'+storageKey);
-    let session:any;
+    let session;
     try{session=JSON.parse(raw);}catch{throw new Error('HOVIYAT_AUTH_STORAGE_INVALID');}
     const accessToken=String(session?.access_token||session?.currentSession?.access_token||'');
     const userId=String(session?.user?.id||session?.currentSession?.user?.id||'');
