@@ -102,6 +102,29 @@ describe('HOVIYAT native profile manager bridge',()=>{
     expect(profile.hoviyat_profile.is_self).toBe(true);
   });
 
+  it('resolves Web K inputPeerSelf to the authenticated HOVIYAT account peer id',async()=>{
+    const selfProfile={...USER_PROFILE,peer_id:17,entity_uuid:'00000000-0000-4000-8000-000000000017',is_self:true,is_contact:false,common_chats_count:0};
+    const {manager,rpc,users}=makeBackend(selfProfile);
+    const profile=await manager.getProfileByPeerId({_:'inputPeerSelf'});
+
+    expect(users.getSelf).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_user_profile_full',{p_peer_id:17});
+    expect(profile.id).toBe(17);
+    expect(profile.hoviyat_profile.is_self).toBe(true);
+  });
+
+  it('preserves the sign of a native chat PeerId wrapper',async()=>{
+    const {manager}=makeBackend();
+    const load=vi.spyOn(manager,'getChatFull').mockResolvedValue({_:'channelFull',id:202});
+    await expect(manager.getProfileByPeerId({
+      isUser:()=>false,
+      isAnyChat:()=>true,
+      toChatId:()=>202,
+      toPeerId:()=>-202
+    })).resolves.toEqual({_:'channelFull',id:202});
+    expect(load).toHaveBeenCalledWith(202,false);
+  });
+
   it('delegates group and channel full profiles to the membership-checked chat profile path',async()=>{
     const {manager}=makeBackend();
     const load=vi.spyOn(manager,'getChatFull').mockResolvedValue({_:'channelFull',id:101});
