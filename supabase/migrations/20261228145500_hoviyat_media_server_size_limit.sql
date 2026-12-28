@@ -37,4 +37,3 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION private.hoviyat_storage_media_owned(text,text,text,uuid) FROM PUBLIC,anon,authenticated;
