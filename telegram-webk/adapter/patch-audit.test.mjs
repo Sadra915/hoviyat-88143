@@ -275,4 +275,15 @@ assert.ok(contactsMethodStart>=0&&contactsMethodEnd>contactsMethodStart,'contact
 assert.ok(!users.slice(contactsMethodStart,contactsMethodEnd).includes('syncNativePhoneContacts'),'opening the contacts list must not request phonebook permission automatically');
 assert.ok(bridge.includes("'syncPhoneContacts'"),'explicit contact sync must be exposed through manager dispatch');
 
-console.log('HOVIYAT Web K source patch audit PASS');
+// Independent admin console security and feature wiring regression checks.
+const adminPanel=repoRead('admin-panel/src/main.js');
+const adminPackage=repoRead('admin-panel/package.json');
+assert.ok(adminPanel.includes("supabase.auth.getUser()")&&adminPanel.includes("supabase.rpc('get_my_admin_status')"),'admin console must verify the authenticated user and server-side allowlist before rendering privileged data');
+assert.ok(adminPanel.includes("supabase.auth.signOut({ scope: 'local' })"),'admin console must clear the local session when access is denied or the user signs out');
+assert.ok(adminPanel.includes("supabase.rpc('admin_dashboard_metrics')")&&adminPanel.includes("supabase.rpc('admin_update_report')"),'admin dashboard metrics and report mutations must use server RPCs');
+assert.ok(adminPanel.includes("supabase.rpc('admin_revoke_session'")&&adminPanel.includes('canRevokeSessions'),'remote session actions must use the dedicated admin RPC and explicit role gate');
+assert.ok(adminPanel.includes('const esc =')&&adminPanel.includes('JSON.stringify(details,null,2)')&&adminPanel.includes('esc(JSON.stringify(details,null,2))'),'admin audit metadata must be HTML-escaped before rendering');
+assert.ok(!/service[_-]?role|sb_secret_/i.test(adminPanel),'the admin browser bundle must not contain a Supabase service-role or secret key');
+assert.ok(adminPackage.includes('"@supabase/supabase-js"')&&adminPackage.includes('"vite"'),'the isolated admin console must retain its own pinned runtime/build dependencies');
+
+console.log('HOVIYAT Web K + Admin source patch audit PASS');
