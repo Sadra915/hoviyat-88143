@@ -8,8 +8,8 @@ import {readHoviyatState} from './stateStore';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
-type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
-type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean; signatures_enabled?:boolean; signatures_profiles_enabled?:boolean; paid_messages_enabled?:boolean; paid_messages_stars?:number;}
+type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
+type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean; signatures_enabled?:boolean; signatures_profiles_enabled?:boolean; paid_messages_enabled?:boolean; paid_messages_stars?:number;}
 
 const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, show_previews:true, silent:false};
 
@@ -103,7 +103,7 @@ export class HoviyatDialogsManager {
     const channelEntityIds=[...new Set((myChannelMemberships.data||[]).map((row:any)=>String(row.chat_id)))];
     const [groupResult,channelResult]=await Promise.all([
       this.supabase.from('groups')
-        .select('id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
+        .select('id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,reactions_limit,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
         .in('id',groupEntityIds).eq('is_blocked',false)
         .order('last_message_at',{ascending:false}).limit(300),
       this.supabase.from('channels')
@@ -200,6 +200,7 @@ export class HoviyatDialogsManager {
         join_to_send:Boolean(row.join_to_send),
         anti_spam_enabled:Boolean(row.anti_spam_enabled),
         allowed_reactions:row.allowed_reactions||undefined,
+        reactions_limit:Number(row.reactions_limit||0),
         photo:{_:'chatPhotoEmpty'},
         participants_count:Number(directory[0]?.total_count||0),
         date:Math.floor(Date.parse(row.last_message_at||'')/1000)||now,
