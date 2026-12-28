@@ -35,6 +35,12 @@ try {
   const pageErrors=[];
   const failedRequests=[];
   const screenshotDir=join(process.cwd(),'artifacts');
+  await page.addInitScript(()=>{
+    window.__hoviyatManagerNetworkErrors=[];
+    window.addEventListener('hoviyat:manager-network-error',(event:any)=>{
+      window.__hoviyatManagerNetworkErrors.push(event.detail||{});
+    });
+  });
   mkdirSync(screenshotDir,{recursive:true});
   page.on('pageerror',error=>pageErrors.push(error.message));
   page.on('console',message=>{
@@ -84,9 +90,27 @@ try {
     throw new Error('HOVIYAT main columns remained hidden. '+JSON.stringify(state));
   }
   if(state.startupFailure||state.bootstrapFailure) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-postmount-error.png'),fullPage:true}).catch(()=>undefined);
     throw new Error('HOVIYAT startup reported an error after mount. '+JSON.stringify(state));
   }
+
+  const managerDiagnostics=await page.evaluate(()=>({
+    managerNetworkErrors:window.__hoviyatManagerNetworkErrors||[],
+    criticalConsoleErrors:(window.__hoviyatCriticalErrors||[])
+  }));
+  const criticalErrors=pageErrors.filter(message =>
+    /HoviyatUnsupportedManagerMethodError|HOVIYAT backend method is not ported|HOVIYAT_PROFILE_NETWORK_UNAVAILABLE|HOVIYAT_MANAGER_NETWORK_UNAVAILABLE|manager-bridge-ready.*Failed to fetch/i.test(message)
+  );
+  if(criticalErrors.length||managerDiagnostics.managerNetworkErrors.length) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-manager-bridge-failure.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT Manager Bridge reported post-mount backend errors. '+JSON.stringify({
+      criticalErrors,
+      managerNetworkErrors:managerDiagnostics.managerNetworkErrors
+    })+'\\nAll browser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n'));
+  }
+
   console.log('[HOVIYAT] Chromium startup smoke passed:',JSON.stringify(state));
+
 } finally {
   if(browser) await browser.close();
   server.kill('SIGTERM');
