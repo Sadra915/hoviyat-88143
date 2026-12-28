@@ -180,13 +180,15 @@ describe('HOVIYAT Supabase messages manager',()=>{
     });
   });
 
-  it('fails closed for scheduled media rather than sending it immediately',async()=>{
-    const {client,rpc}=makeBackend();
+  it('requires a real media Blob for scheduled media and never treats arbitrary media metadata as an upload',async()=>{
+    const {client,rpc,storageUploads}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
     await expect(manager.sendMedia({
       peerId:42,scheduleDate:Math.floor(Date.now()/1000)+3600,media:{}
-    } as any)).rejects.toThrow('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET');
-    expect(rpc).not.toHaveBeenCalledWith('send_chat_media',expect.anything());
+    } as any)).rejects.toThrow('HOVIYAT_MEDIA_FILE_REQUIRED');
+    expect(storageUploads).toHaveLength(0);
+    expect(rpc).not.toHaveBeenCalledWith('hoviyat_schedule_media_message',expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith('send_chat_message',expect.anything());
   });
 
   it('uploads a private image then sends it through the authorized private-message RPC',async()=>{
@@ -219,13 +221,17 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(channelBackend.rpc).toHaveBeenCalledWith('post_channel_message',expect.objectContaining({p_channel_id:OTHER_UUID,p_type:'document'}));
   });
 
-  it('rejects unsafe/oversized media before uploading and keeps scheduled media fail-closed',async()=>{
+  it('rejects unsafe/oversized media before uploading and queues valid scheduled media without sending immediately',async()=>{
     const {client,rpc,storageUploads}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
     await expect(manager.sendMedia({peerId:42,file:new File(['x'],'bad.bin',{type:'application/octet-stream'})})).rejects.toThrow('HOVIYAT_MEDIA_MIME_NOT_ALLOWED');
-    await expect(manager.sendMedia({peerId:42,file:new File(['x'],'later.png',{type:'image/png'}),scheduleDate:Math.floor(Date.now()/1000)+3600})).rejects.toThrow('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET');
+    await manager.sendMedia({peerId:42,file:new File(['x'],'later.png',{type:'image/png'}),scheduleDate:Math.floor(Date.now()/1000)+3600});
     await expect(manager.sendMedia({peerId:42,file:new File(['x'.repeat(6*1024*1024+1)],'large.png',{type:'image/png'})})).rejects.toThrow('HOVIYAT_MEDIA_FILE_TOO_LARGE');
-    expect(storageUploads).toHaveLength(0);
+    expect(storageUploads).toHaveLength(1);
+    expect(rpc).toHaveBeenCalledWith('hoviyat_schedule_media_message',expect.objectContaining({
+      p_peer_id:42,p_message_type:'image',p_body:null,
+      p_media_url:'storage://chat-media/'+storageUploads[0].path
+    }));
     expect(rpc).not.toHaveBeenCalledWith('send_chat_message',expect.objectContaining({p_type:'image'}));
   });
 
