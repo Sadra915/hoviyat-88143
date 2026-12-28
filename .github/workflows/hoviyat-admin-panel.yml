@@ -1,0 +1,70 @@
+name: HOVIYAT Admin Panel Build
+
+on:
+  push:
+    branches:
+      - hoviyat-economy-notifications
+    paths:
+      - 'admin-panel/**'
+      - '.github/workflows/hoviyat-admin-panel.yml'
+  pull_request:
+    paths:
+      - 'admin-panel/**'
+      - '.github/workflows/hoviyat-admin-panel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoviyat-admin-panel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  admin-panel:
+    name: Build and audit independent admin console
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-panel
+    steps:
+      - name: Checkout HOVIYAT
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin-panel/package.json
+
+      - name: Install pinned admin dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Verify admin security boundary
+        working-directory: .
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const source = fs.readFileSync('admin-panel/src/main.js', 'utf8');
+          const pkg = JSON.parse(fs.readFileSync('admin-panel/package.json', 'utf8'));
+          assert.ok(source.includes("supabase.auth.getUser()"));
+          assert.ok(source.includes("supabase.rpc('get_my_admin_status')"));
+          assert.ok(source.includes("supabase.rpc('admin_dashboard_metrics')"));
+          assert.ok(source.includes("'admin_update_report'"));
+          assert.ok(source.includes("supabase.rpc('admin_revoke_session'"));
+          assert.ok(source.includes('esc(JSON.stringify(details,null,2))'));
+          assert.ok(!/service[_-]?role|sb_secret_/i.test(source));
+          assert.ok(pkg.dependencies['@supabase/supabase-js']);
+          console.log('HOVIYAT Admin security boundary PASS');
+          NODE
+
+      - name: Build independent admin console
+        run: npm run build
+
+      - name: Verify production entrypoint
+        run: |
+          test -s dist/index.html
+          grep -q 'هویت' dist/index.html
+          echo "HOVIYAT Admin production bundle verified"
