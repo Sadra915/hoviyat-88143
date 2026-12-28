@@ -82,6 +82,8 @@ export class HoviyatMessagesManager {
   private realtimeRefreshInFlight=new Set<number>();
   private realtimeRefreshPending=new Set<number>();
   private readMarkersByPeer=new Map<number,ReadMarkers>();
+  private availableReactionsCache:any[]|undefined;
+  private recentReactionsCache:any[]|undefined;
 
   constructor(
     private readonly supabase:SupabaseClient,
@@ -340,7 +342,8 @@ export class HoviyatMessagesManager {
   }
 
   getAvailableReactions():any[] {
-    return HOVIYAT_REACTION_EMOJI.map(emoticon=>({
+    if(this.availableReactionsCache) return this.availableReactionsCache;
+    this.availableReactionsCache=HOVIYAT_REACTION_EMOJI.map(emoticon=>({
       _:'availableReaction',
       pFlags:{},
       reaction:emoticon,
@@ -353,13 +356,35 @@ export class HoviyatMessagesManager {
       around_animation:EMPTY_REACTION_DOCUMENT,
       center_icon:EMPTY_REACTION_DOCUMENT
     }));
+    return this.availableReactionsCache;
+  }
+
+  resetAvailableReactions():any[] {
+    this.availableReactionsCache=undefined;
+    return this.getAvailableReactions();
   }
 
   getActiveAvailableReactions():any[] { return this.getAvailableReactions(); }
   getTopReactions():any[] {
     return HOVIYAT_REACTION_EMOJI.slice(0,8).map(emoticon=>({_:'reactionEmoji',emoticon}));
   }
-  getRecentReactions():any[] { return []; }
+
+  async getRecentReactions():Promise<any[]> {
+    if(this.recentReactionsCache) return this.recentReactionsCache;
+    const {data,error}=await this.supabase.rpc('hoviyat_get_recent_reactions');
+    if(error) throw error;
+    const recent=(data||[])
+      .map((row:any)=>String(row.reaction||''))
+      .filter((emoji:string)=>HOVIYAT_REACTION_EMOJI.includes(emoji));
+    this.recentReactionsCache=recent.map(emoticon=>({_:'reactionEmoji',emoticon}));
+    return this.recentReactionsCache;
+  }
+
+  async clearRecentReactions():Promise<void> {
+    const {error}=await this.supabase.rpc('hoviyat_clear_recent_reactions');
+    if(error) throw error;
+    this.recentReactionsCache=[];
+  }
   getTagReactions():any[] { return []; }
   getQuickReaction():any { return {_:'reactionEmoji',emoticon:'👍'}; }
   getReactionCached(reaction:string):any {
@@ -399,7 +424,8 @@ export class HoviyatMessagesManager {
     const {uuid:selfUuid}=await this.getSelf();
     const previous={...(message.hoviyat_reactions_raw||{})} as Record<string,string>;
     const proposed={...previous};
-    if(proposed[selfUuid]===emoji) delete proposed[selfUuid];
+    const removesExisting=proposed[selfUuid]===emoji;
+    if(removesExisting) delete proposed[selfUuid];
     else proposed[selfUuid]=emoji;
 
     if(options.onlyReturn) return this.toReactionModel(proposed,selfUuid);
@@ -423,7 +449,19 @@ export class HoviyatMessagesManager {
     const row=(Array.isArray(data)?data[0]:data) as any;
     const raw=(row?.reactions&&typeof row.reactions==='object'?row.reactions:proposed) as Record<string,string>;
     const target=this.messagesByPeer.get(peerId)?.get(messageId)||message;
-    return this.applyReactionModel(target,raw,selfUuid);
+    const updated=this.applyReactionModel(target,raw,selfUuid);
+    if(!removesExisting) {
+      try {
+        const {error:recentError}=await this.supabase.rpc('hoviyat_record_recent_reaction',{p_reaction:String(emoji)});
+        if(recentError) throw recentError;
+        this.recentReactionsCache=undefined;
+      } catch(recentError) {
+        // The message reaction has already succeeded. Recent-picker history is secondary
+        // and must never turn a successful reaction into a user-visible send failure.
+        console.warn('[HOVIYAT] recent reaction history could not be updated:',recentError);
+      }
+    }
+    return updated;
   }
 
   private toMessage(
