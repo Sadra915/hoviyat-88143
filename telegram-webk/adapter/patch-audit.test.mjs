@@ -395,4 +395,11 @@ for(const [manager,file] of objectManagerCoverage) {
   assert.deepEqual(missing,[],manager+' contains methods that are not implemented by '+file);
 }
 
+
+const scheduledMediaAdapter=read('src/hoviyat/messagesManager.ts');
+const scheduledMediaMigration=repoRead('supabase/migrations/20261228145151_hoviyat_scheduled_media_support.sql');
+assert.ok(scheduledMediaAdapter.includes("rpc('hoviyat_schedule_media_message'")&&scheduledMediaAdapter.includes('hoviyat_media_url=row.media_url')&&!scheduledMediaAdapter.includes('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET'),'scheduled media must upload to private Storage, enqueue through the guarded RPC and render from scheduled history');
+assert.ok(scheduledMediaMigration.includes('private.hoviyat_storage_media_owned')&&scheduledMediaMigration.includes("GRANT EXECUTE ON FUNCTION public.hoviyat_schedule_media_message")&&scheduledMediaMigration.includes('REVOKE ALL ON FUNCTION public.process_hoviyat_scheduled_messages(uuid[]) FROM PUBLIC,anon,authenticated'),'scheduled media creation must validate media ownership and keep the worker unavailable to client roles');
+assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMediaMigration.includes('v_job.media_url')&&scheduledMediaMigration.includes('private.hoviyat_expired_media_queue'),'scheduled delivery must send the stored media type/URI and queue cancelled uploads for private Storage cleanup');
+
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
