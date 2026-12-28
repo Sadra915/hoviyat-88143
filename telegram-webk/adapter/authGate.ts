@@ -135,7 +135,7 @@ function hoviyatMarkBootStage(stage:string):void {
 }
 
 async function hoviyatWithTimeout<T>(operation:Promise<T>,stage:string,timeoutMs:number):Promise<T> {
-  let timer:ReturnType<typeof window.setTimeout>|undefined;
+  let timer:number|undefined;
   try {
     return await Promise.race([
       operation,
