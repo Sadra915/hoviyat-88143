@@ -876,7 +876,13 @@ export class HoviyatMessagesManager {
     }
 
     if(isScheduledMedia) {
-      await this.getScheduledPeerIds(peerId);
+      try {
+        await this.getScheduledPeerIds(peerId);
+      } catch(refreshError) {
+        // The schedule RPC is already committed. A transient refresh failure must
+        // not tell the user that the queued upload itself failed.
+        console.warn('[HOVIYAT] scheduled media was queued but its list refresh failed:',refreshError);
+      }
       rootScope.dispatchEvent('history_reload',peerId as any);
       return;
     }
