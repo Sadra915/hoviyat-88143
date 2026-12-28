@@ -1,0 +1,40 @@
+-- Add covering B-tree indexes for foreign keys that had no leading-column index.
+-- These are additive: no constraints or existing indexes are removed.
+
+CREATE INDEX IF NOT EXISTS idx_channel_posts_forwarded_from_sender_id_fk ON public.channel_posts (forwarded_from_sender_id);
+CREATE INDEX IF NOT EXISTS idx_chat_messages_forwarded_from_sender_id_fk ON public.chat_messages (forwarded_from_sender_id);
+CREATE INDEX IF NOT EXISTS idx_group_messages_forwarded_from_sender_id_fk ON public.group_messages (forwarded_from_sender_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_admin_logs_actor_id_fk ON public.hoviyat_chat_admin_logs (actor_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_admin_logs_target_user_id_fk ON public.hoviyat_chat_admin_logs (target_user_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_admin_rights_assigned_by_fk ON public.hoviyat_chat_admin_rights (assigned_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_admin_rights_user_id_fk ON public.hoviyat_chat_admin_rights (user_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_gift_preferences_user_id_fk ON public.hoviyat_chat_gift_preferences (user_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_invite_links_created_by_fk ON public.hoviyat_chat_invite_links (created_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_join_requests_invite_id_fk ON public.hoviyat_chat_join_requests (invite_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_join_requests_reviewed_by_fk ON public.hoviyat_chat_join_requests (reviewed_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_join_requests_user_id_fk ON public.hoviyat_chat_join_requests (user_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_member_restrictions_updated_by_fk ON public.hoviyat_chat_member_restrictions (updated_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_member_restrictions_user_id_fk ON public.hoviyat_chat_member_restrictions (user_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_member_tags_updated_by_fk ON public.hoviyat_chat_member_tags (updated_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_member_tags_user_id_fk ON public.hoviyat_chat_member_tags (user_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_metadata_events_actor_id_fk ON public.hoviyat_chat_metadata_events (actor_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_chat_send_rate_limits_user_id_fk ON public.hoviyat_chat_send_rate_limits (user_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_mini_app_sessions_app_id_fk ON public.hoviyat_mini_app_sessions (app_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_mini_apps_created_by_fk ON public.hoviyat_mini_apps (created_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_mini_apps_updated_by_fk ON public.hoviyat_mini_apps (updated_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_news_media_created_by_fk ON public.hoviyat_news_media (created_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_news_posts_created_by_fk ON public.hoviyat_news_posts (created_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_news_posts_updated_by_fk ON public.hoviyat_news_posts (updated_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_news_revisions_changed_by_fk ON public.hoviyat_news_revisions (changed_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_premium_catalog_updated_by_fk ON public.hoviyat_premium_catalog (updated_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_premium_orders_message_id_fk ON public.hoviyat_premium_orders (message_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_premium_orders_plan_key_fk ON public.hoviyat_premium_orders (plan_key);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_premium_plans_updated_by_fk ON public.hoviyat_premium_plans (updated_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_premium_purchase_requests_entitlement_event_id_fk ON public.hoviyat_premium_purchase_requests (entitlement_event_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_premium_purchase_requests_plan_key_fk ON public.hoviyat_premium_purchase_requests (plan_key);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_premium_purchase_requests_reviewed_by_fk ON public.hoviyat_premium_purchase_requests (reviewed_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_read_marker_events_actor_id_fk ON public.hoviyat_read_marker_events (actor_id);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_stars_packages_updated_by_fk ON public.hoviyat_stars_packages (updated_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_stars_topup_requests_package_key_fk ON public.hoviyat_stars_topup_requests (package_key);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_stars_topup_requests_reviewed_by_fk ON public.hoviyat_stars_topup_requests (reviewed_by);
+CREATE INDEX IF NOT EXISTS idx_hoviyat_user_gifts_message_id_fk ON public.hoviyat_user_gifts (message_id);
