@@ -128,7 +128,7 @@ export class HoviyatEconomyManager {
     for(const key of allowed) {
       const value=parsed[key];
       if(typeof value==='string'&&/^#[0-9a-f]{3,8}$/i.test(value)) safe[key]=value;
-      else if(typeof value==='string'&&/^rgba?\\([0-9\\s.,%]+\\)$/i.test(value)) safe[key]=value;
+      else if(typeof value==='string'&&/^rgba?\([0-9\s.,%]+\)$/i.test(value)) safe[key]=value;
       else safe[key]=defaults[key]||'#f47721';
     }
     this.themeParams={_:'dataJSON',data:JSON.stringify(safe)};
