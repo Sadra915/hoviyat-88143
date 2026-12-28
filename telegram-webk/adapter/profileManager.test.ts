@@ -107,6 +107,21 @@ describe('HOVIYAT native profile manager bridge',()=>{
     await expect(manager.getProfileByPeerId(43)).rejects.toMatchObject({message:'PROFILE_READ_DENIED'});
   });
 
+  it('retries one transient browser fetch failure before returning the full profile',async()=>{
+    const {manager,rpc}=makeBackend();
+    rpc.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const profile=await manager.getProfileByPeerId(42);
+    expect(profile._).toBe('userFull');
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a stable profile network error after the retry is exhausted',async()=>{
+    const {manager,rpc}=makeBackend();
+    rpc.mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(manager.getProfileByPeerId(42)).rejects.toThrow('HOVIYAT_PROFILE_NETWORK_UNAVAILABLE');
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
   it('caches a full profile and refreshes it only when override is true',async()=>{
     const {manager,rpc}=makeBackend();
     const first=await manager.getProfileByPeerId(42);
