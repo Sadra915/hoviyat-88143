@@ -13,7 +13,7 @@ if (manifest.includes(schemeMarker)) {
   process.exit(0);
 }
 
-const activityPattern = /<activity\\b(?=[^>]*android:name=["'][^"']*MainActivity[^"']*["'])[^>]*>[\\s\\S]*?<\\/activity>/m;
+const activityPattern = /<activity\b(?=[^>]*android:name=["'][^"']*MainActivity[^"']*["'])[^>]*>[\s\S]*?<\/activity>/m;
 const match = manifest.match(activityPattern);
 if (!match) throw new Error('Capacitor MainActivity declaration not found.');
 
