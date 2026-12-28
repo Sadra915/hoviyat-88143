@@ -764,7 +764,7 @@ export class HoviyatMessagesManager {
     if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_MEDIA_PEER');
     const info=this.requireConversation(peerId);
     if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
-    const {uuid:selfUuid,selfPeerId}=await this.getSelf();
+    const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
     const fileName=hoviyatSafeFileName(String(file.name||options?.fileName||options?.file_name||'attachment'));
     const mediaType=options?.forceFile||options?.asFile||options?.isMedia===false
       ? 'document'
