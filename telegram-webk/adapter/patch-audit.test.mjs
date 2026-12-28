@@ -74,6 +74,12 @@ assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'st
 assert.ok(index.includes('HOVIYAT_FONT_LOAD_SKIPPED')&&index.includes('Promise.race')&&index.includes('elem.style.opacity = \'\';'),'font loading must fail open and never leave the signed-in UI at opacity zero');
 const authGateSource=read('src/hoviyat/authGate.ts');
 assert.ok(authGateSource.includes('hoviyatWithTimeout')&&authGateSource.includes('HOVIYAT_STARTUP_TIMEOUT'),'HOVIYAT auth bootstrap must fail visibly when Supabase initialization hangs');
+const rtmpCallsPatch=read('src/lib/calls/rtmpCallsController.ts');
+const rtmpConstruct=rtmpCallsPatch.indexOf('public construct(managers: TabManagers)');
+const rtmpWorkerBinding=rtmpCallsPatch.indexOf("apiManagerProxy.serviceMessagePort.addEventListener('rtmpStreamTime'");
+assert.ok(rtmpConstruct>=0&&rtmpWorkerBinding>rtmpConstruct,'upstream RTMP controller construct must retain its method boundary');
+assert.ok(rtmpCallsPatch.slice(rtmpConstruct,rtmpWorkerBinding).includes("if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;"),'RTMP controller must not touch the disabled upstream service worker in HOVIYAT mode');
+
 assert.ok(authGateSource.includes("'device-auth',18000")&&authGateSource.includes("'device-session-sync',12000")&&authGateSource.includes("'login-event',12000"),'each critical auth bootstrap dependency must have its own bounded timeout');
 assert.ok(index.includes("markHoviyatStage('auth-flow-mounted')")&&index.includes("markHoviyatStage('ui-mounted')"),'auth fallback and actual messenger UI mount must have distinct startup stages');
 assert.ok(read('index.html').includes('hoviyat-startup-loading')&&read('index.html').includes('hoviyat-startup-stage'),'startup must show a visible HOVIYAT loading state with the current boot stage, not only a blank gradient');
