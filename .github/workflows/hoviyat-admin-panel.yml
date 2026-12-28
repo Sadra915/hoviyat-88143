@@ -68,3 +68,11 @@ jobs:
           test -s dist/index.html
           grep -q 'هویت' dist/index.html
           echo "HOVIYAT Admin production bundle verified"
+
+      - name: Upload admin production bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-admin-panel-web
+          path: admin-panel/dist/
+          if-no-files-found: error
+          retention-days: 14
