@@ -12,6 +12,7 @@ const CHANNEL_POST_UUID='00000000-0000-4000-8000-000000000202';
 function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
   let sentMessage=false;
   let scheduledItem:any={id:'scheduled-uuid-1',native_id:8000000000000001,message_type:'text',body:'Later',media_url:null,scheduled_for:'2026-12-27T23:00:00.000Z',status:'queued'};
+  let recentReactionRows:any[]=[{reaction:'❤️',last_used_at:'2026-12-28T10:00:00.000Z'},{reaction:'👍',last_used_at:'2026-12-28T09:00:00.000Z'}];
   const rpc=vi.fn(async(name:string,args:any):Promise<any>=>{
     switch(name) {
       case 'resolve_hoviyat_peer_ids':
@@ -62,6 +63,19 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         return {data:{ok:true,count:(args.p_message_ids as string[]).length,messages:(args.p_message_ids as string[]).map((id:string)=>({source_message_id:id,message_id:MESSAGE_UUID,source_sender_id:OTHER_UUID}))},error:null};
       case 'get_hoviyat_message_identity':
         return {data:[],error:null};
+      case 'hoviyat_get_recent_reactions':
+        return {data:recentReactionRows,error:null};
+      case 'hoviyat_record_recent_reaction':
+        recentReactionRows=[
+          {reaction:args.p_reaction,last_used_at:'2026-12-28T10:05:00.000Z'},
+          ...recentReactionRows.filter(row=>row.reaction!==args.p_reaction)
+        ].slice(0,12);
+        return {data:true,error:null};
+      case 'hoviyat_clear_recent_reactions': {
+        const deleted=recentReactionRows.length;
+        recentReactionRows=[];
+        return {data:deleted,error:null};
+      }
       case 'toggle_chat_reaction':
         return {data:{reactions:{[SELF_UUID]:args.p_emoji}},error:null};
       case 'toggle_group_reaction':
@@ -429,6 +443,56 @@ describe('HOVIYAT Supabase messages manager',()=>{
       _:'messageFwdHeader',from_id:{_:'peerUser',user_id:42},
       from_name:'Original Sender',date:Math.floor(Date.parse('2026-12-25T09:00:00.000Z')/1000)
     });
+  });
+
+  it('loads recent reactions from the authenticated Supabase account and maps native reaction types',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+
+    const recent=await manager.getRecentReactions();
+
+    expect(rpc).toHaveBeenCalledWith('hoviyat_get_recent_reactions');
+    expect(recent).toEqual([
+      {_:'reactionEmoji',emoticon:'❤️'},
+      {_:'reactionEmoji',emoticon:'👍'}
+    ]);
+  });
+
+  it('clears recent reactions through the owner-scoped Supabase RPC and empties the local cache',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    await manager.getRecentReactions();
+
+    await manager.clearRecentReactions();
+
+    expect(rpc).toHaveBeenCalledWith('hoviyat_clear_recent_reactions');
+    await expect(manager.getRecentReactions()).resolves.toEqual([]);
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('records a reaction in the private recent picker history after a successful message reaction',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    await manager.getHistory({peerId:42,limit:20});
+    const message=manager.getMessageByPeer(42,100)!;
+
+    await manager.sendReaction({message,reaction:{_:'reactionEmoji',emoticon:'👍'}});
+
+    expect(rpc).toHaveBeenCalledWith('hoviyat_record_recent_reaction',{p_reaction:'👍'});
+    await expect(manager.getRecentReactions()).resolves.toEqual([
+      {_:'reactionEmoji',emoticon:'👍'},
+      {_:'reactionEmoji',emoticon:'❤️'}
+    ]);
+  });
+
+  it('resets the native reaction catalogue cache without fabricating a remote catalogue',()=>{
+    const {client}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    const first=manager.getAvailableReactions();
+    expect(manager.getAvailableReactions()).toBe(first);
+    const reset=manager.resetAvailableReactions();
+    expect(reset).not.toBe(first);
+    expect(reset.map(item=>item.reaction)).toEqual(first.map(item=>item.reaction));
   });
 
   it('saves and toggles an emoji reaction through the Supabase chat RPC',async()=>{
