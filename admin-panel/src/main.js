@@ -27,7 +27,79 @@ const messageOf = (e) => {
   return value;
 };
 
-function showAuth(note = '') {
+let passwordRecoveryActive = false;
+
+function isAdminRecoveryReturn() {
+  try {
+    return new URLSearchParams(window.location.search).get('admin-recovery') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function showPasswordRecovery(note = '') {
+  passwordRecoveryActive = true;
+  root.innerHTML = `
+    <main class="auth-wrap">
+      <section class="auth-card">
+        <div class="brand"><div class="brand-mark">ه</div><div>هویت <small>· بازیابی امن رمز</small></div></div>
+        <h1>تعیین رمز عبور جدید</h1>
+        <p class="muted">پیوند بازیابی فقط برای نشست تأییدشدهٔ Supabase معتبر است.</p>
+        <form id="password-recovery-form">
+          <label>رمز عبور جدید<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+          <label>تکرار رمز عبور<input name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+          <button class="primary" type="submit">ثبت رمز جدید</button>
+          <button class="ghost" id="cancel-recovery" type="button">بازگشت به ورود</button>
+        </form>
+        <div id="notice" class="notice ${note ? 'error' : ''}" role="status">${esc(note || 'حداقل ۱۲ نویسه انتخاب کنید و از رمز تکراری استفاده نکنید.')}</div>
+      </section>
+    </main>`;
+  root.querySelector('#cancel-recovery').addEventListener('click', async () => {
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
+    passwordRecoveryActive = false;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('admin-recovery');
+    url.hash = '';
+    window.history.replaceState({}, '', url);
+    showAuth();
+  });
+  root.querySelector('#password-recovery-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get('password') || '');
+    const confirmation = String(form.get('confirm') || '');
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    if (password.length < 12 || password.length > 128) {
+      showPasswordRecovery('رمز باید بین ۱۲ تا ۱۲۸ نویسه باشد.');
+      return;
+    }
+    if (password !== confirmation) {
+      showPasswordRecovery('تکرار رمز عبور با رمز جدید یکسان نیست.');
+      return;
+    }
+    button.disabled = true;
+    button.textContent = 'در حال ثبت رمز…';
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData.session?.user) throw new Error('نشست بازیابی معتبر نیست؛ دوباره درخواست بازیابی بدهید.');
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      passwordRecoveryActive = false;
+      const url = new URL(window.location.href);
+      url.searchParams.delete('admin-recovery');
+      url.hash = '';
+      window.history.replaceState({}, '', url);
+      await boot();
+      notice('رمز عبور تغییر کرد. ورود مدیریتی دوباره بررسی شد.');
+    } catch (error) {
+      showPasswordRecovery(messageOf(error));
+    }
+  });
+}
+
+function showAuth(note = '', rememberedEmail = '') {
+  passwordRecoveryActive = false;
   root.innerHTML = `
     <main class="auth-wrap">
       <section class="auth-card">
@@ -36,17 +108,41 @@ function showAuth(note = '') {
         <p class="muted">ورود با حساب مدیریتی مجازشده در سامانه</p>
         <p class="security-credit">امنیت تأمین‌شده توسط تدافع سایبری هویت</p>
         <form id="login-form">
-          <label>ایمیل<input name="email" type="email" autocomplete="username" required /></label>
+          <label>ایمیل<input id="admin-email" name="email" type="email" autocomplete="username" value="${esc(rememberedEmail)}" required /></label>
           <label>رمز عبور<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label>
           <button class="primary" type="submit">ورود امن</button>
+          <button class="ghost" id="forgot-password" type="button">فراموشی رمز عبور</button>
         </form>
         <div id="notice" class="notice ${note ? 'error' : ''}" role="status">${esc(note || 'مجوز مدیریت پس از ورود در سرور بررسی می‌شود.')}</div>
       </section>
     </main>`;
+  root.querySelector('#forgot-password').addEventListener('click', async () => {
+    const email = String(root.querySelector('#admin-email')?.value || '').trim();
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      showAuth('ابتدا ایمیل حساب مدیریتی را وارد کنید.', email);
+      return;
+    }
+    const button = root.querySelector('#forgot-password');
+    button.disabled = true;
+    button.textContent = 'در حال ارسال درخواست…';
+    try {
+      const redirect = new URL(window.location.href);
+      redirect.search = '';
+      redirect.hash = '';
+      redirect.searchParams.set('admin-recovery', '1');
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: redirect.toString()
+      });
+      if (error) throw error;
+      showAuth('در صورت وجود حساب با این ایمیل، پیوند بازیابی رمز برای آن ارسال می‌شود. پوشهٔ Spam را هم بررسی کنید.', email);
+    } catch (error) {
+      showAuth(messageOf(error), email);
+    }
+  });
   root.querySelector('#login-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const button = event.currentTarget.querySelector('button');
+    const button = event.currentTarget.querySelector('button[type="submit"]');
     button.disabled = true;
     button.textContent = 'در حال بررسی…';
     try {
@@ -57,7 +153,7 @@ function showAuth(note = '') {
       if (error) throw error;
       await boot();
     } catch (error) {
-      showAuth(messageOf(error));
+      showAuth(messageOf(error), String(form.get('email') || '').trim());
     }
   });
 }
@@ -978,7 +1074,12 @@ async function boot() {
   }
 }
 
-supabase.auth.onAuthStateChange((_event, session) => {
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY') {
+    passwordRecoveryActive = true;
+    showPasswordRecovery();
+    return;
+  }
   if (!session && currentUser) {
     currentUser = null;
     adminRole = null;
@@ -989,5 +1090,10 @@ supabase.auth.onAuthStateChange((_event, session) => {
 showAuth();
 supabase.auth.getSession().then(({ data, error }) => {
   if (error) return showAuth(messageOf(error));
+  if (passwordRecoveryActive || isAdminRecoveryReturn()) {
+    if (data.session?.user) showPasswordRecovery();
+    else showAuth('نشست بازیابی پیدا نشد یا پیوند منقضی شده است. دوباره درخواست بازیابی بدهید.');
+    return;
+  }
   if (data.session) void boot();
 });
