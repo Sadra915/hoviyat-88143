@@ -304,6 +304,10 @@ assert.ok(adminPanel.includes("supabase.functions.invoke('hoviyat-password-recov
 assert.ok(adminPanel.includes('password.length < 12')&&adminPanel.includes('password !== confirmation'),'admin password reset must enforce a 12-character minimum and exact confirmation');
 
 
+const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
+const nativeMessagesAdapter=read('src/hoviyat/messagesManager.ts');
+assert.ok(dialogsAdapter.includes('allowed_reactions,reactions_limit')&&dialogsAdapter.includes('reactions_limit:Number(row.reactions_limit||0)'),'chat reaction allowlists and unique-reaction caps must be loaded from canonical group/channel rows');
+assert.ok(nativeMessagesAdapter.includes("configured?._==='chatReactionsNone'")&&nativeMessagesAdapter.includes("configured?._==='chatReactionsSome'")&&nativeMessagesAdapter.includes('reactionsLimit'),'native reaction picker must honor chatReactionsNone, chatReactionsSome and the server-configured unique-reaction cap');
 const storiesAdapter=read('src/hoviyat/storiesManager.ts');
 assert.ok(bridge.includes('HoviyatStoriesManager')&&bridge.includes("['appStoriesManager',new Set<string>(HOVIYAT_APP_STORIES_METHODS)]"),'native Web K Stories calls must route through a dedicated HOVIYAT adapter rather than an unported upstream request');
 const economyAdapter=read('src/hoviyat/economyManager.ts');
