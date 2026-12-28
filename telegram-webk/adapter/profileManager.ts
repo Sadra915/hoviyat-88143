@@ -9,6 +9,7 @@ const seconds=(value:unknown)=>value?Math.floor(new Date(String(value)).getTime(
 
 export class HoviyatProfileManager {
   private readonly fullChats=new Map<number,any>();
+  private readonly fullProfiles=new Map<number,any>();
   constructor(
     private readonly supabase:SupabaseClient,
     private readonly dialogs:HoviyatDialogsManager,
@@ -240,6 +241,95 @@ export class HoviyatProfileManager {
     const sliced=participants.slice(Math.max(0,offset),Math.max(0,offset)+Math.max(1,Math.min(limit,200)));
     const participantUsers=sliced.map((participant:any)=>usersByPeer.get(Number(participant.user_id))).filter(Boolean);
     return {participants:sliced,users:participantUsers,count:participants.length,totalCount,admins,peerByUuid,usersByPeer,restrictions};
+  }
+
+  private normalizePeerId(value:unknown):number {
+    if(typeof value==='number' || typeof value==='string') {
+      const id=Number(value);
+      if(Number.isSafeInteger(id)&&id!==0) return id;
+    }
+    if(value&&typeof value==='object') {
+      const peer=value as any;
+      if(typeof peer.toPeerId==='function') {
+        const id=Number(peer.toPeerId());
+        if(Number.isSafeInteger(id)&&id!==0) return id;
+      }
+      if(peer._==='peerUser' || peer._==='inputPeerUser' || peer._==='inputUser') {
+        const id=Number(peer.user_id??peer.id);
+        if(Number.isSafeInteger(id)&&id>0) return id;
+      }
+      if(peer._==='peerChat' || peer._==='peerChannel' || peer._==='inputPeerChat' || peer._==='inputPeerChannel') {
+        const raw=Number(peer.chat_id??peer.channel_id??peer.id);
+        if(Number.isSafeInteger(raw)&&raw>0) return -raw;
+      }
+    }
+    throw new Error('HOVIYAT_INVALID_PROFILE_PEER');
+  }
+
+  getCachedProfileByPeerId(peerId:unknown):any {
+    let id:number;
+    try { id=this.normalizePeerId(peerId); } catch { return undefined; }
+    if(id<0) return this.fullChats.get(Math.abs(id));
+    return this.fullProfiles.get(id);
+  }
+
+  async getProfileByPeerId(peerId:unknown,override=false):Promise<any> {
+    const id=this.normalizePeerId(peerId);
+    if(id<0) {
+      // Chat and channel full profiles retain their existing membership/permission checks.
+      return await this.getChatFull(Math.abs(id),override);
+    }
+
+    const cached=this.fullProfiles.get(id);
+    if(cached&&!override) return cached;
+
+    const userUuid=await this.users.getHoviyatUserUuid(id);
+    const self=await this.users.getSelf();
+    const selfUuid=await this.users.getHoviyatUserUuid(self.id);
+
+    // Query only fields permitted by the profiles RLS policy. No email, phone,
+    // secret public key or administrative fields are exposed through this API.
+    const {data:profile,error:profileError}=await this.supabase
+      .from('profiles')
+      .select('bio,photo_url,verified,display_name,username,created_at')
+      .eq('id',userUuid)
+      .maybeSingle();
+    if(profileError) throw profileError;
+    if(!profile) throw new Error('HOVIYAT_PROFILE_NOT_AVAILABLE');
+
+    let commonChatsCount=0;
+    if(userUuid!==selfUuid) {
+      const [groupsResult,channelsResult]=await Promise.all([
+        this.supabase.from('groups')
+          .select('id',{count:'exact',head:true})
+          .contains('members',[selfUuid,userUuid]),
+        this.supabase.from('channels')
+          .select('id',{count:'exact',head:true})
+          .contains('subscribers',[selfUuid,userUuid])
+      ]);
+      if(groupsResult.error) throw groupsResult.error;
+      if(channelsResult.error) throw channelsResult.error;
+      commonChatsCount=Number(groupsResult.count||0)+Number(channelsResult.count||0);
+    }
+
+    const result:any={
+      _:'userFull',
+      id,
+      pFlags:{blocked:undefined},
+      about:String(profile.bio||''),
+      settings:{_:'peerSettings',pFlags:{}},
+      notify_settings:{_:'peerNotifySettings',pFlags:{}},
+      common_chats_count:commonChatsCount,
+      hoviyat_profile:{
+        username:profile.username||'',
+        display_name:profile.display_name||'',
+        photo_url:profile.photo_url||'',
+        verified:Boolean(profile.verified),
+        created_at:profile.created_at
+      }
+    };
+    this.fullProfiles.set(id,result);
+    return result;
   }
 
   async getChatFull(chatId:unknown,override=false):Promise<any> {
