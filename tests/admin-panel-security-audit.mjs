@@ -10,9 +10,12 @@ const readme = read("admin-panel/README.md");
 assert.match(main, /sb_publishable_[A-Za-z0-9_-]+/, "admin client must use only a public publishable key");
 assert.ok(!/sb_secret_|service_role|SUPABASE_SERVICE_ROLE_KEY/i.test(main), "service-role secrets must never enter the admin SPA or APK");
 
-assert.ok(main.includes("const esc =") && main.includes("'&': '&amp;'") &&
-  main.includes("'<': '&lt;'") && main.includes("'>': '&gt;'") &&
-  main.includes("'\\"': '&quot;'") && main.includes('"\\'": \'&#39;\''),
+const escSource = main.slice(main.indexOf("const esc ="), main.indexOf("const date ="));
+assert.ok(escSource.includes("'&': '&amp;'") &&
+  escSource.includes("'<': '&lt;'") &&
+  escSource.includes("'>': '&gt;'") &&
+  escSource.includes(`'"': '&quot;'`) &&
+  escSource.includes(`"'": '&#39;'`),
   "untrusted values must be escaped before entering HTML templates");
 
 assert.ok(main.includes("supabase.rpc('get_my_admin_status')"), "admin access must be verified by a server RPC after authentication");
