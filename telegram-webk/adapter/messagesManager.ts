@@ -391,8 +391,36 @@ export class HoviyatMessagesManager {
     return this.getAvailableReactions().find(item=>item.reaction===reaction);
   }
   async getReaction(reaction:string):Promise<any> { return this.getReactionCached(reaction); }
-  getAvailableReactionsForPeer(_peerId:number,_unshiftQuickReaction=false):any {
-    return {type:'chatReactionsAll',reactions:this.getTopReactions()};
+  getAvailableReactionsForPeer(peerId:number,unshiftQuickReaction=false):any {
+    const chat=peerId<0?(this.dialogs as any).getChat?.(Math.abs(peerId)) as any:undefined;
+    const configured=chat?.allowed_reactions;
+    const reactionsLimit=Number(chat?.reactions_limit||0)||undefined;
+    let type:'chatReactionsAll'|'chatReactionsSome'|'chatReactionsNone'='chatReactionsAll';
+    let reactions:any[]=this.getTopReactions();
+
+    if(configured?._==='chatReactionsNone') {
+      type='chatReactionsNone';
+      reactions=[];
+    } else if(configured?._==='chatReactionsSome') {
+      type='chatReactionsSome';
+      const allowed=new Set<string>((Array.isArray(configured.reactions)?configured.reactions:[])
+        .map((item:any)=>item?._==='reactionEmoji'?String(item.emoticon||'')
+          :item?._==='availableReaction'?String(item.reaction||''):'')
+        .filter((emoji:string)=>HOVIYAT_REACTION_EMOJI.includes(emoji)));
+      reactions=[...allowed].map(emoticon=>({_:'reactionEmoji',emoticon}));
+    }
+
+    if(unshiftQuickReaction&&type!=='chatReactionsNone') {
+      const quick=this.getQuickReaction();
+      const quickEmoji=quick?._==='reactionEmoji'?String(quick.emoticon||'')
+        :quick?._==='availableReaction'?String(quick.reaction||''):'';
+      if(quickEmoji&&HOVIYAT_REACTION_EMOJI.includes(quickEmoji)
+        &&(type==='chatReactionsAll'||reactions.some(item=>item.emoticon===quickEmoji))) {
+        reactions=[{_:'reactionEmoji',emoticon:quickEmoji},...reactions.filter(item=>item.emoticon!==quickEmoji)];
+      }
+    }
+
+    return {type,reactions,reactionsLimit};
   }
   getAvailableReactionsByMessage(message?:Message.message,_unshiftQuickReaction=false):any {
     return this.getAvailableReactionsForPeer(Number(message?.peerId),_unshiftQuickReaction);
