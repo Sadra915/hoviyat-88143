@@ -307,6 +307,8 @@ assert.ok(adminPanel.includes('password.length < 12')&&adminPanel.includes('pass
 const storiesAdapter=read('src/hoviyat/storiesManager.ts');
 assert.ok(bridge.includes('HoviyatStoriesManager')&&bridge.includes("['appStoriesManager',new Set<string>(HOVIYAT_APP_STORIES_METHODS)]"),'native Web K Stories calls must route through a dedicated HOVIYAT adapter rather than an unported upstream request');
 const economyAdapter=read('src/hoviyat/economyManager.ts');
+const nativeGiftManager=read('src/lib/appManagers/appGiftsManager.ts');
+assert.ok(nativeGiftManager.includes('const sixMonth = map.get(6)')&&nativeGiftManager.includes('if(sixMonth) calcDiscount(sixMonth, 2)')&&nativeGiftManager.includes('Boolean(option)'), 'native Premium gift mapping must support HOVIYAT catalogs that do not offer every upstream gift duration');
 assert.ok(bridge.includes("'getPremiumGiftOptions'")&&economyAdapter.includes('async getPremiumGiftOptions():Promise<any[]>'),'Premium gift options declared by the native Web K Gifts manager must be implemented in the HOVIYAT economy adapter');
 
 assert.ok(storiesAdapter.includes("from('stories')")&&storiesAdapter.includes(".gt('expires_at'")&&storiesAdapter.includes(".is('archived_at',null)"),'HOVIYAT Stories feed must be based on non-expired and non-archived Supabase rows');
