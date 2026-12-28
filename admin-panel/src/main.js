@@ -98,6 +98,61 @@ function showPasswordRecovery(note = '') {
   });
 }
 
+function showAdminRecoveryCode(note = '') {
+  passwordRecoveryActive = true;
+  root.innerHTML = `
+    <main class="auth-wrap">
+      <section class="auth-card">
+        <div class="brand"><div class="brand-mark">ه</div><div>هویت <small>· بازیابی مدیر</small></div></div>
+        <h1>بازیابی با کد پشتیبان</h1>
+        <p class="muted">این روش فقط با کد بازیابی قبلاً صادرشده و نام کاربری همان حساب کار می‌کند.</p>
+        <form id="admin-recovery-code-form">
+          <label>نام کاربری مدیر<input name="username" type="text" autocomplete="username" minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]{3,20}" required /></label>
+          <label>کد بازیابی<input name="recoveryCode" type="password" autocomplete="off" minlength="12" maxlength="256" required /></label>
+          <label>رمز عبور جدید<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+          <label>تکرار رمز جدید<input name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+          <button class="primary" type="submit">بررسی کد و تغییر رمز</button>
+          <button class="ghost" id="recovery-code-back" type="button">بازگشت به ورود</button>
+        </form>
+        <div id="notice" class="notice ${note ? 'error' : ''}" role="status">${esc(note || 'کد بازیابی فقط یک‌بار قابل استفاده است.')}</div>
+      </section>
+    </main>`;
+  root.querySelector('#recovery-code-back').addEventListener('click', () => {
+    passwordRecoveryActive = false;
+    showAuth();
+  });
+  root.querySelector('#admin-recovery-code-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const username = String(form.get('username') || '').trim().replace(/^@/, '').toLowerCase();
+    const recoveryCode = String(form.get('recoveryCode') || '').trim();
+    const password = String(form.get('password') || '');
+    const confirmation = String(form.get('confirm') || '');
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      showAdminRecoveryCode('نام کاربری معتبر نیست.');
+      return;
+    }
+    if (recoveryCode.length < 12 || password.length < 12 || password.length > 128 || password !== confirmation) {
+      showAdminRecoveryCode('کد بازیابی یا رمز جدید معتبر نیست؛ رمزها باید یکسان و حداقل ۱۲ نویسه باشند.');
+      return;
+    }
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = 'در حال بررسی کد…';
+    try {
+      const { data, error } = await supabase.functions.invoke('hoviyat-password-recovery', {
+        body: { username, recoveryCode, newPassword: password, scope: 'admin' }
+      });
+      if (error) throw error;
+      if (!data?.ok) throw new Error(data?.error || 'بازیابی رمز انجام نشد.');
+      passwordRecoveryActive = false;
+      showAuth('رمز مدیر با کد پشتیبان تغییر کرد. اکنون با ایمیل و رمز جدید وارد شوید.');
+    } catch (error) {
+      showAdminRecoveryCode(messageOf(error));
+    }
+  });
+}
+
 function showAuth(note = '', rememberedEmail = '') {
   passwordRecoveryActive = false;
   root.innerHTML = `
@@ -111,11 +166,13 @@ function showAuth(note = '', rememberedEmail = '') {
           <label>ایمیل<input id="admin-email" name="email" type="email" autocomplete="username" value="${esc(rememberedEmail)}" required /></label>
           <label>رمز عبور<input name="password" type="password" autocomplete="current-password" minlength="8" required /></label>
           <button class="primary" type="submit">ورود امن</button>
-          <button class="ghost" id="forgot-password" type="button">فراموشی رمز عبور</button>
+          <button class="ghost" id="forgot-password" type="button">بازیابی از طریق ایمیل</button>
+          <button class="ghost" id="recovery-code" type="button">بازیابی با کد پشتیبان</button>
         </form>
         <div id="notice" class="notice ${note ? 'error' : ''}" role="status">${esc(note || 'مجوز مدیریت پس از ورود در سرور بررسی می‌شود.')}</div>
       </section>
     </main>`;
+  root.querySelector('#recovery-code').addEventListener('click', () => showAdminRecoveryCode());
   root.querySelector('#forgot-password').addEventListener('click', async () => {
     const email = String(root.querySelector('#admin-email')?.value || '').trim();
     if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
