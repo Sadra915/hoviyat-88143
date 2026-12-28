@@ -464,6 +464,15 @@ describe('HOVIYAT Supabase messages manager',()=>{
     ]);
   });
 
+  it('returns an empty saved reaction-tag collection because custom saved tags are not part of HOVIYAT yet',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+
+    await expect(manager.getSavedReactionTags()).resolves.toEqual([]);
+    await expect(manager.getSavedReactionTags(42)).resolves.toEqual([]);
+    expect(rpc).not.toHaveBeenCalledWith('messages.getSavedReactionTags',expect.anything());
+  });
+
   it('clears recent reactions through the owner-scoped Supabase RPC and empties the local cache',async()=>{
     const {client,rpc}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
