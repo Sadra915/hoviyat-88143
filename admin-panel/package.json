@@ -11,7 +11,8 @@
   "dependencies": {
     "@capacitor/android": "6.1.2",
     "@capacitor/core": "6.1.2",
-    "@supabase/supabase-js": "2.121.0"
+    "@supabase/supabase-js": "2.121.0",
+    "@capacitor/app": "6.0.3"
   },
   "devDependencies": {
     "@capacitor/cli": "6.1.2",
