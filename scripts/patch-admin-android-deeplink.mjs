@@ -24,9 +24,9 @@ const filter = [
   '                <category android:name="android.intent.category.BROWSABLE" />',
   '                <data android:scheme="hoviyatadmin" android:host="auth-callback" />',
   '            </intent-filter>'
-].join('\\n');
+].join('\n');
 
-const activity = match[0].replace('</activity>', filter + '\\n        </activity>');
+const activity = match[0].replace('</activity>', filter + '\n        </activity>');
 manifest = manifest.replace(match[0], activity);
 fs.writeFileSync(manifestPath, manifest, 'utf8');
 
