@@ -8,6 +8,8 @@ on:
       - "telegram-webk/adapter/**"
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
+      - "scripts/test-hoviyat-webk-startup.mjs"
+      - "telegram-webk/adapter/patch-audit.test.mjs"
       - "scripts/verify-hoviyat-webk-dist.mjs"
       - "capacitor.config.json"
       - "scripts/patch-android-branding.mjs"
@@ -93,6 +95,22 @@ jobs:
       - name: Verify built UI assets
         working-directory: ${{ runner.temp }}/telegram-web-k
         run: node "$GITHUB_WORKSPACE/scripts/verify-hoviyat-webk-dist.mjs" dist
+
+      - name: Install Chromium for Android-sized startup smoke test
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run real Chromium startup smoke test
+        run: node scripts/test-hoviyat-webk-startup.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Upload startup diagnostic screenshot on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-webk-startup-diagnostics
+          path: artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Install Capacitor shell dependencies
         run: npm install --no-audit --no-fund
