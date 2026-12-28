@@ -113,6 +113,59 @@ export class HoviyatEconomyManager {
     return {...this.appConfig};
   }
 
+  private readonly apiConfig:any={
+    _:'config',
+    pFlags:{},
+    date:0,
+    expires:2147483647,
+    test_mode:false,
+    this_dc:0,
+    dc_options:[],
+    dc_txt_domain_name:'',
+    chat_size_max:200,
+    megagroup_size_max:2000,
+    forwarded_count_max:100,
+    online_update_period_ms:60000,
+    offline_blur_timeout_ms:5000,
+    offline_idle_timeout_ms:30000,
+    online_cloud_timeout_ms:300000,
+    notify_cloud_delay_ms:30000,
+    notify_default_delay_ms:1500,
+    push_chat_period_ms:60000,
+    push_chat_limit:2,
+    edit_time_limit:172800,
+    revoke_time_limit:172800,
+    revoke_pm_time_limit:172800,
+    rating_e_decay:2419200,
+    stickers_recent_limit:30,
+    channels_read_media_period:604800,
+    call_receive_timeout_ms:20000,
+    call_ring_timeout_ms:90000,
+    call_connect_timeout_ms:30000,
+    call_packet_timeout_ms:10000,
+    me_url_prefix:'',
+    caption_length_max:1024,
+    message_length_max:4096,
+    webfile_dc_id:0,
+    reactions_default:{_:'reactionEmoji',emoticon:'👍'}
+  };
+
+  getConfig():any {
+    // HOVIYAT is an independent Supabase service; this local config deliberately
+    // contains no Telegram DC endpoints, app credentials or MTProto transport data.
+    return {...this.apiConfig,pFlags:{...this.apiConfig.pFlags},dc_options:[]};
+  }
+
+  getPeerColors():any {
+    // User/profile color catalogues are not currently sold or customized in HOVIYAT.
+    return {_:'help.peerColors',hash:0,colors:[]};
+  }
+
+  getPeerProfileColors():any {
+    return {_:'help.peerColors',hash:0,colors:[]};
+  }
+
+
   setThemeParams(input:any):void {
     const raw=typeof input?.data==='string'?input.data:'';
     if(!raw||raw.length>8192) throw new Error('HOVIYAT_THEME_PARAMS_INVALID');
