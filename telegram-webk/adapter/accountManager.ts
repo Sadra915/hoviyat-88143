@@ -85,6 +85,18 @@ export class HoviyatAccountManager {
     return data;
   }
 
+  async getUnconfirmedAuthorizations():Promise<any[]> {
+    const result=await this.getAuthorizations();
+    return (result.authorizations||[])
+      .filter((authorization:any)=>authorization.pFlags?.unconfirmed&&!authorization.pFlags?.current)
+      .map((authorization:any)=>({
+        hash:authorization.hash,
+        date:Number(authorization.date_created||0),
+        device:[authorization.device_model,authorization.platform].filter(Boolean).join(', '),
+        location:[authorization.region,authorization.country].filter(Boolean).join(', ')
+      }));
+  }
+
   async getAuthorizations():Promise<any> {
     await this.syncCurrentDeviceSession();
     const [sessionsResult,prefsResult]=await Promise.all([
