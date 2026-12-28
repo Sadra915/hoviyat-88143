@@ -127,6 +127,31 @@ describe('HOVIYAT economy manager',()=>{
     expect(options[1].discountPercent).toBeCloseTo(15.38,1);
   });
 
+  it('provides a self-contained HOVIYAT API config without Telegram DC endpoints',()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatEconomyManager(client);
+    const config=manager.getConfig();
+
+    expect(config).toMatchObject({
+      _: 'config',
+      test_mode:false,
+      this_dc:0,
+      dc_options:[],
+      reactions_default:{_:'reactionEmoji',emoticon:'👍'},
+      message_length_max:4096,
+      me_url_prefix:''
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('returns valid empty peer color catalogues while HOVIYAT profile colors are unsupported',()=>{
+    const {client}=makeBackend();
+    const manager=new HoviyatEconomyManager(client);
+
+    expect(manager.getPeerColors()).toEqual({_:'help.peerColors',hash:0,colors:[]});
+    expect(manager.getPeerProfileColors()).toEqual({_:'help.peerColors',hash:0,colors:[]});
+  });
+
   it('fails closed when unsupported TON and recurring Stars subscription services are requested',async()=>{
     const {client}=makeBackend();
     const manager=new HoviyatEconomyManager(client);
