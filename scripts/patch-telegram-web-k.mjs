@@ -288,6 +288,70 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
 });
 
 
+patch('src/pages/bootstrapIm.ts', 'keep optional media assets from blocking the HOVIYAT first paint and allow retry after failed startup', (source) => {
+  const guard = "  if(bootstrapped) return;\n  bootstrapped = true;\n\n  await rootScope.managers.appStateManager.pushToState('authState', {_: 'authStateSignedIn'});";
+  if(!source.includes(guard)) throw new Error('bootstrapIm idempotency/auth marker changed upstream.');
+
+  const replacement = [
+    "  if(bootstrapped) return;",
+    "  bootstrapped = true;",
+    "",
+    "  if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",
+    "    const markHoviyatStage = (stage: string) => {",
+    "      (window as any).__hoviyatBootStage = stage;",
+    "      console.info('[HOVIYAT_BOOT]', stage);",
+    "      window.dispatchEvent(new CustomEvent('hoviyat:boot-stage', {detail: stage}));",
+    "    };",
+    "    try {",
+    "      markHoviyatStage('im-state-starting');",
+    "      await rootScope.managers.appStateManager.pushToState('authState', {_: 'authStateSignedIn'});",
+    "      const pageChatsEl = document.getElementById('page-chats');",
+    "      if(pageChatsEl) pageChatsEl.style.display = '';",
+    "      blurActiveElement();",
+    "",
+    "      // Optional assets must never gate the first HOVIYAT paint in Android WebView.",
+    "      const recorderImport: Promise<{default: unknown} | null> = isNativeVoiceRecorderSupported() ?",
+    "        Promise.resolve(null) :",
+    "        import('@vendor/recorder.min.js' as any);",
+    "      void recorderImport.then((recorder) => {",
+    "        if(recorder) (window as any).Recorder = recorder.default;",
+    "      }).catch((error) => console.warn('[HOVIYAT_RECORDER_LOAD_SKIPPED]', error));",
+    "      void loadFonts().catch((error) => console.warn('[HOVIYAT_FONT_LOAD_SKIPPED]', error));",
+    "      if(!('requestVideoFrameCallback' in HTMLVideoElement.prototype)) {",
+    "        void import('@helpers/dom/requestVideoFrameCallbackPolyfill')",
+    "          .catch((error) => console.warn('[HOVIYAT_VIDEO_FRAME_POLYFILL_SKIPPED]', error));",
+    "      }",
+    "",
+    "      markHoviyatStage('im-app-import-starting');",
+    "      const appDialogsManager = await importAppTopLevel();",
+    "      markHoviyatStage('im-app-import-ready');",
+    "      appDialogsManager.start();",
+    "      markHoviyatStage('im-dialogs-manager-started');",
+    "",
+    "      // Some Android WebViews can temporarily stop requestAnimationFrame while becoming visible.",
+    "      // Do not let a stalled animation frame keep the whole messenger behind its startup screen.",
+    "      await Promise.race([",
+    "        doubleRaf(),",
+    "        new Promise<void>((resolve) => window.setTimeout(resolve, 300))",
+    "      ]);",
+    "      document.body.classList.remove('has-auth-pages');",
+    "      markHoviyatStage('im-ui-ready');",
+    "      disposeActiveAuthFlow(1000);",
+    "    } catch(error) {",
+    "      bootstrapped = false;",
+    "      markHoviyatStage('im-bootstrap-failed');",
+    "      throw error;",
+    "    }",
+    "    return;",
+    "  }",
+    "",
+    "  await rootScope.managers.appStateManager.pushToState('authState', {_: 'authStateSignedIn'});"
+  ].join('\n');
+
+  source = source.replace(guard, replacement);
+  return source;
+});
+
 patch('src/components/avatarNew.tsx', 'render the HOVIYAT logo for the official service identity', (source) => {
   const importLine = "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID} from '@appManagers/constants';";
   if(!source.includes(importLine)) throw new Error('AvatarNew peer constants import anchor changed upstream.');

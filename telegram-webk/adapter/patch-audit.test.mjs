@@ -72,6 +72,17 @@ assert.ok(api.includes('HOVIYAT_DIRECT_WORKER_CALL_DISABLED'),'direct Telegram w
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
 assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
 assert.ok(index.includes('HOVIYAT_FONT_LOAD_SKIPPED')&&index.includes('Promise.race')&&index.includes('elem.style.opacity = \'\';'),'font loading must fail open and never leave the signed-in UI at opacity zero');
+const bootstrapIm=read('src/pages/bootstrapIm.ts');
+const hoviyatBootStart=bootstrapIm.indexOf("if(import.meta.env.VITE_HOVIYAT_MODE === 'true')");
+const originalBootPromiseAll=bootstrapIm.indexOf('const [appDialogsManager, recorder] = await Promise.all([');
+assert.ok(hoviyatBootStart>=0&&originalBootPromiseAll>hoviyatBootStart,'HOVIYAT must have a dedicated startup path before the untouched upstream bootstrap path');
+const hoviyatBootBranch=bootstrapIm.slice(hoviyatBootStart,originalBootPromiseAll);
+assert.ok(hoviyatBootBranch.includes('await importAppTopLevel()'),'HOVIYAT startup must wait for the critical application module');
+assert.ok(!hoviyatBootBranch.includes('await Promise.all('),'optional fonts/recorder/video polyfill must not block first UI mount');
+assert.ok(hoviyatBootBranch.includes('HOVIYAT_RECORDER_LOAD_SKIPPED')&&hoviyatBootBranch.includes('HOVIYAT_FONT_LOAD_SKIPPED')&&hoviyatBootBranch.includes('HOVIYAT_VIDEO_FRAME_POLYFILL_SKIPPED'),'optional startup assets must fail open with diagnostics');
+assert.ok(hoviyatBootBranch.includes('Promise.race')&&hoviyatBootBranch.includes('setTimeout(resolve, 300)'),'Android WebView animation-frame stalls must not block the first paint indefinitely');
+assert.ok(hoviyatBootBranch.includes("markHoviyatStage('im-ui-ready')")&&hoviyatBootBranch.includes("markHoviyatStage('im-bootstrap-failed')"),'HOVIYAT startup must report successful mount and failed mount stages');
+assert.ok(hoviyatBootBranch.includes('bootstrapped = false'),'failed HOVIYAT startup must be retryable without trapping the app in an idempotency flag');
 assert.ok(read('index.html').includes('hoviyat-startup-guard')&&read('index.html').includes('unhandledrejection')&&read('index.html').includes('hoviyat-startup-failure'),'fatal startup errors and unhandled promises must be visible instead of leaving only the wallpaper');
 assert.ok(index.includes("if(!isHoviyatMode) await checkLastActiveAccountFromTMe()"),'Telegram t.me account restore must be disabled');
 assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported manager methods must reject');
