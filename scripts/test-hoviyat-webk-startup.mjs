@@ -33,18 +33,35 @@ try {
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1});
   const pageErrors=[];
+  const failedRequests=[];
   const screenshotDir=join(process.cwd(),'artifacts');
   mkdirSync(screenshotDir,{recursive:true});
   page.on('pageerror',error=>pageErrors.push(error.message));
   page.on('console',message=>{
     if(message.type()==='error') pageErrors.push(message.text());
   });
+  page.on('requestfailed',request=>{
+    failedRequests.push(request.method()+' '+request.url()+' '+(request.failure()?.errorText||'request failed'));
+  });
   await page.goto(origin,{waitUntil:'domcontentloaded',timeout:30000});
-  await page.waitForFunction(()=>{
-    return window.__hoviyatBootStage==='ui-mounted'
-      || Boolean(document.getElementById('hoviyat-bootstrap-error'))
-      || Boolean(document.getElementById('hoviyat-startup-failure'));
-  },null,{timeout:65000});
+  try {
+    await page.waitForFunction(()=>{
+      return window.__hoviyatBootStage==='ui-mounted'
+        || Boolean(document.getElementById('hoviyat-bootstrap-error'))
+        || Boolean(document.getElementById('hoviyat-startup-failure'));
+    },null,{timeout:65000});
+  } catch(error) {
+    const snapshot=await page.evaluate(()=>({
+      title:document.title,
+      readyState:document.readyState,
+      stage:window.__hoviyatBootStage||'missing',
+      loaderVisible:Boolean(document.getElementById('hoviyat-startup-loading')),
+      startupFailure:document.getElementById('hoviyat-startup-failure')?.innerText||'',
+      bodyText:(document.body?.innerText||'').slice(0,2400)
+    })).catch(()=>({evaluation:'failed'}));
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-timeout.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT startup never emitted a mount or failure event. '+JSON.stringify(snapshot)+'\\nWait error: '+error.message+'\\nBrowser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n')+'\\nPreview:\\n'+serverLogs.slice(-3000));
+  }
 
   const state=await page.evaluate(()=>({
     stage:window.__hoviyatBootStage||'missing',
