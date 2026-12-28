@@ -285,6 +285,48 @@ export class HoviyatEconomyManager {
     }));
   }
 
+  async getPremiumGiftOptions():Promise<any[]> {
+    const plans=await this.getPremiumPlans();
+    const options=plans.flatMap(plan=>{
+      const days=Number(plan.duration_days||0);
+      const months=Math.round(days/30);
+      const price=Number(plan.price_stars||0);
+      // Web K's Premium gift selector only supports 3/6/12 month gifts.
+      // Keep other HOVIYAT plans available through the normal Premium flow.
+      if(![3,6,12].includes(months)||!Number.isSafeInteger(price)||price<=0) return [];
+      const amount=String(price);
+      return [{
+        type:'premium',
+        months,
+        discountPercent:0,
+        price:amount,
+        currency:'XTR',
+        priceStars:amount,
+        raw:{
+          _:'premiumGiftCodeOption',
+          pFlags:{},
+          users:1,
+          months,
+          currency:'XTR',
+          amount,
+          hoviyat_plan_key:String(plan.plan_key)
+        }
+      }];
+    });
+    const threeMonth=options.find(option=>option.months===3);
+    if(threeMonth) {
+      const base=Number(threeMonth.price);
+      for(const option of options) {
+        if(option.months<=3) continue;
+        const undiscounted=base*(option.months/3);
+        if(undiscounted>0&&Number(option.price)<undiscounted) {
+          option.discountPercent=Math.round((1-Number(option.price)/undiscounted)*10000)/100;
+        }
+      }
+    }
+    return options.sort((a,b)=>a.months-b.months);
+  }
+
   reportPremiumPromoShown(_source?:string):void {}
   reportPremiumPromoAccepted():void {}
 
