@@ -8,6 +8,7 @@ const read=relative=>fs.readFileSync(path.join(root,relative),'utf8');
 const callSource=read('js/call.js');
 const turnFunction=read('supabase/functions/hoviyat-turn-credentials/index.ts');
 const uiSource=read('js/app.js');
+const callPolicy=read('supabase/migrations/20261228153500_hoviyat_private_call_realtime_topics.sql');
 
 assert.ok(callSource.includes('function callInboxTopic(uid)') &&
   callSource.includes('`call-inbox:${uid}`'),
@@ -32,6 +33,13 @@ assert.ok(callSource.includes('functions.invoke("hoviyat-turn-credentials"') &&
 assert.ok(uiSource.includes('onNetworkLimited: message =>') &&
   uiSource.includes('toast(message, "warning")'),
   'the client must warn when it can only use STUN');
+
+assert.ok(callPolicy.includes('realtime.messages') &&
+  callPolicy.includes('call-inbox:') &&
+  callPolicy.includes('call-session:') &&
+  callPolicy.includes('public.can_call_user') &&
+  callPolicy.includes('TO authenticated'),
+  'private call topics must be backed by authenticated participant and caller-permission RLS policies');
 
 assert.ok(turnFunction.includes('supabase.auth.getUser(token)') &&
   turnFunction.includes('HOVIYAT_TURN_CREDENTIALS_URL') &&
