@@ -5,20 +5,39 @@ type HoviyatMediaMessage={
   hoviyat_media_type?:string;
   hoviyat_media_name?:string;
 };
-type StorageLocation={bucket:'chat-media'|'group-media'|'channel-media';path:string};
+type StorageLocation={bucket:'chat-media'|'group-media'|'channel-media';path:string;legacy?:boolean};
 
-function parseStorageLocation(uri:string):StorageLocation|undefined {
-  if(!uri.startsWith('storage://')) return undefined;
-  const remainder=uri.slice('storage://'.length);
-  const slash=remainder.indexOf('/');
-  if(slash<1) return undefined;
-  const bucket=remainder.slice(0,slash);
-  const path=remainder.slice(slash+1);
-  if(!['chat-media','group-media','channel-media'].includes(bucket)||!path) return undefined;
-  const segments=path.split('/');
-  if(segments.length!==3||!segments[0]||!segments[1]||!segments[2]) return undefined;
-  if(!/^[a-f0-9]{32}-/i.test(segments[2])) return undefined;
-  return {bucket:bucket as StorageLocation['bucket'],path};
+export function parseStorageLocation(uri:string):StorageLocation|undefined {
+  const allowedBuckets=['chat-media','group-media','channel-media'] as const;
+  if(uri.startsWith('storage://')) {
+    const remainder=uri.slice('storage://'.length);
+    const slash=remainder.indexOf('/');
+    if(slash<1) return undefined;
+    const bucket=remainder.slice(0,slash);
+    const path=remainder.slice(slash+1);
+    if(!allowedBuckets.includes(bucket as any)||!path) return undefined;
+    const segments=path.split('/');
+    if(segments.length!==3||!segments[0]||!segments[1]||!segments[2]) return undefined;
+    if(!/^[a-f0-9]{32}-/i.test(segments[2])) return undefined;
+    return {bucket:bucket as StorageLocation['bucket'],path};
+  }
+
+  // Legacy messages stored public Supabase object URLs with the old
+  // conversation/file path. Never fetch them publicly: convert the URL to a
+  // bucket/path and mint a fresh private signed URL, subject to Storage RLS.
+  try {
+    const parsed=new URL(uri);
+    if(parsed.protocol!=='https:'||parsed.origin!==new URL(HOVIYAT_SUPABASE_URL).origin) return undefined;
+    const match=parsed.pathname.match(/^\/storage\/v1\/object\/public\/(chat-media|group-media|channel-media)\/(.+)$/);
+    if(!match) return undefined;
+    const bucket=match[1];
+    const path=decodeURIComponent(match[2]);
+    const segments=path.split('/');
+    if((segments.length!==2&&segments.length!==3)||segments.some(segment=>!segment)) return undefined;
+    return {bucket:bucket as StorageLocation['bucket'],path,legacy:true};
+  } catch {
+    return undefined;
+  }
 }
 
 function mediaName(message:HoviyatMediaMessage,location:StorageLocation):string {
