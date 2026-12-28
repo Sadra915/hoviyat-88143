@@ -376,7 +376,7 @@ export class HoviyatMessagesManager {
     const recent=(data||[])
       .map((row:any)=>String(row.reaction||''))
       .filter((emoji:string)=>HOVIYAT_REACTION_EMOJI.includes(emoji));
-    this.recentReactionsCache=recent.map(emoticon=>({_:'reactionEmoji',emoticon}));
+    this.recentReactionsCache=recent.map((emoticon:string)=>({_:'reactionEmoji',emoticon}));
     return this.recentReactionsCache;
   }
 
