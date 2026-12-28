@@ -328,12 +328,27 @@ assert.ok(startupPatch.includes("detailNode.textContent=['مرحله: '+(window.
 
 
 function declaredArray(name) {
-  const match=bridge.match(new RegExp(name+"\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*as const"));
-  return [...(match?.[1]||'').matchAll(/'([^']+)'/g)].map(item=>item[1]);
+  const marker='export const '+name+'=';
+  const start=bridge.indexOf(marker);
+  if(start<0) throw new Error('Missing manager allowlist: '+name);
+  const open=bridge.indexOf('[',start);
+  const close=bridge.indexOf('] as const',open);
+  if(open<0||close<0) throw new Error('Malformed manager allowlist: '+name);
+  const section=bridge.slice(open,close);
+  return [...section.matchAll(/'([^']+)'/g)].map(item=>item[1]);
 }
 function classMethods(file) {
   const source=read('src/hoviyat/'+file+'.ts');
-  return new Set([...source.matchAll(/(?:async\\s+)?(?:public\\s+)?([A-Za-z_$][\\w$]*)\\s*\\(/g)].map(item=>item[1]));
+  const methods=new Set();
+  for(const line of source.split('\n')) {
+    if(!line.startsWith('  ')||line.startsWith('    ')) continue;
+    const opening=line.indexOf('(');
+    if(opening<0) continue;
+    const prefix=line.slice(2,opening).trim();
+    const name=prefix.split(' ').pop();
+    if(name&&/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) methods.add(name);
+  }
+  return methods;
 }
 const managerCoverage=[
   ['HOVIYAT_USER_MANAGER_METHODS','usersManager'],
@@ -354,6 +369,15 @@ for(const [allowlist,file] of managerCoverage) {
   const missing=methods.filter(method=>!implemented.has(method));
   assert.deepEqual(missing,[],allowlist+' contains methods that are not implemented by '+file);
 }
+function bridgeObjectMethods(manager) {
+  const marker=manager+':[';
+  const start=bridge.indexOf(marker);
+  if(start<0) throw new Error('Missing bridge manager method list: '+manager);
+  const open=bridge.indexOf('[',start);
+  const close=bridge.indexOf(']',open);
+  if(open<0||close<0) throw new Error('Malformed bridge manager method list: '+manager);
+  return [...bridge.slice(open,close).matchAll(/'([^']+)'/g)].map(item=>item[1]);
+}
 const objectManagerCoverage=[
   ['appMessagesManager','messagesManager'],
   ['appChatsManager','chatsManager'],
@@ -363,8 +387,7 @@ const objectManagerCoverage=[
   ['appReactionsManager','messagesManager']
 ];
 for(const [manager,file] of objectManagerCoverage) {
-  const match=bridge.match(new RegExp(manager+"\\s*:\\s*\\[([\\s\\S]*?)\\]"));
-  const methods=[...(match?.[1]||'').matchAll(/'([^']+)'/g)].map(item=>item[1]);
+  const methods=bridgeObjectMethods(manager);
   const implemented=classMethods(file);
   const missing=methods.filter(method=>!implemented.has(method));
   assert.deepEqual(missing,[],manager+' contains methods that are not implemented by '+file);
