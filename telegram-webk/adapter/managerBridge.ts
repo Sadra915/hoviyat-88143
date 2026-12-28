@@ -57,7 +57,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   appReactionsManager:[
     'sendReaction','getAvailableReactions','getActiveAvailableReactions','getAvailableReactionsForPeer',
     'getAvailableReactionsByMessage','getQuickReaction','getReactionCached','getReaction',
-    'getTopReactions','getRecentReactions','getTagReactions','getMessagesReactions',
+    'getTopReactions','getRecentReactions','getSavedReactionTags','getTagReactions','getMessagesReactions',
     'isPaidReactionAvailable','resetAvailableReactions','clearRecentReactions'
   ],
   appPeersManager:[
@@ -90,7 +90,7 @@ export const HOVIYAT_APP_PRIVACY_METHODS=[
 ] as const;
 
 export const HOVIYAT_APP_ACCOUNT_METHODS=[
-  'getAuthorizations','getAuthorizationTTL','setAuthorizationTTL','getAccountTTL','setAccountTTL',
+  'getAuthorizations','getUnconfirmedAuthorizations','getAuthorizationTTL','setAuthorizationTTL','getAccountTTL','setAccountTTL',
   'resetAuthorization','resetAuthorizations','changeAuthorizationSettings','confirmUnconfirmedAuthorization',
   'syncCurrentDeviceSession','getAuthorizationSessionStatus'
 ] as const;
@@ -130,7 +130,7 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
   'getAdminsWithInvites','getChatInviteImporters','reloadPendingJoinRequests','saveChatInvite'
 ] as const;
 
-export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams','setThemeParams'] as const;
+export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors'] as const;
 
 export const HOVIYAT_APP_STORIES_METHODS=['getAllStories','getStealthMode'] as const;
 
