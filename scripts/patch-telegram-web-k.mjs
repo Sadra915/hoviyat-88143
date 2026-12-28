@@ -300,6 +300,26 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
 });
 
 
+patch('src/lib/appManagers/appGiftsManager.ts', 'allow HOVIYAT Premium gifts to expose only catalog-backed 3/6/12 month options', (source) => {
+  const marker = `  calcDiscount(map.get(6), 2);
+  calcDiscount(map.get(12), 4);
+
+  return [
+    map.get(3),
+    map.get(6),
+    map.get(12)
+  ];`;
+  const replacement = `  const sixMonth = map.get(6);
+  const twelveMonth = map.get(12);
+  if(sixMonth) calcDiscount(sixMonth, 2);
+  if(twelveMonth) calcDiscount(twelveMonth, 4);
+
+  return [map.get(3), sixMonth, twelveMonth]
+    .filter((option): option is MyPremiumGiftOption => Boolean(option));`;
+  if(!source.includes(marker)) throw new Error('Premium gift option mapper anchor changed upstream.');
+  return source.replace(marker,replacement);
+});
+
 patch('src/lib/calls/rtmpCallsController.ts', 'disable upstream RTMP event worker dependency until HOVIYAT call signaling is implemented', (source) => {
   const marker = "  public construct(managers: TabManagers) {";
   const firstAssignment = "    this.managers = managers;";
