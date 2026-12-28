@@ -2318,6 +2318,9 @@ function initCallFeature() {
   callUiUnsub = callManager.initCallInbox({
     onIncomingCall: payload => showIncomingCallUI(payload),
     onConnected: () => showConnectedUI(),
+    onNetworkLimited: message => {
+      if (!document.hidden) toast(message, "warning");
+    },
     onEnded: reason => {
       const msg = {
         declined: "تماس رد شد", busy: "طرف مقابل مشغوله", "no-answer": "پاسخ داده نشد",
