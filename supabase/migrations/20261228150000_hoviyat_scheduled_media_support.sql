@@ -267,7 +267,8 @@ SET search_path=''
 AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
-  v_count integer;
+  v_count integer:=0;
+  v_cleanup_count integer:=0;
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'AUTH_REQUIRED' USING errcode='28000'; END IF;
   IF coalesce(cardinality(p_ids),0)=0 OR cardinality(p_ids)>100 THEN
@@ -280,27 +281,34 @@ BEGIN
     WHERE id=ANY(p_ids) AND user_id=v_uid AND status IN ('queued','failed')
     RETURNING media_url
   ), parsed AS (
-    SELECT match[1] AS bucket_id,match[2] AS object_path,media_url
-    FROM cancelled c
-    CROSS JOIN LATERAL regexp_match(
-      c.media_url,
-      '^storage://(chat-media|group-media|channel-media)/(.+)$'
-    ) AS match
+    SELECT media_url,
+      regexp_match(media_url,'^storage://(chat-media|group-media|channel-media)/(.+)$') AS matched
+    FROM cancelled
+    WHERE media_url IS NOT NULL AND media_url LIKE 'storage://%'
+  ), queued AS (
+    INSERT INTO private.hoviyat_expired_media_queue(bucket_id,object_path)
+    SELECT p.matched[1],p.matched[2]
+    FROM parsed p
+    WHERE p.matched[1] IS NOT NULL AND p.matched[2]<>''
+      AND NOT EXISTS (SELECT 1 FROM public.chat_messages m WHERE m.media_url=p.media_url)
+      AND NOT EXISTS (SELECT 1 FROM public.group_messages m WHERE m.media_url=p.media_url)
+      AND NOT EXISTS (SELECT 1 FROM public.channel_posts m WHERE m.media_url=p.media_url)
+      AND NOT EXISTS (
+        SELECT 1 FROM public.hoviyat_scheduled_messages other
+        WHERE other.media_url=p.media_url
+          AND other.status IN ('queued','processing','failed')
+      )
+    ON CONFLICT (bucket_id,object_path) DO NOTHING
+    RETURNING 1
   )
-  INSERT INTO private.hoviyat_expired_media_queue(bucket_id,object_path)
-  SELECT p.bucket_id,p.object_path
-  FROM parsed p
-  WHERE NOT EXISTS (SELECT 1 FROM public.chat_messages m WHERE m.media_url=p.media_url)
-    AND NOT EXISTS (SELECT 1 FROM public.group_messages m WHERE m.media_url=p.media_url)
-    AND NOT EXISTS (SELECT 1 FROM public.channel_posts m WHERE m.media_url=p.media_url)
-    AND NOT EXISTS (
-      SELECT 1 FROM public.hoviyat_scheduled_messages other
-      WHERE other.media_url=p.media_url AND other.status IN ('queued','processing','failed','sent')
-    )
-  ON CONFLICT (bucket_id,object_path) DO NOTHING;
+  SELECT (SELECT count(*) FROM cancelled),(SELECT count(*) FROM queued)
+  INTO v_count,v_cleanup_count;
 
-  GET DIAGNOSTICS v_count=ROW_COUNT;
-  RETURN jsonb_build_object('ok',true,'cleanup_queued_count',v_count);
+  RETURN jsonb_build_object(
+    'ok',true,
+    'cancelled_count',v_count,
+    'cleanup_queued_count',v_cleanup_count
+  );
 END;
 $$;
 
