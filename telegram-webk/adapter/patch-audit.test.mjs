@@ -304,6 +304,10 @@ assert.ok(adminPanel.includes("supabase.functions.invoke('hoviyat-password-recov
 assert.ok(adminPanel.includes('password.length < 12')&&adminPanel.includes('password !== confirmation'),'admin password reset must enforce a 12-character minimum and exact confirmation');
 
 
+const storiesAdapter=read('src/hoviyat/storiesManager.ts');
+assert.ok(bridge.includes('HoviyatStoriesManager')&&bridge.includes("['appStoriesManager',new Set<string>(HOVIYAT_APP_STORIES_METHODS)]"),'native Web K Stories calls must route through a dedicated HOVIYAT adapter rather than an unported upstream request');
+assert.ok(storiesAdapter.includes("from('stories')")&&storiesAdapter.includes(".gt('expires_at'")&&storiesAdapter.includes(".is('archived_at',null)"),'HOVIYAT Stories feed must be based on non-expired and non-archived Supabase rows');
+assert.ok(storiesAdapter.includes("_:'stories.allStories'")&&storiesAdapter.includes('peer_stories:[]')&&storiesAdapter.includes("console.warn('[HOVIYAT] story feed unavailable during startup:'"),'empty or temporarily unavailable Stories data must use the native empty feed shape and fail open for chat startup');
 const themeAdapter=read('src/hoviyat/economyManager.ts');
 assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemeParams(input:any)')&&themeAdapter.includes('HOVIYAT_THEME_PARAMS_INVALID'),'native app theme parameter updates must be handled by the HOVIYAT API manager and validated before use');
 const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
