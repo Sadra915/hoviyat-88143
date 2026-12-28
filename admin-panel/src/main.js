@@ -175,7 +175,7 @@ function showAuth(note = '', rememberedEmail = '') {
   root.querySelector('#recovery-code').addEventListener('click', () => showAdminRecoveryCode());
   root.querySelector('#forgot-password').addEventListener('click', async () => {
     const email = String(root.querySelector('#admin-email')?.value || '').trim();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       showAuth('ابتدا ایمیل حساب مدیریتی را وارد کنید.', email);
       return;
     }
