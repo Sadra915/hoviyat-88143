@@ -42,6 +42,7 @@ jobs:
           node tests/economy-push-audit.mjs
           node tests/branding-icon-audit.mjs
           node tests/android-branding-audit.mjs
+          node tests/call-realtime-security-audit.mjs
           node --check js/app.js
           node --check js/stories.js
           node --check js/push-notifications.js
