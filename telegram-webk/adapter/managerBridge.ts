@@ -12,6 +12,7 @@ import {HoviyatEconomyManager} from './economyManager';
 import {HoviyatChatsManager} from './chatsManager';
 import {HoviyatChatInvitesManager} from './chatInvitesManager';
 import {HoviyatProfileManager} from './profileManager';
+import {HoviyatStoriesManager} from './storiesManager';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
   readonly code='HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
@@ -131,6 +132,8 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
 
 export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams','setThemeParams'] as const;
 
+export const HOVIYAT_APP_STORIES_METHODS=['getAllStories','getStealthMode'] as const;
+
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
 const messagesManager=new HoviyatMessagesManager(hoviyatSupabase,usersManager,dialogsManager);
@@ -143,6 +146,7 @@ const economyManager=new HoviyatEconomyManager(hoviyatSupabase);
 const chatsManager=new HoviyatChatsManager(hoviyatSupabase,dialogsManager,usersManager);
 const chatInvitesManager=new HoviyatChatInvitesManager(hoviyatSupabase,dialogsManager,usersManager);
 const profileManager=new HoviyatProfileManager(hoviyatSupabase,dialogsManager,usersManager,chatsManager,chatInvitesManager);
+const storiesManager=new HoviyatStoriesManager(hoviyatSupabase);
 const methodSets=new Map<string,Set<string>>([
   ...Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)] as [string,Set<string>]),
   ['appPrivacyManager',new Set<string>(HOVIYAT_APP_PRIVACY_METHODS)],
@@ -153,6 +157,7 @@ const methodSets=new Map<string,Set<string>>([
   ['appBoostsManager',new Set<string>(HOVIYAT_APP_BOOST_METHODS)],
   ['appChatInvitesManager',new Set<string>(HOVIYAT_APP_CHAT_INVITE_METHODS)],
   ['appProfileManager',new Set<string>(HOVIYAT_APP_PROFILE_METHODS)],
+  ['appStoriesManager',new Set<string>(HOVIYAT_APP_STORIES_METHODS)],
   ['apiManager',new Set<string>(HOVIYAT_APP_API_METHODS)]
 ]);
 const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
@@ -191,6 +196,11 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     const method=(profileManager as any)[methodName];
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
     return await method.apply(profileManager,args);
+  }
+  if(managerName==='appStoriesManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(storiesManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(storiesManager,args);
   }
   if(managerName==='appChatInvitesManager' && methodSets.get(managerName)?.has(methodName)) {
     const method=(chatInvitesManager as any)[methodName];
