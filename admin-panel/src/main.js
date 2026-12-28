@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { App } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import './style.css';
 
 const SUPABASE_URL = 'https://ejftgzrrjttntbsapjgz.supabase.co';
@@ -35,6 +37,53 @@ function isAdminRecoveryReturn() {
   } catch {
     return false;
   }
+}
+
+function getAdminRecoveryRedirect() {
+  if (Capacitor.isNativePlatform()) {
+    return 'hoviyatadmin://auth-callback?admin-recovery=1';
+  }
+  const redirect = new URL(window.location.href);
+  redirect.search = '';
+  redirect.hash = '';
+  redirect.searchParams.set('admin-recovery', '1');
+  return redirect.toString();
+}
+
+async function handleAdminRecoveryDeepLink(rawUrl) {
+  let callback;
+  try {
+    callback = new URL(String(rawUrl || ''));
+  } catch {
+    return false;
+  }
+  if (callback.protocol !== 'hoviyatadmin:' ||
+      callback.hostname !== 'auth-callback' ||
+      callback.searchParams.get('admin-recovery') !== '1') return false;
+
+  const code = callback.searchParams.get('code');
+  if (!code) {
+    showAuth('پیوند بازیابی ناقص است؛ دوباره از پنل درخواست بازیابی بدهید.');
+    return true;
+  }
+  try {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    passwordRecoveryActive = true;
+    showPasswordRecovery();
+  } catch (error) {
+    showAuth(messageOf(error));
+  }
+  return true;
+}
+
+async function registerAdminRecoveryDeepLinks() {
+  if (!Capacitor.isNativePlatform()) return;
+  await App.addListener('appUrlOpen', ({ url }) => {
+    void handleAdminRecoveryDeepLink(url);
+  });
+  const launch = await App.getLaunchUrl();
+  if (launch?.url) await handleAdminRecoveryDeepLink(launch.url);
 }
 
 function showPasswordRecovery(note = '') {
@@ -183,12 +232,9 @@ function showAuth(note = '', rememberedEmail = '') {
     button.disabled = true;
     button.textContent = 'در حال ارسال درخواست…';
     try {
-      const redirect = new URL(window.location.href);
-      redirect.search = '';
-      redirect.hash = '';
-      redirect.searchParams.set('admin-recovery', '1');
+      const redirectTo = getAdminRecoveryRedirect();
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: redirect.toString()
+        redirectTo
       });
       if (error) throw error;
       showAuth('در صورت وجود حساب با این ایمیل، پیوند بازیابی رمز برای آن ارسال می‌شود. پوشهٔ Spam را هم بررسی کنید.', email);
@@ -1145,6 +1191,9 @@ supabase.auth.onAuthStateChange((event, session) => {
 });
 
 showAuth();
+void registerAdminRecoveryDeepLinks().catch(error => {
+  console.warn('[HOVIYAT_ADMIN] Native recovery deep-link initialization failed:', error);
+});
 supabase.auth.getSession().then(({ data, error }) => {
   if (error) return showAuth(messageOf(error));
   if (passwordRecoveryActive || isAdminRecoveryReturn()) {
