@@ -316,7 +316,8 @@ patch('src/pages/bootstrapIm.ts', 'keep optional media assets from blocking the 
     "    };",
     "    try {",
     "      markHoviyatStage('im-state-starting');",
-    "      await rootScope.managers.appStateManager.pushToState('authState', {_: 'authStateSignedIn'});",
+    // authState is initialized only by Supabase workerless bootstrapState; it is protected from client writes.
+
     "      const pageChatsEl = document.getElementById('page-chats');",
     "      if(pageChatsEl) pageChatsEl.style.display = '';",
     "      blurActiveElement();",
