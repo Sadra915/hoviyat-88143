@@ -1,12 +1,16 @@
 import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
 import {join} from 'node:path';
-import {mkdirSync} from 'node:fs';
+import {mkdirSync,readFileSync} from 'node:fs';
 
 const workDir=process.argv[2];
 if(!workDir) throw new Error('Usage: node test-hoviyat-webk-startup.mjs <webk-workdir>');
 const require=createRequire(join(workDir,'package.json'));
 const {chromium}=require('@playwright/test');
+const supabaseClientSource=readFileSync(join(workDir,'src/hoviyat/supabaseClient.ts'),'utf8');
+const supabaseUrl=supabaseClientSource.match(/VITE_SUPABASE_URL\\s*\\|\\|\\s*'([^']+)'/)?.[1];
+const supabaseKey=supabaseClientSource.match(/VITE_SUPABASE_PUBLISHABLE_KEY\\s*\\|\\|\\s*'([^']+)'/)?.[1];
+if(!supabaseUrl||!supabaseKey) throw new Error('Could not resolve the public Supabase URL/key used by HOVIYAT.');
 
 const server=spawn('pnpm',['exec','vite','preview','--host','127.0.0.1','--port','4173','--strictPort'],{
   cwd:workDir,
@@ -109,7 +113,50 @@ try {
     })+'\\nAll browser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n'));
   }
 
-  console.log('[HOVIYAT] Chromium startup smoke passed:',JSON.stringify(state));
+  const profileProbe=await page.evaluate(async({url,publishableKey})=>{
+    const ref=new URL(url).hostname.split('.')[0];
+    const storageKey='sb-'+ref+'-auth-token';
+    const raw=localStorage.getItem(storageKey);
+    if(!raw) throw new Error('HOVIYAT_AUTH_STORAGE_MISSING:'+storageKey);
+    let session:any;
+    try{session=JSON.parse(raw);}catch{throw new Error('HOVIYAT_AUTH_STORAGE_INVALID');}
+    const accessToken=String(session?.access_token||session?.currentSession?.access_token||'');
+    const userId=String(session?.user?.id||session?.currentSession?.user?.id||'');
+    if(!accessToken||!userId) throw new Error('HOVIYAT_AUTH_SESSION_INCOMPLETE');
+
+    const headers={
+      'apikey':publishableKey,
+      'authorization':'Bearer '+accessToken,
+      'content-type':'application/json',
+      'accept':'application/json'
+    };
+    const resolveResponse=await fetch(url+'/rest/v1/rpc/resolve_hoviyat_peer_ids',{
+      method:'POST',headers,
+      body:JSON.stringify({p_entity_type:'user',p_entity_ids:[userId]})
+    });
+    if(!resolveResponse.ok) throw new Error('HOVIYAT_PEER_RESOLVE_HTTP_'+resolveResponse.status+':'+(await resolveResponse.text()).slice(0,500));
+    const peers=await resolveResponse.json();
+    const peerId=Number(peers?.[0]?.peer_id);
+    if(!Number.isSafeInteger(peerId)||peerId<=0) throw new Error('HOVIYAT_SELF_PEER_ID_UNAVAILABLE');
+
+    const profileResponse=await fetch(url+'/rest/v1/rpc/get_hoviyat_user_profile_full',{
+      method:'POST',headers,
+      body:JSON.stringify({p_peer_id:peerId})
+    });
+    if(!profileResponse.ok) throw new Error('HOVIYAT_FULL_PROFILE_HTTP_'+profileResponse.status+':'+(await profileResponse.text()).slice(0,500));
+    const profile=await profileResponse.json();
+    if(!profile||Number(profile.peer_id)!==peerId||profile.is_self!==true) {
+      throw new Error('HOVIYAT_FULL_PROFILE_RESPONSE_INVALID');
+    }
+    if('email' in profile||'phone' in profile||'secret_pubkey' in profile) {
+      throw new Error('HOVIYAT_FULL_PROFILE_EXPOSED_SENSITIVE_FIELDS');
+    }
+    return {peerId,self:profile.is_self,commonChats:profile.common_chats_count,privacySafe:true};
+  },{url:supabaseUrl,publishableKey:supabaseKey}).catch(error=>{
+    throw new Error('HOVIYAT_BROWSER_SUPABASE_PROFILE_PROBE_FAILED: '+(error?.message||String(error)));
+  });
+
+  console.log('[HOVIYAT] Chromium startup and authenticated profile RPC smoke passed:',JSON.stringify({state,profileProbe}));
 
 } finally {
   if(browser) await browser.close();
