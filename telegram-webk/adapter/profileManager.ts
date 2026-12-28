@@ -50,17 +50,17 @@ export class HoviyatProfileManager {
 
     if(peerId<0) return await this.getChatFull(Math.abs(peerId),override);
 
-    let user=await this.users.getUser(peerId);
+    const self=await this.users.getSelf();
+    let user=Number(self.id)===peerId
+      ? self
+      : await this.users.getUser(peerId);
     if(!user) user=(await this.users.getApiUsers([peerId]))[0];
     if(!user) throw new Error('HOVIYAT_USER_NOT_FOUND');
 
     const userUuid=await this.users.getHoviyatUserUuid(peerId);
-    const [profileResult,self]=await Promise.all([
-      this.supabase.from('profiles')
-        .select('bio,photo_url,verified,display_name,username,created_at')
-        .eq('id',userUuid).maybeSingle(),
-      this.users.getSelf()
-    ]);
+    const profileResult=await this.supabase.from('profiles')
+      .select('bio,photo_url,verified,display_name,username,created_at')
+      .eq('id',userUuid).maybeSingle();
     if(profileResult.error) throw profileResult.error;
 
     let commonChatsCount=0;
