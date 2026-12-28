@@ -408,4 +408,16 @@ assert.ok(scheduledMediaAdapter.includes("rpc('hoviyat_schedule_media_message'")
 assert.ok(scheduledMediaMigration.includes('private.hoviyat_storage_media_owned')&&scheduledMediaMigration.includes("GRANT EXECUTE ON FUNCTION public.hoviyat_schedule_media_message")&&scheduledMediaMigration.includes('REVOKE ALL ON FUNCTION public.process_hoviyat_scheduled_messages(uuid[]) FROM PUBLIC,anon,authenticated'),'scheduled media creation must validate media ownership and keep the worker unavailable to client roles');
 assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMediaMigration.includes('v_job.media_url')&&scheduledMediaMigration.includes('private.hoviyat_expired_media_queue'),'scheduled delivery must send the stored media type/URI and queue cancelled uploads for private Storage cleanup');
 
+
+const profileAdapter=read('src/hoviyat/profileManager.ts');
+assert.ok(bridge.includes("'getProfileByPeerId'")&&profileAdapter.includes('async getProfileByPeerId('),'native appProfileManager.getProfileByPeerId must be allowlisted and implemented in HOVIYAT');
+assert.ok(profileAdapter.includes("from('profiles')")&&profileAdapter.includes('common_chats_count'),'user full profiles must be built from Supabase profile data and authorized shared-chat counts');
+
+const miniAppSettings=read('src/components/sidebarLeft/tabs/settings.tsx');
+const miniAppAdapter=read('src/hoviyat/miniAppsUi.ts');
+const miniAppBridge=repoRead('supabase/functions/hoviyat-miniapp-bridge/index.ts');
+assert.ok(miniAppSettings.includes('openHoviyatMiniApps')&&miniAppSettings.includes('HOVIYAT.MiniApps'),'the first-party HOVIYAT Mini App entry must remain in the original Settings UI');
+assert.ok(miniAppAdapter.includes('openHoviyatMiniApps')&&miniAppAdapter.includes('hoviyat-miniapp-bridge'),'the HOVIYAT Mini App catalogue and secure launch bridge must remain connected');
+assert.ok(miniAppBridge.includes('HOVIYAT_MINIAPP')||miniAppBridge.includes('mini_app_sessions'),'the Mini App server bridge must remain present');
+
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
