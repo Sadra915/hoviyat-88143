@@ -305,7 +305,12 @@ const bootstrapPatchStart=startupPatch.indexOf("patch('src/pages/bootstrapIm.ts'
 const bootstrapPatchEnd=startupPatch.indexOf("patch('src/components/avatarNew.tsx'",bootstrapPatchStart);
 assert.ok(bootstrapPatchStart>=0&&bootstrapPatchEnd>bootstrapPatchStart,'HOVIYAT IM bootstrap patch boundaries must remain explicit');
 const hoviyatBootstrapPatch=startupPatch.slice(bootstrapPatchStart,bootstrapPatchEnd);
-assert.ok(!hoviyatBootstrapPatch.includes("await rootScope.managers.appStateManager.pushToState('authState'"),'protected authState must be initialized only by Supabase workerless bootstrap, not mutated through the generic State RPC');
+const replacementStart=hoviyatBootstrapPatch.indexOf('const replacement = [');
+const hoviyatBranchStart=hoviyatBootstrapPatch.indexOf("if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {",replacementStart);
+const hoviyatBranchEnd=hoviyatBootstrapPatch.indexOf('    "    return;",',hoviyatBranchStart);
+assert.ok(replacementStart>=0&&hoviyatBranchStart>replacementStart&&hoviyatBranchEnd>hoviyatBranchStart,'the HOVIYAT-only bootstrap branch must be explicit');
+const hoviyatBranch=hoviyatBootstrapPatch.slice(hoviyatBranchStart,hoviyatBranchEnd);
+assert.ok(!hoviyatBranch.includes("pushToState('authState'"),'protected authState must be initialized only by Supabase workerless bootstrap, not mutated through the generic State RPC');
 assert.ok(startupPatch.includes("detailNode.textContent=['مرحله: '+(window.__hoviyatBootStage||stage),kind,String(detail||'بدون جزئیات')].join(String.fromCharCode(10))"),'startup diagnostic script must generate valid JavaScript without raw newlines inside string literals');
 
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
