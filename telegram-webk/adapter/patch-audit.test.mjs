@@ -410,6 +410,9 @@ assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMedia
 
 
 const profileAdapter=read('src/hoviyat/profileManager.ts');
+const managerBridge=read('src/hoviyat/managerBridge.ts');
+assert.ok(managerBridge.includes('HOVIYAT_MANAGER_NETWORK_UNAVAILABLE')&&managerBridge.includes('hoviyat:manager-network-error'),'failed manager network requests must report the exact manager and method instead of a generic Promise TypeError');
+
 assert.ok(bridge.includes("'getProfileByPeerId'")&&profileAdapter.includes('async getProfileByPeerId('),'native appProfileManager.getProfileByPeerId must be allowlisted and implemented in HOVIYAT');
 assert.ok(profileAdapter.includes("rpc('get_hoviyat_user_profile_full'")&&profileAdapter.includes('common_chats_count')&&profileAdapter.includes('this.fullProfiles.set(id,result)'),'user full profiles must use the privacy-aware server RPC and cache the authorized shared-chat result rather than reading the profiles table directly');
 assert.ok(bridge.includes("'getCachedProfileByPeerId'")&&profileAdapter.includes('HOVIYAT_PROFILE_NETWORK_UNAVAILABLE'),'cached full-profile lookup must be exposed and transient profile network failures must use a bounded, diagnosable retry');
