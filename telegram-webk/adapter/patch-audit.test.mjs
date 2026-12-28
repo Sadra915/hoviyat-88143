@@ -123,7 +123,7 @@ assert.ok(messageAdapter.includes('HOVIYAT_MEDIA_FILE_TOO_LARGE')&&messageAdapte
 assert.ok(messageAdapter.includes('async sendFile')&&messageAdapter.includes('async sendGrouped'),'native Web K sendFile must reach the HOVIYAT adapter and unsupported albums must fail closed');
 assert.ok(bridgeAllowlist.includes("'sendFile'")&&bridgeAllowlist.includes("'sendGrouped'"),'the HOVIYAT manager bridge must expose the actual Original Web K attachment methods');
 assert.ok(mediaAdapter.includes('createSignedUrl(location.path,1800')&&mediaAdapter.includes('noopener noreferrer')&&!mediaAdapter.includes('innerHTML'),'private media must render from expiring signed URLs with safe DOM APIs');
-assert.ok(mediaAdapter.includes('/storage/v1/object/public/')&&mediaAdapter.includes('parsed.origin!==new URL(HOVIYAT_SUPABASE_URL).origin')&&mediaAdapter.includes('legacy:true'),'legacy public object URLs must be converted to private signed URLs only for the configured Supabase origin');
+assert.ok(mediaAdapter.includes('\\/storage\\/v1\\/object\\/public\\/')&&mediaAdapter.includes('parsed.origin!==new URL(HOVIYAT_SUPABASE_URL).origin')&&mediaAdapter.includes('legacy:true'),'legacy public object URLs must be converted to private signed URLs only for the configured Supabase origin');
 assert.ok(supabaseClient.includes('HOVIYAT_SUPABASE_URL'),'private media renderer must validate signed URL origin against the configured Supabase project');
 const mediaBubblePatch=read('src/components/chat/bubbles.ts');
 assert.ok(mediaBubblePatch.includes('createHoviyatMediaAttachment')&&mediaBubblePatch.includes('isHoviyatMediaMessage'),'the original Web K bubble renderer must display authenticated HOVIYAT image/video/document attachments');
