@@ -44,7 +44,7 @@ try {
     return window.__hoviyatBootStage==='ui-mounted'
       || Boolean(document.getElementById('hoviyat-bootstrap-error'))
       || Boolean(document.getElementById('hoviyat-startup-failure'));
-  },{timeout:65000});
+  },null,{timeout:65000});
 
   const state=await page.evaluate(()=>({
     stage:window.__hoviyatBootStage||'missing',
