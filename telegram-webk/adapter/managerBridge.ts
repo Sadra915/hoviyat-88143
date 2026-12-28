@@ -129,7 +129,7 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
   'getAdminsWithInvites','getChatInviteImporters','reloadPendingJoinRequests','saveChatInvite'
 ] as const;
 
-export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams'] as const;
+export const HOVIYAT_APP_API_METHODS=['getAppConfig','getThemeParams','setThemeParams'] as const;
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
