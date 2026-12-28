@@ -412,6 +412,11 @@ assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMedia
 const profileAdapter=read('src/hoviyat/profileManager.ts');
 assert.ok(bridge.includes("'getProfileByPeerId'")&&profileAdapter.includes('async getProfileByPeerId('),'native appProfileManager.getProfileByPeerId must be allowlisted and implemented in HOVIYAT');
 assert.ok(profileAdapter.includes("rpc('get_hoviyat_user_profile_full'")&&profileAdapter.includes('common_chats_count')&&profileAdapter.includes('this.fullProfiles.set(id,result)'),'user full profiles must use the privacy-aware server RPC and cache the authorized shared-chat result rather than reading the profiles table directly');
+assert.ok(bridge.includes("'getCachedProfileByPeerId'")&&profileAdapter.includes('HOVIYAT_PROFILE_NETWORK_UNAVAILABLE'),'cached full-profile lookup must be exposed and transient profile network failures must use a bounded, diagnosable retry');
+const fullProfileRpcMigration=repoRead('supabase/migrations/20261228154500_hoviyat_user_full_profile_rpc.sql');
+assert.ok(fullProfileRpcMigration.includes('profile_photo_visibility')&&fullProfileRpcMigration.includes('profile_visibility')&&fullProfileRpcMigration.includes('last_seen_visibility'),'full profile RPC must enforce server-side profile, photo and last-seen privacy');
+assert.ok(!fullProfileRpcMigration.includes("'email'")&&!fullProfileRpcMigration.includes("'phone'")&&!fullProfileRpcMigration.includes("'secret_pubkey'"),'full profile RPC must not expose email, phone or secret public-key metadata');
+
 
 const miniAppSettings=read('src/components/sidebarLeft/tabs/settings.tsx');
 const miniAppAdapter=read('src/hoviyat/miniAppsUi.ts');
