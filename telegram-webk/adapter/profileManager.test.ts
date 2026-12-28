@@ -77,6 +77,19 @@ describe('HOVIYAT native profile manager bridge',()=>{
     });
   });
 
+  it('parses Web K native PeerId strings for user and chat profiles',async()=>{
+    const userBackend=makeBackend();
+    const userProfile=await userBackend.manager.getProfileByPeerId('u42');
+    expect(userProfile._).toBe('userFull');
+    expect(userProfile.id).toBe(42);
+    expect(userBackend.rpc).toHaveBeenCalledWith('get_hoviyat_user_profile_full',{p_peer_id:42});
+
+    const chatBackend=makeBackend();
+    const load=vi.spyOn(chatBackend.manager,'getChatFull').mockResolvedValue({_:'chatFull',id:202});
+    await expect(chatBackend.manager.getProfileByPeerId('c202')).resolves.toEqual({_:'chatFull',id:202});
+    expect(load).toHaveBeenCalledWith(202,false);
+  });
+
   it('accepts native PeerUser objects and preserves the server-calculated self profile shape',async()=>{
     const selfProfile={...USER_PROFILE,peer_id:17,entity_uuid:'00000000-0000-4000-8000-000000000017',is_self:true,is_contact:false,common_chats_count:0};
     const {manager,rpc}=makeBackend(selfProfile);
