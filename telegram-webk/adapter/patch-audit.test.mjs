@@ -126,7 +126,7 @@ const newsCenterUi=read('src/hoviyat/newsCenterUi.ts');
 const forwardMigration=repoRead('supabase/migrations/20261227184400_hoviyat_forward_text_messages.sql');
 const forwardHistory=repoRead('supabase/migrations/20261227184500_hoviyat_messages_history_forward_metadata.sql');
 assert.ok(messageAdapter.includes('hoviyat_schedule_message')&&messageAdapter.includes('hoviyat_list_scheduled_messages')&&messageAdapter.includes('hoviyat_cancel_scheduled_messages')&&messageAdapter.includes('hoviyat_send_scheduled_messages_now'),'native Web K scheduled message APIs must use the HOVIYAT queue');
-assert.ok(messageAdapter.includes('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET'),'scheduled media must fail closed instead of being sent immediately');
+assert.ok(messageAdapter.includes("rpc('hoviyat_schedule_media_message'")&&messageAdapter.includes('isScheduledMedia')&&!messageAdapter.includes('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET'),'scheduled media must be stored privately and queued through the ownership-checked HOVIYAT RPC rather than sent immediately or rejected');
 const mediaAdapter=read('src/hoviyat/mediaAttachment.ts');
 const supabaseClient=read('src/hoviyat/supabaseClient.ts');
 const bridgeAllowlist=read('src/hoviyat/managerBridge.ts');
@@ -398,6 +398,9 @@ for(const [manager,file] of objectManagerCoverage) {
 
 const scheduledMediaAdapter=read('src/hoviyat/messagesManager.ts');
 const scheduledMediaMigration=repoRead('supabase/migrations/20261228145151_hoviyat_scheduled_media_support.sql');
+const mediaSizeMigration=repoRead('supabase/migrations/20261228145535_hoviyat_media_server_size_limit.sql');
+assert.ok(mediaSizeMigration.includes('6291456')&&mediaSizeMigration.includes("metadata->>'size'")&&mediaSizeMigration.includes("'chat-media','group-media','channel-media'"),'private media buckets and the server-side Storage ownership check must enforce the same 6 MiB upload cap');
+
 assert.ok(scheduledMediaAdapter.includes("rpc('hoviyat_schedule_media_message'")&&scheduledMediaAdapter.includes('hoviyat_media_url=row.media_url')&&!scheduledMediaAdapter.includes('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET'),'scheduled media must upload to private Storage, enqueue through the guarded RPC and render from scheduled history');
 assert.ok(scheduledMediaMigration.includes('private.hoviyat_storage_media_owned')&&scheduledMediaMigration.includes("GRANT EXECUTE ON FUNCTION public.hoviyat_schedule_media_message")&&scheduledMediaMigration.includes('REVOKE ALL ON FUNCTION public.process_hoviyat_scheduled_messages(uuid[]) FROM PUBLIC,anon,authenticated'),'scheduled media creation must validate media ownership and keep the worker unavailable to client roles');
 assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMediaMigration.includes('v_job.media_url')&&scheduledMediaMigration.includes('private.hoviyat_expired_media_queue'),'scheduled delivery must send the stored media type/URI and queue cancelled uploads for private Storage cleanup');
