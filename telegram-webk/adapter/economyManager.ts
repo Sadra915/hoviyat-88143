@@ -96,24 +96,46 @@ export class HoviyatEconomyManager {
     stars_usd_sell_rate_x1000:0,
     premium_invoice_slug:''
   };
+  private themeParams:any={
+    _:'dataJSON',
+    data:JSON.stringify({
+      bg_color:'#ffffff',
+      text_color:'#111111',
+      hint_color:'#707579',
+      link_color:'#f47721',
+      button_color:'#f47721',
+      button_text_color:'#ffffff',
+      secondary_bg_color:'#f2f2f2'
+    })
+  };
 
   getAppConfig():any {
     return {...this.appConfig};
   }
 
+  setThemeParams(input:any):void {
+    const raw=typeof input?.data==='string'?input.data:'';
+    if(!raw||raw.length>8192) throw new Error('HOVIYAT_THEME_PARAMS_INVALID');
+    let parsed:any;
+    try { parsed=JSON.parse(raw); }
+    catch { throw new Error('HOVIYAT_THEME_PARAMS_INVALID'); }
+    if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)) {
+      throw new Error('HOVIYAT_THEME_PARAMS_INVALID');
+    }
+    const defaults=JSON.parse(this.themeParams.data);
+    const allowed=['bg_color','text_color','hint_color','link_color','button_color','button_text_color','secondary_bg_color','header_bg_color','accent_text_color'];
+    const safe:any={};
+    for(const key of allowed) {
+      const value=parsed[key];
+      if(typeof value==='string'&&/^#[0-9a-f]{3,8}$/i.test(value)) safe[key]=value;
+      else if(typeof value==='string'&&/^rgba?\\([0-9\\s.,%]+\\)$/i.test(value)) safe[key]=value;
+      else safe[key]=defaults[key]||'#f47721';
+    }
+    this.themeParams={_:'dataJSON',data:JSON.stringify(safe)};
+  }
+
   getThemeParams():any {
-    return {
-      _:'dataJSON',
-      data:JSON.stringify({
-        bg_color:'#ffffff',
-        text_color:'#111111',
-        hint_color:'#707579',
-        link_color:'#f47721',
-        button_color:'#f47721',
-        button_text_color:'#ffffff',
-        secondary_bg_color:'#f2f2f2'
-      })
-    };
+    return {...this.themeParams};
   }
 
   constructor(
