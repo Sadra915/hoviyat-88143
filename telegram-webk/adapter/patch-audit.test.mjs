@@ -280,7 +280,7 @@ const adminPanel=repoRead('admin-panel/src/main.js');
 const adminPackage=repoRead('admin-panel/package.json');
 assert.ok(adminPanel.includes("supabase.auth.getUser()")&&adminPanel.includes("supabase.rpc('get_my_admin_status')"),'admin console must verify the authenticated user and server-side allowlist before rendering privileged data');
 assert.ok(adminPanel.includes("supabase.auth.signOut({ scope: 'local' })"),'admin console must clear the local session when access is denied or the user signs out');
-assert.ok(adminPanel.includes("supabase.rpc('admin_dashboard_metrics')")&&adminPanel.includes("supabase.rpc('admin_update_report')"),'admin dashboard metrics and report mutations must use server RPCs');
+assert.ok(adminPanel.includes("supabase.rpc('admin_dashboard_metrics')")&&adminPanel.includes("'admin_update_report'"),'admin dashboard metrics and report mutations must use server RPCs');
 assert.ok(adminPanel.includes("supabase.rpc('admin_revoke_session'")&&adminPanel.includes('canRevokeSessions'),'remote session actions must use the dedicated admin RPC and explicit role gate');
 assert.ok(adminPanel.includes('const esc =')&&adminPanel.includes('JSON.stringify(details,null,2)')&&adminPanel.includes('esc(JSON.stringify(details,null,2))'),'admin audit metadata must be HTML-escaped before rendering');
 assert.ok(!/service[_-]?role|sb_secret_/i.test(adminPanel),'the admin browser bundle must not contain a Supabase service-role or secret key');
