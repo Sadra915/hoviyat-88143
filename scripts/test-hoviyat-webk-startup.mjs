@@ -59,6 +59,7 @@ try {
   }));
 
   if(state.stage!=='ui-mounted') {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-failure.png'),fullPage:true}).catch(()=>undefined);
     throw new Error('HOVIYAT did not mount. '+JSON.stringify(state)+'\nBrowser errors:\n'+pageErrors.join('\n')+'\nPreview:\n'+serverLogs.slice(-3000));
   }
   if(!state.mainColumnsExists||state.mainColumnsOpacity==='0') {
