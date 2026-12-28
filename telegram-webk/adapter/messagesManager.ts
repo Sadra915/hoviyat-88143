@@ -385,6 +385,11 @@ export class HoviyatMessagesManager {
     if(error) throw error;
     this.recentReactionsCache=[];
   }
+  async getSavedReactionTags(_peerId?:number):Promise<any[]> {
+    // HOVIYAT currently has no per-peer custom reaction-tag catalogue. Returning
+    // the real empty set keeps the native picker consistent with the server model.
+    return [];
+  }
   getTagReactions():any[] { return []; }
   getQuickReaction():any { return {_:'reactionEmoji',emoticon:'👍'}; }
   getReactionCached(reaction:string):any {
