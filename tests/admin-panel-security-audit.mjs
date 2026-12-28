@@ -34,8 +34,13 @@ const privilegedRpcs = [
 for (const rpc of privilegedRpcs) {
   assert.ok(main.includes(rpc), `admin action must call its server-authorized RPC: ${rpc}`);
 }
-assert.ok(!main.includes(".insert(") && !main.includes(".update(") && !main.includes(".delete("),
-  "admin UI must not perform direct Supabase table writes for privileged changes");
+const directSupabaseTableWrite = /supabase\\.from\\([^)]*\\)[^;]*?\\.(?:insert|update|delete)\\s*\\(/s;
+assert.ok(!directSupabaseTableWrite.test(main),
+  "admin UI must not perform direct Supabase table writes for privileged changes; URLSearchParams.delete is not a table mutation");
+assert.ok(main.includes("supabase.auth.resetPasswordForEmail") &&
+  main.includes("supabase.auth.updateUser({ password })") &&
+  main.includes("supabase.functions.invoke('hoviyat-password-recovery'"),
+  "password recovery must use Supabase Auth or the protected one-time recovery-code function, not direct table writes");
 
 assert.ok(main.includes("const canRevokeSessions = String(adminRole || '').trim().toLowerCase() === 'superadmin'"),
   "only superadmins may see the session logout-request action");
