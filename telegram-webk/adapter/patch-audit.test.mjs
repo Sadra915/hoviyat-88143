@@ -72,6 +72,13 @@ assert.ok(api.includes('HOVIYAT_DIRECT_WORKER_CALL_DISABLED'),'direct Telegram w
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
 assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
 assert.ok(index.includes('HOVIYAT_FONT_LOAD_SKIPPED')&&index.includes('Promise.race')&&index.includes('elem.style.opacity = \'\';'),'font loading must fail open and never leave the signed-in UI at opacity zero');
+const authGateSource=read('src/hoviyat/authGate.ts');
+assert.ok(authGateSource.includes('hoviyatWithTimeout')&&authGateSource.includes('HOVIYAT_STARTUP_TIMEOUT'),'HOVIYAT auth bootstrap must fail visibly when Supabase initialization hangs');
+assert.ok(authGateSource.includes("'device-auth',18000")&&authGateSource.includes("'device-session-sync',12000")&&authGateSource.includes("'login-event',12000"),'each critical auth bootstrap dependency must have its own bounded timeout');
+assert.ok(index.includes("markHoviyatStage('auth-flow-mounted')")&&index.includes("markHoviyatStage('ui-mounted')"),'auth fallback and actual messenger UI mount must have distinct startup stages');
+assert.ok(read('index.html').includes('hoviyat-startup-loading')&&read('index.html').includes('hoviyat-startup-stage'),'startup must show a visible HOVIYAT loading state with the current boot stage, not only a blank gradient');
+assert.ok(index.includes('window.setTimeout(resolve, 300)')&&index.includes('await fontsPromise'),'the post-font Android WebView animation-frame wait must be bounded');
+
 const bootstrapIm=read('src/pages/bootstrapIm.ts');
 const hoviyatBootStart=bootstrapIm.indexOf("if(import.meta.env.VITE_HOVIYAT_MODE === 'true')");
 const originalBootPromiseAll=bootstrapIm.indexOf('const [appDialogsManager, recorder] = await Promise.all([');
@@ -285,5 +292,10 @@ assert.ok(adminPanel.includes("supabase.rpc('admin_revoke_session'")&&adminPanel
 assert.ok(adminPanel.includes('const esc =')&&adminPanel.includes('JSON.stringify(details,null,2)')&&adminPanel.includes('esc(JSON.stringify(details,null,2))'),'admin audit metadata must be HTML-escaped before rendering');
 assert.ok(!/service[_-]?role|sb_secret_/i.test(adminPanel),'the admin browser bundle must not contain a Supabase service-role or secret key');
 assert.ok(adminPackage.includes('"@supabase/supabase-js"')&&adminPackage.includes('"vite"'),'the isolated admin console must retain its own pinned runtime/build dependencies');
+assert.ok(adminPanel.includes("supabase.auth.resetPasswordForEmail")&&adminPanel.includes("supabase.auth.updateUser({ password })"),'admin must support a signed email recovery link and secure password update');
+assert.ok(adminPanel.includes("event === 'PASSWORD_RECOVERY'")&&adminPanel.includes("redirect.searchParams.set('admin-recovery', '1')"),'admin password reset callback must only enter recovery mode after a Supabase recovery session');
+assert.ok(adminPanel.includes("supabase.functions.invoke('hoviyat-password-recovery'")&&adminPanel.includes("scope: 'admin'"),'one-time recovery codes must be checked by the existing server-side admin recovery function');
+assert.ok(adminPanel.includes('password.length < 12')&&adminPanel.includes('password !== confirmation'),'admin password reset must enforce a 12-character minimum and exact confirmation');
+
 
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
