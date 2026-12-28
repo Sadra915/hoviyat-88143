@@ -41,6 +41,35 @@ function toSafeInt(value:unknown):number|undefined {
   const n=typeof value==='number'?value:typeof value==='string'&&/^\d+$/.test(value)?Number(value):NaN;
   return Number.isSafeInteger(n)&&n>0?n:undefined;
 }
+const HOVIYAT_MEDIA_MAX_BYTES=6*1024*1024;
+const HOVIYAT_MEDIA_MIME_TYPES=new Set([
+  'application/msword','application/pdf','application/vnd.ms-excel','application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/zip','audio/mpeg','audio/ogg','audio/webm',
+  'image/gif','image/jpeg','image/png','image/webp','text/csv','text/plain','video/mp4','video/webm'
+]);
+function hoviyatRandomToken():string {
+  const bytes=new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map(value=>value.toString(16).padStart(2,'0')).join('');
+}
+function hoviyatSafeFileName(value:string):string {
+  const safe=String(value||'attachment').normalize('NFKC')
+    .replace(/[\\/\u0000-\u001f\u007f]/g,'_')
+    .replace(/[^\p{L}\p{N}._ -]/gu,'_')
+    .replace(/\s+/g,'_')
+    .replace(/^[. _-]+|[. _-]+$/g,'')
+    .slice(0,100);
+  return safe||'attachment';
+}
+function hoviyatMediaNameFromUri(value:string|null|undefined):string|undefined {
+  const uri=String(value||'');
+  if(!uri.startsWith('storage://')) return undefined;
+  const segment=uri.split('/').pop()||'';
+  return segment.replace(/^[a-f0-9]{32}-/i,'')||'attachment';
+}
 
 export class HoviyatMessagesManager {
   private messagesByPeer=new Map<number,Map<number,any>>();
@@ -490,6 +519,8 @@ export class HoviyatMessagesManager {
       hoviyat_uuid:messageUuid,
       hoviyat_type:row.type,
       hoviyat_media_url:row.media_url||undefined,
+      hoviyat_media_type:row.media_url?row.type:undefined,
+      hoviyat_media_name:hoviyatMediaNameFromUri(row.media_url),
       hoviyat_sender_uuid:row.sender_id,
       edit_date:row.edited_at?unixDate(row.edited_at):undefined
     } as unknown as Message.message & {
@@ -710,12 +741,108 @@ export class HoviyatMessagesManager {
     await this.mutateScheduledMessages('hoviyat_send_scheduled_messages_now',peerId,messageIds);
   }
 
-  async sendMedia(options:any):Promise<never> {
+  async sendMedia(options:any):Promise<void> {
     const scheduleDate=options?.scheduleDate??options?.schedule_date;
     if(scheduleDate!==undefined&&scheduleDate!==null&&Number(scheduleDate)!==0) {
       throw new Error('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET');
     }
-    throw new Error('HOVIYAT_MEDIA_UPLOAD_NOT_CONNECTED');
+    if(options?.stars||options?.confirmedPaymentResult) throw new Error('HOVIYAT_PAID_MEDIA_NOT_SUPPORTED_YET');
+    if(options?.isVoiceMessage||options?.isRoundMessage||options?.isRoundVideo) throw new Error('HOVIYAT_VOICE_MEDIA_NOT_SUPPORTED_YET');
+
+    const grouped=options?.sendFileDetails;
+    if(Array.isArray(grouped)&&grouped.length>1) throw new Error('HOVIYAT_MEDIA_ALBUMS_NOT_SUPPORTED_YET');
+    const detail=Array.isArray(grouped)?grouped[0]:grouped;
+    const candidate=options?.file||detail?.file||options?.media?.file||options?.attachment?.file;
+    if(typeof Blob==='undefined'||!(candidate instanceof Blob)) throw new Error('HOVIYAT_MEDIA_FILE_REQUIRED');
+    const file=candidate as Blob & {name?:string};
+    if(file.size<=0) throw new Error('HOVIYAT_MEDIA_EMPTY_FILE');
+    if(file.size>HOVIYAT_MEDIA_MAX_BYTES) throw new Error('HOVIYAT_MEDIA_FILE_TOO_LARGE: limit is 6 MB for standard uploads');
+    const mimeType=String(file.type||'').toLowerCase();
+    if(!HOVIYAT_MEDIA_MIME_TYPES.has(mimeType)) throw new Error('HOVIYAT_MEDIA_MIME_NOT_ALLOWED');
+
+    const peerId=Number(options?.peerId);
+    if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_MEDIA_PEER');
+    const info=this.requireConversation(peerId);
+    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
+    const {uuid:selfUuid,selfPeerId}=await this.getSelf();
+    const fileName=hoviyatSafeFileName(String(file.name||options?.fileName||options?.file_name||'attachment'));
+    const mediaType=options?.forceFile||options?.asFile||options?.isMedia===false
+      ? 'document'
+      : mimeType.startsWith('image/')?'image':mimeType.startsWith('video/')?'video':'document';
+    const caption=String(options?.caption??options?.text??'').trim();
+    if(caption.length>4000) throw new Error('HOVIYAT_MEDIA_CAPTION_TOO_LONG');
+    const replyToMid=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
+    if(info.kind==='channel'&&replyToMid) throw new Error('HOVIYAT_CHANNEL_MEDIA_REPLY_NOT_SUPPORTED');
+    let replyUuid:string|null=null;
+    if(replyToMid) {
+      replyUuid=this.uuidByPeerAndMid.get(peerId)?.get(replyToMid)||null;
+      if(!replyUuid) throw new Error('HOVIYAT_REPLY_MESSAGE_NOT_LOADED');
+    }
+
+    const bucket=info.kind==='user'?'chat-media':info.kind==='group'?'group-media':'channel-media';
+    const conversationId=info.kind==='user'?await this.getPrivateChatId(info.entityUuid):info.entityUuid;
+    const objectPath=conversationId+'/'+selfUuid+'/'+hoviyatRandomToken()+'-'+fileName;
+    const {data:upload,error:uploadError}=await this.supabase.storage.from(bucket).upload(objectPath,file,{
+      cacheControl:'3600',contentType:mimeType,upsert:false
+    });
+    if(uploadError) throw uploadError;
+    const storedPath=String(upload?.path||objectPath);
+    const mediaUrl='storage://'+bucket+'/'+storedPath;
+
+    let result:any;
+    try {
+      if(info.kind==='user') {
+        const {data,error}=await this.supabase.rpc('send_chat_message',{
+          p_chat_id:conversationId,p_type:mediaType,p_body:caption||null,
+          p_media_url:mediaUrl,p_duration:null,p_waveform:[],p_reply_to:replyUuid
+        });
+        if(error) throw error;
+        result=data;
+      } else if(info.kind==='group') {
+        const {data,error}=await this.supabase.rpc('send_group_message',{
+          p_group_id:info.entityUuid,p_type:mediaType,p_body:caption||null,
+          p_media_url:mediaUrl,p_duration:null,p_waveform:[],p_reply_to:replyUuid
+        });
+        if(error) throw error;
+        result=data;
+      } else {
+        const {data,error}=await this.supabase.rpc('post_channel_message',{
+          p_channel_id:info.entityUuid,p_type:mediaType,p_body:caption||null,p_media_url:mediaUrl
+        });
+        if(error) throw error;
+        result=data;
+      }
+    } catch(error) {
+      try {
+        const {error:cleanupError}=await this.supabase.storage.from(bucket).remove([storedPath]);
+        if(cleanupError) console.warn('[HOVIYAT] orphan media cleanup failed:',cleanupError.message);
+      } catch(cleanupError) {
+        console.warn('[HOVIYAT] orphan media cleanup failed:',cleanupError);
+      }
+      throw error;
+    }
+
+    const row=result as HoviyatMessageRow;
+    if(!row?.id||!row?.sender_id) throw new Error('HOVIYAT_MEDIA_SEND_RESULT_INVALID');
+    const [messageIds,senderIds]=await Promise.all([
+      this.resolveMessageIds(peerId,[row]),
+      this.resolveSenderPeerIds([row])
+    ]);
+    const mid=messageIds.get(row.id);
+    const senderId=senderIds.get(row.sender_id)||selfPeerId;
+    if(mid) this.cache(peerId,this.toMessage(peerId,mid,row.id,row,senderId,selfUuid),row.id);
+    rootScope.dispatchEvent('history_reload',peerId as any);
+  }
+
+  async sendFile(options:any):Promise<void> {
+    const detail=Array.isArray(options?.sendFileDetails)?options.sendFileDetails[0]:options?.sendFileDetails;
+    return this.sendMedia({...options,...(detail||{}),file:options?.file||detail?.file});
+  }
+
+  async sendGrouped(options:any):Promise<void> {
+    const details=Array.isArray(options?.sendFileDetails)?options.sendFileDetails:[];
+    if(details.length!==1) throw new Error('HOVIYAT_MEDIA_ALBUMS_NOT_SUPPORTED_YET');
+    return this.sendMedia({...options,...details[0],file:details[0]?.file});
   }
 
   async sendText(options:any):Promise<void> {

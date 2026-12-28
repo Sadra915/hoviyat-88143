@@ -114,6 +114,18 @@ const forwardMigration=repoRead('supabase/migrations/20261227184400_hoviyat_forw
 const forwardHistory=repoRead('supabase/migrations/20261227184500_hoviyat_messages_history_forward_metadata.sql');
 assert.ok(messageAdapter.includes('hoviyat_schedule_message')&&messageAdapter.includes('hoviyat_list_scheduled_messages')&&messageAdapter.includes('hoviyat_cancel_scheduled_messages')&&messageAdapter.includes('hoviyat_send_scheduled_messages_now'),'native Web K scheduled message APIs must use the HOVIYAT queue');
 assert.ok(messageAdapter.includes('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET'),'scheduled media must fail closed instead of being sent immediately');
+const mediaAdapter=read('src/hoviyat/mediaAttachment.ts');
+const supabaseClient=read('src/hoviyat/supabaseClient.ts');
+const bridgeAllowlist=read('src/hoviyat/managerBridge.ts');
+assert.ok(messageAdapter.includes('async sendMedia')&&messageAdapter.includes('storage://')&&messageAdapter.includes("storage.from(bucket).upload"),'HOVIYAT media must upload to private Supabase Storage before invoking message RPCs');
+assert.ok(messageAdapter.includes('send_chat_message')&&messageAdapter.includes('send_group_message')&&messageAdapter.includes('post_channel_message'),'private, group and channel media must use their server-authorized native message RPCs');
+assert.ok(messageAdapter.includes('HOVIYAT_MEDIA_FILE_TOO_LARGE')&&messageAdapter.includes('HOVIYAT_MEDIA_MIME_NOT_ALLOWED')&&messageAdapter.includes('remove([storedPath])'),'media uploads must enforce size/MIME limits and delete orphaned objects when the send RPC fails');
+assert.ok(messageAdapter.includes('async sendFile')&&messageAdapter.includes('async sendGrouped'),'native Web K sendFile must reach the HOVIYAT adapter and unsupported albums must fail closed');
+assert.ok(bridgeAllowlist.includes("'sendFile'")&&bridgeAllowlist.includes("'sendGrouped'"),'the HOVIYAT manager bridge must expose the actual Original Web K attachment methods');
+assert.ok(mediaAdapter.includes('createSignedUrl(location.path,1800')&&mediaAdapter.includes('noopener noreferrer')&&!mediaAdapter.includes('innerHTML'),'private media must render from expiring signed URLs with safe DOM APIs');
+assert.ok(supabaseClient.includes('HOVIYAT_SUPABASE_URL'),'private media renderer must validate signed URL origin against the configured Supabase project');
+const mediaBubblePatch=read('src/components/chat/bubbles.ts');
+assert.ok(mediaBubblePatch.includes('createHoviyatMediaAttachment')&&mediaBubblePatch.includes('isHoviyatMediaMessage'),'the original Web K bubble renderer must display authenticated HOVIYAT image/video/document attachments');
 assert.ok(messageAdapter.includes('hoviyat_get_chat_read_markers')&&messageAdapter.includes('hoviyat_read_marker_events'),'native messages adapter must load and refresh inbox/outbox markers through Supabase');
 assert.ok(!messageAdapter.includes('getInboxReadMaxId(_peerId:number):number { return 0; }')&&!messageAdapter.includes('getReadMaxIdIfUnread(_peerId:number):number { return 0; }'),'message read marker manager methods must not remain hardcoded zero stubs');
 assert.ok(messageAdapter.includes('async forwardMessages')&&messageAdapter.includes('hoviyat_forward_messages')&&messageAdapter.includes('get_hoviyat_messages_v2')&&messageAdapter.includes('fwd_from'),'native Web K forwarding must use the authorized RPC and display persisted origin metadata');

@@ -1209,6 +1209,45 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'add the official HOVIYAT 
   return source;
 });
 
+patch('src/components/chat/bubbles.ts', 'render private HOVIYAT Storage media in the original message bubbles', (source) => {
+  const importMarker = "import wrapUnsupportedMessagePlate from '@components/chat/bubbleParts/unsupportedMessagePlate';";
+  if(!source.includes(importMarker)) throw new Error('Unsupported media bubble import marker changed upstream.');
+  source = source.replace(importMarker, importMarker + "\nimport {createHoviyatMediaAttachment} from '@/hoviyat/mediaAttachment';");
+
+  const unsupportedMarker = "const isUnsupportedMessage = (message: Message.message) => message.media?._ === 'messageMediaUnsupported' && !message.rich_message;";
+  if(!source.includes(unsupportedMarker)) throw new Error('Unsupported media predicate marker changed upstream.');
+  source = source.replace(unsupportedMarker, [
+    "const isHoviyatMediaMessage = (message: Message.message) => import.meta.env.VITE_HOVIYAT_MODE === 'true' &&",
+    "  Boolean((message as any).hoviyat_media_url) && ['image','video','document'].includes(String((message as any).hoviyat_media_type));",
+    "const isUnsupportedMessage = (message: Message.message) => message.media?._ === 'messageMediaUnsupported' && !message.rich_message && !isHoviyatMediaMessage(message);"
+  ].join("\n"));
+
+  const branchMarker = [
+    "          if(isUnsupported) {",
+    "            bubble.classList.add('is-unsupported');",
+    "            context.isStandaloneMedia = true;",
+    "            context.canHaveTail = false;",
+    "            messageDiv.before(wrapUnsupportedMessagePlate());",
+    "            break;",
+    "          }"
+  ].join("\n");
+  const branchReplacement = [
+    "          if(isUnsupported || isHoviyatMediaMessage(message as Message.message)) {",
+    "            const isHoviyatMedia = isHoviyatMediaMessage(message as Message.message);",
+    "            if(isHoviyatMedia) bubble.classList.add('hoviyat-media-message');",
+    "            else bubble.classList.add('is-unsupported');",
+    "            context.isStandaloneMedia = true;",
+    "            context.mediaRequiresMessageDiv = true;",
+    "            context.canHaveTail = false;",
+    "            messageDiv.before(isHoviyatMedia ? createHoviyatMediaAttachment(message) : wrapUnsupportedMessagePlate());",
+    "            break;",
+    "          }"
+  ].join("\n");
+  if(!source.includes(branchMarker)) throw new Error('Unsupported media rendering branch changed upstream.');
+  source = source.replace(branchMarker, branchReplacement);
+  return source;
+});
+
 patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the original language dictionary', (source) => {
   const marker = "'AppName': 'هویت',";
   if(!source.includes(marker)) throw new Error('HOVIYAT AppName locale marker changed upstream.');
