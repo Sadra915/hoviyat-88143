@@ -298,4 +298,14 @@ assert.ok(adminPanel.includes("supabase.functions.invoke('hoviyat-password-recov
 assert.ok(adminPanel.includes('password.length < 12')&&adminPanel.includes('password !== confirmation'),'admin password reset must enforce a 12-character minimum and exact confirmation');
 
 
+const themeAdapter=read('src/hoviyat/economyManager.ts');
+assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemeParams(input:any)')&&themeAdapter.includes('HOVIYAT_THEME_PARAMS_INVALID'),'native app theme parameter updates must be handled by the HOVIYAT API manager and validated before use');
+const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
+const bootstrapPatchStart=startupPatch.indexOf("patch('src/pages/bootstrapIm.ts'");
+const bootstrapPatchEnd=startupPatch.indexOf("patch('src/components/avatarNew.tsx'",bootstrapPatchStart);
+assert.ok(bootstrapPatchStart>=0&&bootstrapPatchEnd>bootstrapPatchStart,'HOVIYAT IM bootstrap patch boundaries must remain explicit');
+const hoviyatBootstrapPatch=startupPatch.slice(bootstrapPatchStart,bootstrapPatchEnd);
+assert.ok(!hoviyatBootstrapPatch.includes("await rootScope.managers.appStateManager.pushToState('authState'"),'protected authState must be initialized only by Supabase workerless bootstrap, not mutated through the generic State RPC');
+assert.ok(startupPatch.includes("detailNode.textContent=['مرحله: '+(window.__hoviyatBootStage||stage),kind,String(detail||'بدون جزئیات')].join(String.fromCharCode(10))"),'startup diagnostic script must generate valid JavaScript without raw newlines inside string literals');
+
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
