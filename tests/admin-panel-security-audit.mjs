@@ -41,6 +41,20 @@ assert.ok(main.includes("supabase.auth.resetPasswordForEmail") &&
   main.includes("supabase.auth.updateUser({ password })") &&
   main.includes("supabase.functions.invoke('hoviyat-password-recovery'"),
   "password recovery must use Supabase Auth or the protected one-time recovery-code function, not direct table writes");
+assert.ok(main.includes("import { App } from '@capacitor/app'") &&
+  main.includes("Capacitor.isNativePlatform()") &&
+  main.includes("supabase.auth.exchangeCodeForSession(code)"),
+  "native admin email recovery must exchange its one-time PKCE code after a verified app deep link");
+assert.ok(main.includes("hoviyatadmin://auth-callback?admin-recovery=1") &&
+  main.includes("callback.protocol !== 'hoviyatadmin:'") &&
+  main.includes("callback.hostname !== 'auth-callback'"),
+  "native recovery callback must be restricted to the exact HOVIYAT Admin scheme and host");
+const adminPackage = JSON.parse(read("admin-panel/package.json"));
+assert.ok(adminPackage.dependencies["@capacitor/app"], "the native admin recovery deep link requires the pinned Capacitor App plugin");
+const nativeDeepLinkPatch = read("scripts/patch-admin-android-deeplink.mjs");
+assert.ok(nativeDeepLinkPatch.includes('android:scheme="hoviyatadmin"') && nativeDeepLinkPatch.includes('android:host="auth-callback"'),
+  "the Android manifest patch must register only the HOVIYAT Admin recovery URI");
+
 
 assert.ok(main.includes("const canRevokeSessions = String(adminRole || '').trim().toLowerCase() === 'superadmin'"),
   "only superadmins may see the session logout-request action");
