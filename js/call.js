@@ -19,13 +19,43 @@
  */
 import { supabase, auth, waitForAuthReady } from "./supabase-init.js";
 
-const ICE_SERVERS = [
-  { urls: "stun:stun.relay.metered.ca:80" },
-  { urls: "turn:global.relay.metered.ca:80", username: "3224dea856f4a2af5573adb9", credential: "Ax4KOLRuXVsq8z39" },
-  { urls: "turn:global.relay.metered.ca:80?transport=tcp", username: "3224dea856f4a2af5573adb9", credential: "Ax4KOLRuXVsq8z39" },
-  { urls: "turn:global.relay.metered.ca:443", username: "3224dea856f4a2af5573adb9", credential: "Ax4KOLRuXVsq8z39" },
-  { urls: "turns:global.relay.metered.ca:443?transport=tcp", username: "3224dea856f4a2af5573adb9", credential: "Ax4KOLRuXVsq8z39" },
+const STUN_SERVERS = [
+  { urls: "stun:stun.cloudflare.com:3478" },
+  { urls: "stun:stun.l.google.com:19302" },
 ];
+let cachedIceServers = null;
+let cachedIceExpiresAt = 0;
+let iceServersPromise = null;
+
+async function getCallIceServers() {
+  if (cachedIceServers && cachedIceExpiresAt > Date.now() + 15000) return cachedIceServers;
+  if (iceServersPromise) return iceServersPromise;
+
+  iceServersPromise = (async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke("hoviyat-turn-credentials", { method: "GET" });
+      if (error) throw error;
+      const servers = Array.isArray(data?.iceServers) ? data.iceServers : null;
+      if (!servers?.length) throw new Error("HOVIYAT_TURN_CONFIG_UNAVAILABLE");
+      cachedIceServers = servers;
+      const expiresAt = Date.parse(String(data?.expiresAt || ""));
+      cachedIceExpiresAt = Number.isFinite(expiresAt) ? expiresAt : Date.now() + 60000;
+      if (data?.turnConfigured !== true) {
+        handlers.onNetworkLimited?.(data?.warning || "TURN تنظیم نشده است؛ اتصال مستقیم ممکن است در بعضی شبکه‌ها برقرار نشود.");
+      }
+      return cachedIceServers;
+    } catch (error) {
+      console.warn("[HOVIYAT_CALL] TURN credentials unavailable; using STUN only:", error);
+      cachedIceServers = STUN_SERVERS;
+      cachedIceExpiresAt = Date.now() + 30000;
+      handlers.onNetworkLimited?.("اعتبار TURN در دسترس نیست؛ تماس ممکن است پشت NAT یا VPN برقرار نشود.");
+      return cachedIceServers;
+    } finally {
+      iceServersPromise = null;
+    }
+  })();
+  return iceServersPromise;
+}
 
 const RING_TIMEOUT_MS = 45000;
 
@@ -131,7 +161,8 @@ function flushPendingCandidates(pc) {
 }
 
 async function createPeerConnection(sessionChannel, callId) {
-  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  const iceServers = await getCallIceServers();
+  const pc = new RTCPeerConnection({ iceServers });
   pc.onicecandidate = e => {
     if (e.candidate) sessionChannel.send({ type: "broadcast", event: "ice", payload: { candidate: e.candidate } });
   };
