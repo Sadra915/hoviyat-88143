@@ -166,15 +166,26 @@ export class HoviyatProfileManager {
   }
 
   private normalizePeerId(value:unknown):number {
-    if(typeof value==='number' || typeof value==='string') {
-      const id=Number(value);
-      if(Number.isSafeInteger(id)&&id!==0) return id;
+    if(typeof value==='number'&&Number.isSafeInteger(value)&&value!==0) return value;
+    if(typeof value==='string') {
+      const normalized=value.trim();
+      // Web K's native PeerId is a branded string: "u42" for users and
+      // "c42" for groups/channels. It is not a plain numeric string.
+      const nativePeer=normalized.match(/^([uc])([1-9]\\d*)(?:_.*)?$/i);
+      if(nativePeer) {
+        const raw=Number(nativePeer[2]);
+        if(Number.isSafeInteger(raw)&&raw>0) return nativePeer[1].toLowerCase()==='u'?raw:-raw;
+      }
+      const numeric=Number(normalized);
+      if(Number.isSafeInteger(numeric)&&numeric!==0) return numeric;
     }
     if(value&&typeof value==='object') {
       const peer=value as any;
       if(typeof peer.toPeerId==='function') {
-        const id=Number(peer.toPeerId());
-        if(Number.isSafeInteger(id)&&id!==0) return id;
+        try {
+          const id=Number(peer.toPeerId(false));
+          if(Number.isSafeInteger(id)&&id!==0) return id;
+        } catch {}
       }
       if(peer._==='peerUser' || peer._==='inputPeerUser' || peer._==='inputUser') {
         const id=Number(peer.user_id??peer.id);
@@ -184,8 +195,24 @@ export class HoviyatProfileManager {
         const raw=Number(peer.chat_id??peer.channel_id??peer.id);
         if(Number.isSafeInteger(raw)&&raw>0) return -raw;
       }
+      if(typeof peer.peer_id==='number'||typeof peer.peer_id==='string') {
+        return this.normalizePeerId(peer.peer_id);
+      }
+      if(typeof peer.peerId==='number'||typeof peer.peerId==='string') {
+        return this.normalizePeerId(peer.peerId);
+      }
+      if(typeof peer.user_id==='number'||typeof peer.user_id==='string') {
+        const id=Number(peer.user_id);
+        if(Number.isSafeInteger(id)&&id>0) return id;
+      }
+      if(typeof peer.channel_id==='number'||typeof peer.chat_id==='number') {
+        const id=Number(peer.channel_id??peer.chat_id);
+        if(Number.isSafeInteger(id)&&id>0) return -id;
+      }
     }
-    throw new Error('HOVIYAT_INVALID_PROFILE_PEER');
+    const kind=value===null?'null':Array.isArray(value)?'array':typeof value;
+    const keys=value&&typeof value==='object'?Object.keys(value as object).slice(0,12):[];
+    throw new Error('HOVIYAT_INVALID_PROFILE_PEER:'+kind+(keys.length?':'+keys.join(','):''));
   }
 
   getCachedProfileByPeerId(peerId:unknown):any {
