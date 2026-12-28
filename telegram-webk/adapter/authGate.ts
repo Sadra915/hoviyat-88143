@@ -128,15 +128,40 @@ function showHoviyatBootstrapError(error:unknown):void {
   document.body.append(panel);
 }
 
+function hoviyatMarkBootStage(stage:string):void {
+  (window as any).__hoviyatBootStage=stage;
+  console.info('[HOVIYAT_BOOT]',stage);
+  window.dispatchEvent(new CustomEvent('hoviyat:boot-stage',{detail:stage}));
+}
+
+async function hoviyatWithTimeout<T>(operation:Promise<T>,stage:string,timeoutMs:number):Promise<T> {
+  let timer:ReturnType<typeof window.setTimeout>|undefined;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<T>((_,reject)=>{
+        timer=window.setTimeout(()=>reject(new Error('HOVIYAT_STARTUP_TIMEOUT:'+stage+':'+timeoutMs+'ms')),timeoutMs);
+      })
+    ]);
+  } finally {
+    if(timer!==undefined) window.clearTimeout(timer);
+  }
+}
+
 export async function ensureHoviyatAuthenticated():Promise<boolean> {
   document.title='هویت';
   try {
-    await ensureSilentDeviceIdentity();
-    await syncHoviyatDeviceSession();
-    await recordHoviyatLoginEvent();
+    hoviyatMarkBootStage('auth-session-check');
+    await hoviyatWithTimeout(ensureSilentDeviceIdentity(),'device-auth',18000);
+    hoviyatMarkBootStage('auth-session-ready');
+    await hoviyatWithTimeout(syncHoviyatDeviceSession(),'device-session-sync',12000);
+    hoviyatMarkBootStage('device-session-ready');
+    await hoviyatWithTimeout(recordHoviyatLoginEvent(),'login-event',12000);
+    hoviyatMarkBootStage('auth-ready');
     startHoviyatSessionHeartbeat();
     return true;
   } catch(error) {
+    hoviyatMarkBootStage('auth-bootstrap-failed');
     showHoviyatBootstrapError(error);
     return false;
   }
