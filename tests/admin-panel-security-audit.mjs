@@ -34,7 +34,7 @@ const privilegedRpcs = [
 for (const rpc of privilegedRpcs) {
   assert.ok(main.includes(rpc), `admin action must call its server-authorized RPC: ${rpc}`);
 }
-const directSupabaseTableWrite = /supabase\\.from\\([^)]*\\)[^;]*?\\.(?:insert|update|delete)\\s*\\(/s;
+const directSupabaseTableWrite = /supabase\.from\([^)]*\)[^;]*?\.(?:insert|update|delete)\s*\(/s;
 assert.ok(!directSupabaseTableWrite.test(main),
   "admin UI must not perform direct Supabase table writes for privileged changes; URLSearchParams.delete is not a table mutation");
 assert.ok(main.includes("supabase.auth.resetPasswordForEmail") &&
