@@ -183,13 +183,24 @@ export class HoviyatProfileManager {
       const peer=value as any;
       if(typeof peer.toPeerId==='function') {
         try {
-          const id=Number(peer.toPeerId(false));
+          const id=Number(peer.toPeerId());
           if(Number.isSafeInteger(id)&&id!==0) return id;
         } catch {}
       }
       if(peer._==='peerUser' || peer._==='inputPeerUser' || peer._==='inputUser') {
         const id=Number(peer.user_id??peer.id);
         if(Number.isSafeInteger(id)&&id>0) return id;
+      }
+      if(peer._==='inputPeerSelf'||peer._==='inputUserSelf'||peer._==='peerSelf') {
+        throw new Error('HOVIYAT_SELF_PROFILE_PEER_REQUIRES_RESOLUTION');
+      }
+      if(typeof peer.isUser==='function'&&peer.isUser()&&typeof peer.toUserId==='function') {
+        const id=Number(peer.toUserId());
+        if(Number.isSafeInteger(id)&&id>0) return id;
+      }
+      if(typeof peer.isAnyChat==='function'&&peer.isAnyChat()&&typeof peer.toChatId==='function') {
+        const id=Number(peer.toChatId());
+        if(Number.isSafeInteger(id)&&id>0) return -id;
       }
       if(peer._==='peerChat' || peer._==='peerChannel' || peer._==='inputPeerChat' || peer._==='inputPeerChannel') {
         const raw=Number(peer.chat_id??peer.channel_id??peer.id);
@@ -215,6 +226,29 @@ export class HoviyatProfileManager {
     throw new Error('HOVIYAT_INVALID_PROFILE_PEER:'+kind+(keys.length?':'+keys.join(','):''));
   }
 
+  private async resolveProfilePeerId(value:unknown):Promise<number> {
+    if(value&&typeof value==='object') {
+      const kind=(value as any)._ ;
+      if(kind==='inputPeerSelf'||kind==='inputUserSelf'||kind==='peerSelf') {
+        const self=await this.users.getSelf();
+        const id=Number((self as any)?.id);
+        if(Number.isSafeInteger(id)&&id>0) return id;
+        throw new Error('HOVIYAT_SELF_PEER_ID_UNAVAILABLE');
+      }
+    }
+    try {
+      return this.normalizePeerId(value);
+    } catch(error) {
+      // Web K can pass a boxed numeric PeerId across manager proxies. Unbox only
+      // genuine Number objects; do not coerce arbitrary objects to another user's ID.
+      if(value instanceof Number) {
+        const id=Number(value.valueOf());
+        if(Number.isSafeInteger(id)&&id!==0) return id;
+      }
+      throw error;
+    }
+  }
+
   getCachedProfileByPeerId(peerId:unknown):any {
     let id:number;
     try { id=this.normalizePeerId(peerId); } catch { return undefined; }
@@ -223,7 +257,7 @@ export class HoviyatProfileManager {
   }
 
   async getProfileByPeerId(peerId:unknown,override=false):Promise<any> {
-    const id=this.normalizePeerId(peerId);
+    const id=await this.resolveProfilePeerId(peerId);
     if(id<0) {
       // Chat and channel full profiles retain their existing membership/permission checks.
       return await this.getChatFull(Math.abs(id),override);
