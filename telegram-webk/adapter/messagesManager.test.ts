@@ -491,6 +491,40 @@ describe('HOVIYAT Supabase messages manager',()=>{
     ]);
   });
 
+  it('filters group reaction picker options using its persisted allowlist and unique-reaction limit',()=>{
+    const dialogs={...makeDialogs('group'),getChat:vi.fn(()=>({
+      _:'chat',allowed_reactions:{
+        _:'chatReactionsSome',
+        reactions:[
+          {_:'reactionEmoji',emoticon:'🔥'},
+          {_:'reactionEmoji',emoticon:'👍'}
+        ]
+      },
+      reactions_limit:2
+    }))} as any;
+    const manager=new HoviyatMessagesManager(makeBackend().client,new HoviyatUsersManager(makeBackend().client),dialogs);
+    expect(manager.getAvailableReactionsForPeer(-42)).toEqual({
+      type:'chatReactionsSome',
+      reactions:[
+        {_:'reactionEmoji',emoticon:'🔥'},
+        {_:'reactionEmoji',emoticon:'👍'}
+      ],
+      reactionsLimit:2
+    });
+    expect(manager.getAvailableReactionsForPeer(-42,true).reactions[0]).toEqual({_:'reactionEmoji',emoticon:'👍'});
+  });
+
+  it('returns an empty reaction picker for a group configured with chatReactionsNone',()=>{
+    const dialogs={...makeDialogs('group'),getChat:vi.fn(()=>({
+      _:'chat',allowed_reactions:{_:'chatReactionsNone'},reactions_limit:0
+    }))} as any;
+    const client=makeBackend().client;
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),dialogs);
+    expect(manager.getAvailableReactionsForPeer(-42)).toEqual({
+      type:'chatReactionsNone',reactions:[],reactionsLimit:undefined
+    });
+  });
+
   it('resets the native reaction catalogue cache without fabricating a remote catalogue',()=>{
     const {client}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
