@@ -688,6 +688,12 @@ export class HoviyatMessagesManager {
         hoviyat_scheduled_error:row.error?String(row.error):undefined,
         hoviyat_sender_uuid:selfUuid
       };
+      const scheduledMediaType=String(row.message_type||'text');
+      if(['image','video','document'].includes(scheduledMediaType)&&typeof row.media_url==='string') {
+        message.hoviyat_media_url=row.media_url;
+        message.hoviyat_media_type=scheduledMediaType;
+        message.hoviyat_media_name=hoviyatMediaNameFromUri(row.media_url);
+      }
       this.cache(peerId,message,queueId);
     }
     this.scheduledIdsByPeer.set(peerId,byNativeId);
@@ -743,9 +749,7 @@ export class HoviyatMessagesManager {
 
   async sendMedia(options:any):Promise<void> {
     const scheduleDate=options?.scheduleDate??options?.schedule_date;
-    if(scheduleDate!==undefined&&scheduleDate!==null&&Number(scheduleDate)!==0) {
-      throw new Error('HOVIYAT_SCHEDULED_MEDIA_NOT_SUPPORTED_YET');
-    }
+    const isScheduledMedia=scheduleDate!==undefined&&scheduleDate!==null&&Number(scheduleDate)!==0;
     if(options?.stars||options?.confirmedPaymentResult) throw new Error('HOVIYAT_PAID_MEDIA_NOT_SUPPORTED_YET');
     if(options?.isVoiceMessage||options?.isRoundMessage||options?.isRoundVideo) throw new Error('HOVIYAT_VOICE_MEDIA_NOT_SUPPORTED_YET');
 
@@ -791,7 +795,18 @@ export class HoviyatMessagesManager {
 
     let result:any;
     try {
-      if(info.kind==='user') {
+      if(isScheduledMedia) {
+        const {data,error}=await this.supabase.rpc('hoviyat_schedule_media_message',{
+          p_peer_id:peerId,
+          p_message_type:mediaType,
+          p_media_url:mediaUrl,
+          p_body:caption||null,
+          p_schedule_at:this.scheduleDateToIso(scheduleDate),
+          p_reply_to:replyUuid
+        });
+        if(error) throw error;
+        result=data;
+      } else if(info.kind==='user') {
         const {data,error}=await this.supabase.rpc('send_chat_message',{
           p_chat_id:conversationId,p_type:mediaType,p_body:caption||null,
           p_media_url:mediaUrl,p_duration:null,p_waveform:[],p_reply_to:replyUuid
@@ -820,6 +835,12 @@ export class HoviyatMessagesManager {
         console.warn('[HOVIYAT] orphan media cleanup failed:',cleanupError);
       }
       throw error;
+    }
+
+    if(isScheduledMedia) {
+      await this.getScheduledPeerIds(peerId);
+      rootScope.dispatchEvent('history_reload',peerId as any);
+      return;
     }
 
     const row=result as HoviyatMessageRow;
