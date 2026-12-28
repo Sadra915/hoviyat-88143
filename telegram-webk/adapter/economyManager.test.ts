@@ -9,6 +9,12 @@ function makeBackend() {
   const rpc=vi.fn(async(name:string,args:any={})=>{
     calls.push({name,args});
     switch(name) {
+      case 'get_hoviyat_premium_plans':
+        return {data:[
+          {plan_key:'premium_1m',title:'یک ماه',duration_days:30,price_stars:250,active:true},
+          {plan_key:'premium_3m',title:'سه ماه',duration_days:90,price_stars:650,active:true},
+          {plan_key:'premium_12m',title:'یک سال',duration_days:365,price_stars:2200,active:true}
+        ],error:null};
       case 'get_hoviyat_gift_catalog':
         return {data:[{
           gift_key:'gift_test',title:'هدیه آزمایشی',emoji:'🎁',
@@ -101,6 +107,24 @@ describe('HOVIYAT economy manager',()=>{
     expect(result.my_boosts).toHaveLength(1);
     expect(result.my_boosts[0].peer_id).toBe(42);
     expect(rpc).toHaveBeenCalledWith('get_hoviyat_my_boosts');
+  });
+
+  it('returns the native Premium gift options from the HOVIYAT plan catalog',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatEconomyManager(client);
+    const options=await manager.getPremiumGiftOptions();
+
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_premium_plans');
+    expect(options.map((option:any)=>option.months)).toEqual([3,12]);
+    expect(options[0]).toMatchObject({
+      type:'premium',months:3,discountPercent:0,price:'650',currency:'XTR',priceStars:'650',
+      raw:{_:'premiumGiftCodeOption',users:1,months:3,currency:'XTR',amount:'650',hoviyat_plan_key:'premium_3m'}
+    });
+    expect(options[1]).toMatchObject({
+      type:'premium',months:12,price:'2200',currency:'XTR',
+      raw:{_:'premiumGiftCodeOption',users:1,months:12,currency:'XTR',amount:'2200',hoviyat_plan_key:'premium_12m'}
+    });
+    expect(options[1].discountPercent).toBeCloseTo(15.38,1);
   });
 
   it('fails closed when unsupported TON and recurring Stars subscription services are requested',async()=>{
