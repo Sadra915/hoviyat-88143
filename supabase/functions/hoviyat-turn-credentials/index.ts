@@ -5,16 +5,26 @@ const STUN_SERVERS = [
   { urls: "stun:stun.l.google.com:19302" }
 ];
 
+const corsHeaders = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "vary": "origin"
+};
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: {
+    ...corsHeaders,
     "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store, private",
-    "vary": "authorization"
+    "cache-control": "no-store, private"
   }
 });
 
 Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { status: 200, headers: corsHeaders });
+  }
   if (req.method !== "GET" && req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
   }
