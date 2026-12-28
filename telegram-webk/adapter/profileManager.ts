@@ -17,6 +17,84 @@ export class HoviyatProfileManager {
     private readonly invites:HoviyatChatInvitesManager
   ) {}
 
+  private peerId(value:unknown):number|undefined {
+    if(typeof value==='number'&&Number.isSafeInteger(value)&&value!==0) return value;
+    if(typeof value==='string'&&/^-?\\d+$/.test(value)) {
+      const parsed=Number(value);
+      return Number.isSafeInteger(parsed)&&parsed!==0?parsed:undefined;
+    }
+    if(!value||typeof value!=='object') return undefined;
+    const peer=value as any;
+    if(typeof peer.toPeerId==='function') {
+      try {
+        const converted=peer.toPeerId(false);
+        if(typeof converted==='number'&&Number.isSafeInteger(converted)&&converted!==0) return converted;
+        if(converted&&typeof converted==='object'&&converted!==peer) return this.peerId(converted);
+      } catch {}
+    }
+    if(peer._==='peerUser') return Number(peer.user_id)||undefined;
+    if(peer._==='peerChat') return -Math.abs(Number(peer.chat_id)||0)||undefined;
+    if(peer._==='peerChannel') return -Math.abs(Number(peer.channel_id)||0)||undefined;
+    if(typeof peer.peerId==='number') return this.peerId(peer.peerId);
+    if(typeof peer.user_id==='number') return this.peerId(peer.user_id);
+    if(typeof peer.chat_id==='number') return -Math.abs(peer.chat_id);
+    if(typeof peer.channel_id==='number') return -Math.abs(peer.channel_id);
+    if(typeof peer.id==='number'||typeof peer.id==='string') return this.peerId(peer.id);
+    return undefined;
+  }
+
+  async getProfileByPeerId(value:unknown,override=false):Promise<any> {
+    const peerId=this.peerId(value);
+    if(!peerId) throw new Error('HOVIYAT_INVALID_PROFILE_PEER');
+
+    if(peerId<0) return await this.getChatFull(Math.abs(peerId),override);
+
+    let user=await this.users.getUser(peerId);
+    if(!user) user=(await this.users.getApiUsers([peerId]))[0];
+    if(!user) throw new Error('HOVIYAT_USER_NOT_FOUND');
+
+    const userUuid=await this.users.getHoviyatUserUuid(peerId);
+    const [profileResult,self]=await Promise.all([
+      this.supabase.from('profiles')
+        .select('bio,photo_url,verified,display_name,username,created_at')
+        .eq('id',userUuid).maybeSingle(),
+      this.users.getSelf()
+    ]);
+    if(profileResult.error) throw profileResult.error;
+
+    let commonChatsCount=0;
+    if(Number(self.id)!==peerId) {
+      const selfUuid=await this.users.getHoviyatUserUuid(self.id);
+      const members=[selfUuid,userUuid];
+      const [groupsResult,channelsResult]=await Promise.all([
+        this.supabase.from('groups').select('id',{count:'exact',head:true}).contains('members',members),
+        this.supabase.from('channels').select('id',{count:'exact',head:true}).contains('subscribers',members)
+      ]);
+      if(groupsResult.error) throw groupsResult.error;
+      if(channelsResult.error) throw channelsResult.error;
+      commonChatsCount=Number(groupsResult.count||0)+Number(channelsResult.count||0);
+    }
+
+    const profile=profileResult.data||{};
+    const full:any={
+      _:'userFull',
+      id:peerId,
+      pFlags:{blocked:this.users.isBlocked(peerId)||undefined},
+      about:String(profile.bio??(user as any).hoviyat_bio??''),
+      settings:{_:'peerSettings',pFlags:{}},
+      notify_settings:{_:'peerNotifySettings',pFlags:{}},
+      common_chats_count:commonChatsCount,
+      hoviyat_profile:{
+        username:profile.username??user.username??undefined,
+        display_name:profile.display_name??user.first_name??'',
+        photo_url:profile.photo_url??(user as any).hoviyat_photo_url??undefined,
+        verified:Boolean(profile.verified??user.pFlags?.verified),
+        created_at:profile.created_at??undefined
+      }
+    };
+    return full;
+  }
+
   private context(chatId:unknown):ChatContext {
     const n=Math.abs(Number(chatId));
     if(!Number.isSafeInteger(n)||n===0) throw new Error('HOVIYAT_INVALID_CHAT_ID');
