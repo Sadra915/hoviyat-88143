@@ -7,15 +7,14 @@
  * دیتابیس ذخیره نمی‌شوند، فقط لحظه‌ای بین دو طرف رد و بدل می‌شوند.
  *
  * دو نوع کانال:
- * - call-inbox-<uid>: از لحظه‌ی ورود به اپ همیشه باز است؛ هر جای اپ که باشی
+ * - call-inbox:<uid>: از لحظه‌ی ورود به اپ همیشه باز است؛ هر جای اپ که باشی
  *   دعوت تماس ورودی از این کانال دریافت می‌شود.
- * - call-session-<callId>: فقط برای طول همان یک تماس مشخص، بین تماس‌گیرنده و
+ * - call-session:<callerUid>:<recipientUid>:<callId>: فقط برای طول همان یک تماس مشخص، بین تماس‌گیرنده و
  *   گیرنده، برای رد و بدل SDP/ICE استفاده می‌شود.
  *
- * محدودیت صادقانه: بدون سرور TURN، پشت خیلی از شبکه‌ها (موبایل‌دیتا، VPN،
- * فایروال شرکتی) اتصال مستقیم برقرار نمی‌شود. اینجا از سرور TURN رایگان
- * Metered.ca استفاده شده — پلن رایگانش سقف ماهانه دارد (۵۰۰ مگابایت)؛ اگر
- * تماس‌ها زیاد شدند باید پلن را ارتقا داد یا سرور TURN دیگری جایگزین کرد.
+ * TURN credentials are fetched from the authenticated HOVIYAT Edge Function.
+ * Without configured short-lived TURN credentials, the client falls back to public
+ * STUN endpoints only; calls may fail on symmetric NAT, carrier-grade NAT or VPNs.
  */
 import { supabase, auth, waitForAuthReady } from "./supabase-init.js";
 
@@ -67,6 +66,18 @@ function genId() {
   return (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}_${Math.random().toString(36).slice(2)}`;
 }
 
+function callInboxTopic(uid) {
+  return `call-inbox:${uid}`;
+}
+
+function callSessionTopic(callerUid, recipientUid, callId) {
+  return `call-session:${callerUid}:${recipientUid}:${callId}`;
+}
+
+function privateBroadcastConfig() {
+  return { private: true, broadcast: { self: false, ack: true } };
+}
+
 /** باید یک‌بار بعد از لاگین صدا زده شود — گوش‌دادن دائمی برای تماس ورودی، هرجای اپ که باشی.
  * myUid را صریح می‌گیریم (نه از auth.currentUser) چون این معمولاً همان لحظه‌ی
  * بوت اپ صدا زده می‌شود که auth.currentUser ممکن است هنوز پر نشده باشد. */
@@ -74,12 +85,12 @@ export function initCallInbox(h, myUid) {
   handlers = h || {};
   const uid = myUid || auth.currentUser?.uid;
   if (!uid) { console.error("initCallInbox: کاربر لاگین‌شده مشخص نیست"); return () => {}; }
-  inboxChannel = supabase.channel(`call-inbox-${uid}`, { config: { broadcast: { self: false } } });
+  inboxChannel = supabase.channel(callInboxTopic(uid), { config: privateBroadcastConfig() });
   inboxChannel
     .on("broadcast", { event: "invite" }, ({ payload }) => {
       if (call) {
         // همین الان مشغول یه تماس دیگه‌ایم؛ سریع busy بفرست و رد کن
-        const busyCh = supabase.channel(`call-session-${payload.callId}`, { config: { broadcast: { self: false } } });
+        const busyCh = supabase.channel(callSessionTopic(payload.callerUid, uid, payload.callId), { config: privateBroadcastConfig() });
         busyCh.subscribe(status => {
           if (status === "SUBSCRIBED") {
             busyCh.send({ type: "broadcast", event: "busy", payload: {} });
@@ -120,7 +131,9 @@ export function hangup() {
 
 /** رد کردن تماس ورودی قبل از قبول‌کردن */
 export function declineIncoming(callId, callerUid) {
-  const ch = supabase.channel(`call-session-${callId}`, { config: { broadcast: { self: false } } });
+  const recipientUid = auth.currentUser?.uid;
+  if (!recipientUid || !callerUid || !callId) return;
+  const ch = supabase.channel(callSessionTopic(callerUid, recipientUid, callId), { config: privateBroadcastConfig() });
   ch.subscribe(status => {
     if (status === "SUBSCRIBED") {
       ch.send({ type: "broadcast", event: "decline", payload: {} });
@@ -202,7 +215,7 @@ export async function startCall(otherUid, myInfo, video) {
     throw new Error("دسترسی به میکروفون/دوربین داده نشد.");
   }
 
-  const sessionChannel = supabase.channel(`call-session-${callId}`, { config: { broadcast: { self: false } } });
+  const sessionChannel = supabase.channel(callSessionTopic(myUid, otherUid, callId), { config: privateBroadcastConfig() });
   call = {
     id: callId, otherUid, video: !!video, isCaller: true, sessionChannel,
     pc: null, localStream, remoteStream: null, ringTimer: null, pendingCandidates: [],
@@ -244,6 +257,8 @@ export async function startCall(otherUid, myInfo, video) {
 export async function acceptCall(payload) {
   if (call) throw new Error("همین الان یه تماس دیگه فعاله");
   const { callId, callerUid, video } = payload;
+  const myUid = auth.currentUser?.uid;
+  if (!myUid || !callerUid || !callId) throw new Error("اطلاعات تماس ورودی معتبر نیست.");
 
   let localStream;
   try {
@@ -253,7 +268,7 @@ export async function acceptCall(payload) {
     throw new Error("دسترسی به میکروفون/دوربین داده نشد.");
   }
 
-  const sessionChannel = supabase.channel(`call-session-${callId}`, { config: { broadcast: { self: false } } });
+  const sessionChannel = supabase.channel(callSessionTopic(callerUid, myUid, callId), { config: privateBroadcastConfig() });
   call = {
     id: callId, otherUid: callerUid, video: !!video, isCaller: false, sessionChannel,
     pc: null, localStream, remoteStream: null, ringTimer: null, pendingCandidates: [],
