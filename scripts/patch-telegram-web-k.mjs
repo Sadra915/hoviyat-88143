@@ -301,10 +301,16 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
 
 
 patch('src/lib/calls/rtmpCallsController.ts', 'disable upstream RTMP event worker dependency until HOVIYAT call signaling is implemented', (source) => {
-  const marker = "  public construct(managers: TabManagers) {\\n    this.managers = managers;";
-  if(!source.includes(marker)) throw new Error('RTMP controller construct anchor changed upstream.');
-  const replacement = marker + "\\n    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;";
-  return source.replace(marker,replacement);
+  const marker = "  public construct(managers: TabManagers) {";
+  const firstAssignment = "    this.managers = managers;";
+  const index = source.indexOf(marker);
+  const assignmentIndex = source.indexOf(firstAssignment,index);
+  if(index < 0 || assignmentIndex < 0 || assignmentIndex-index > 500) {
+    throw new Error('RTMP controller construct anchor changed upstream.');
+  }
+  const insertAt = assignmentIndex + firstAssignment.length;
+  const guard = String.fromCharCode(10) + "    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;";
+  return source.slice(0,insertAt) + guard + source.slice(insertAt);
 });
 
 patch('src/pages/bootstrapIm.ts', 'keep optional media assets from blocking the HOVIYAT first paint and allow retry after failed startup', (source) => {
