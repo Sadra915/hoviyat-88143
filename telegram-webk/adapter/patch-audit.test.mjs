@@ -411,7 +411,7 @@ assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMedia
 
 const profileAdapter=read('src/hoviyat/profileManager.ts');
 assert.ok(bridge.includes("'getProfileByPeerId'")&&profileAdapter.includes('async getProfileByPeerId('),'native appProfileManager.getProfileByPeerId must be allowlisted and implemented in HOVIYAT');
-assert.ok(profileAdapter.includes("from('profiles')")&&profileAdapter.includes('common_chats_count'),'user full profiles must be built from Supabase profile data and authorized shared-chat counts');
+assert.ok(profileAdapter.includes("rpc('get_hoviyat_user_profile_full'")&&profileAdapter.includes('common_chats_count')&&profileAdapter.includes('this.fullProfiles.set(id,result)'),'user full profiles must use the privacy-aware server RPC and cache the authorized shared-chat result rather than reading the profiles table directly');
 
 const miniAppSettings=read('src/components/sidebarLeft/tabs/settings.tsx');
 const miniAppAdapter=read('src/hoviyat/miniAppsUi.ts');
