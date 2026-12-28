@@ -8,6 +8,8 @@ on:
       - hoviyat-economy-notifications
     paths:
       - 'admin-panel/**'
+      - 'tests/admin-panel-security-audit.mjs'
+      - 'tests/admin-session-revoke-audit.mjs'
       - '.github/workflows/build-hoviyat-admin-apk.yml'
   workflow_dispatch:
 
