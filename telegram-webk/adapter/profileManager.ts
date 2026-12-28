@@ -209,10 +209,28 @@ export class HoviyatProfileManager {
     // and calculates mutual groups/channels server-side. Never read profiles directly
     // from the client because public usernames may be visible while the profiles table
     // itself intentionally remains restricted by RLS.
-    const {data:profile,error}=await this.supabase.rpc('get_hoviyat_user_profile_full',{
-      p_peer_id:id
-    });
-    if(error) throw error;
+    let profile:any;
+    let profileError:any;
+    for(let attempt=0;attempt<2;attempt++) {
+      try {
+        const response=await this.supabase.rpc('get_hoviyat_user_profile_full',{p_peer_id:id});
+        profile=response.data;
+        profileError=response.error;
+        break;
+      } catch(error) {
+        const isFetchFailure=error instanceof TypeError&&/fetch/i.test(error.message);
+        if(!isFetchFailure||attempt===1) {
+          if(isFetchFailure) {
+            const networkError=new Error('HOVIYAT_PROFILE_NETWORK_UNAVAILABLE: ارتباط با سرور پروفایل برقرار نشد؛ اتصال اینترنت یا دسترسی به Supabase را بررسی کنید.');
+            (networkError as any).cause=error;
+            throw networkError;
+          }
+          throw error;
+        }
+        await new Promise(resolve=>setTimeout(resolve,300));
+      }
+    }
+    if(profileError) throw profileError;
     if(!profile||Number((profile as any).peer_id)!==id) {
       throw new Error('HOVIYAT_PROFILE_NOT_AVAILABLE');
     }
