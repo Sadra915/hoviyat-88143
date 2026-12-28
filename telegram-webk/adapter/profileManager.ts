@@ -171,7 +171,7 @@ export class HoviyatProfileManager {
       const normalized=value.trim();
       // Web K's native PeerId is a branded string: "u42" for users and
       // "c42" for groups/channels. It is not a plain numeric string.
-      const nativePeer=normalized.match(/^([uc])([1-9]\\d*)(?:_.*)?$/i);
+      const nativePeer=normalized.match(/^([uc])([1-9]\d*)(?:_.*)?$/i);
       if(nativePeer) {
         const raw=Number(nativePeer[2]);
         if(Number.isSafeInteger(raw)&&raw>0) return nativePeer[1].toLowerCase()==='u'?raw:-raw;
