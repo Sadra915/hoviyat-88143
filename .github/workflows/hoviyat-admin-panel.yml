@@ -55,6 +55,11 @@ jobs:
           assert.ok(source.includes("'admin_update_report'"));
           assert.ok(source.includes("supabase.rpc('admin_revoke_session'"));
           assert.ok(source.includes('esc(JSON.stringify(details,null,2))'));
+          assert.ok(source.includes('supabase.auth.resetPasswordForEmail'));
+          assert.ok(source.includes("event === 'PASSWORD_RECOVERY'"));
+          assert.ok(source.includes("supabase.auth.updateUser({ password })"));
+          assert.ok(source.includes("supabase.functions.invoke('hoviyat-password-recovery'"));
+          assert.ok(source.includes("scope: 'admin'"));
           assert.ok(!/service[_-]?role|sb_secret_/i.test(source));
           assert.ok(pkg.dependencies['@supabase/supabase-js']);
           console.log('HOVIYAT Admin security boundary PASS');
