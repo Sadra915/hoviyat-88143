@@ -237,7 +237,7 @@ export async function startCall(otherUid, myInfo, video) {
     .subscribe(async status => {
       if (status !== "SUBSCRIBED") return;
       // دعوت رو به صندوق ورودی طرف مقابل می‌فرستیم (کانال جدا و یک‌بار‌مصرف)
-      const inviteCh = supabase.channel(`call-inbox-${otherUid}`, { config: { broadcast: { self: false } } });
+      const inviteCh = supabase.channel(callInboxTopic(otherUid), { config: privateBroadcastConfig() });
       inviteCh.subscribe(st => {
         if (st === "SUBSCRIBED") {
           inviteCh.send({
