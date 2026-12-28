@@ -34,6 +34,7 @@ jobs:
       - name: Static admin security regression tests
         run: |
           node tests/admin-session-revoke-audit.mjs
+          node tests/admin-panel-security-audit.mjs
           node --check admin-panel/src/main.js
 
       - name: Set up Java 17
