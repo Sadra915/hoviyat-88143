@@ -11,6 +11,7 @@ const CHANNEL_POST_UUID='00000000-0000-4000-8000-000000000202';
 
 function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
   let sentMessage=false;
+  let scheduledItem:any={id:'scheduled-uuid-1',native_id:8000000000000001,message_type:'text',body:'Later',media_url:null,scheduled_for:'2026-12-27T23:00:00.000Z',status:'queued'};
   const rpc=vi.fn(async(name:string,args:any):Promise<any>=>{
     switch(name) {
       case 'resolve_hoviyat_peer_ids':
@@ -31,9 +32,16 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
       case 'hoviyat_get_chat_read_markers':
         return {data:[readMarkers],error:null};
       case 'hoviyat_schedule_message':
-        return {data:{ok:true,id:'scheduled-uuid-1',native_id:8000000000000001,scheduled_at:'2026-12-27T23:00:00.000Z',status:'queued'},error:null};
+      case 'hoviyat_schedule_media_message':
+        scheduledItem={
+          id:'scheduled-uuid-1',native_id:8000000000000001,
+          message_type:args.p_message_type||'text',body:args.p_body||null,
+          media_url:args.p_media_url||null,
+          scheduled_for:args.p_schedule_at||'2026-12-27T23:00:00.000Z',status:'queued'
+        };
+        return {data:{ok:true,id:'scheduled-uuid-1',native_id:8000000000000001,scheduled_at:scheduledItem.scheduled_for,status:'queued'},error:null};
       case 'hoviyat_list_scheduled_messages':
-        return {data:{items:[{id:'scheduled-uuid-1',native_id:8000000000000001,body:'Later',scheduled_for:'2026-12-27T23:00:00.000Z',status:'queued'}],count:1},error:null};
+        return {data:{items:[scheduledItem],count:1},error:null};
       case 'hoviyat_cancel_scheduled_messages':
         return {data:{ok:true,cancelled_count:1},error:null};
       case 'hoviyat_send_scheduled_messages_now':
@@ -230,6 +238,71 @@ describe('HOVIYAT Supabase messages manager',()=>{
       p_peer_id:42,p_body:'Send later',p_reply_to:null
     }));
     expect(rpc).not.toHaveBeenCalledWith('send_chat_message',expect.anything());
+  });
+
+  it('uploads and queues a private scheduled image, then exposes its private media descriptor in scheduled history',async()=>{
+    const {client,rpc,storageUploads}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    const file=new File(['image-bytes'],'later.png',{type:'image/png'});
+    const scheduleDate=Math.floor(Date.now()/1000)+3600;
+
+    await manager.sendMedia({peerId:42,file,caption:'A scheduled image',scheduleDate});
+
+    expect(storageUploads).toHaveLength(1);
+    expect(storageUploads[0].bucket).toBe('chat-media');
+    const mediaUrl='storage://chat-media/'+storageUploads[0].path;
+    expect(rpc).toHaveBeenCalledWith('hoviyat_schedule_media_message',expect.objectContaining({
+      p_peer_id:42,p_message_type:'image',p_body:'A scheduled image',
+      p_media_url:mediaUrl,p_reply_to:null
+    }));
+    expect(rpc).not.toHaveBeenCalledWith('send_chat_message',expect.anything());
+
+    const ids=await manager.getScheduledMessages(42);
+    const scheduled=manager.getScheduledMessageByPeer(42,ids[0]);
+    expect(ids).toEqual([8000000000000001]);
+    expect(scheduled).toMatchObject({
+      pFlags:{out:true,is_scheduled:true},
+      hoviyat_media_type:'image',
+      hoviyat_media_url:mediaUrl,
+      hoviyat_scheduled_status:'queued'
+    });
+  });
+
+  it('queues group video and channel documents through the same ownership-checked scheduler RPC',async()=>{
+    const groupBackend=makeBackend();
+    const groupManager=new HoviyatMessagesManager(groupBackend.client,new HoviyatUsersManager(groupBackend.client),makeDialogs('group'));
+    await groupManager.sendMedia({peerId:-42,file:new File(['video'],'later.mp4',{type:'video/mp4'}),scheduleDate:Math.floor(Date.now()/1000)+3600});
+    expect(groupBackend.storageUploads[0].bucket).toBe('group-media');
+    expect(groupBackend.rpc).toHaveBeenCalledWith('hoviyat_schedule_media_message',expect.objectContaining({
+      p_peer_id:-42,p_message_type:'video',p_media_url:'storage://group-media/'+groupBackend.storageUploads[0].path
+    }));
+    expect(groupBackend.rpc).not.toHaveBeenCalledWith('send_group_message',expect.anything());
+
+    const channelBackend=makeBackend();
+    const channelManager=new HoviyatMessagesManager(channelBackend.client,new HoviyatUsersManager(channelBackend.client),makeDialogs('channel'));
+    await channelManager.sendMedia({peerId:-42,file:new File(['pdf'],'later.pdf',{type:'application/pdf'}),scheduleDate:Math.floor(Date.now()/1000)+3600});
+    expect(channelBackend.storageUploads[0].bucket).toBe('channel-media');
+    expect(channelBackend.rpc).toHaveBeenCalledWith('hoviyat_schedule_media_message',expect.objectContaining({
+      p_peer_id:-42,p_message_type:'document',p_media_url:'storage://channel-media/'+channelBackend.storageUploads[0].path
+    }));
+    expect(channelBackend.rpc).not.toHaveBeenCalledWith('post_channel_message',expect.anything());
+  });
+
+  it('removes a scheduled upload when the server rejects the scheduling request',async()=>{
+    const {client,rpc,storageUploads,storageRemovals}=makeBackend();
+    rpc.mockImplementation(async(name:string,args:any):Promise<any>=>{
+      if(name==='hoviyat_schedule_media_message') return {data:null,error:{message:'SCHEDULED_MEDIA_DENIED'}};
+      const current=rpc.getMockImplementation();
+      if(current) return current(name,args);
+      return {data:null,error:{message:'Unexpected RPC: '+name}};
+    });
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    await expect(manager.sendMedia({
+      peerId:42,file:new File(['image'],'rollback.png',{type:'image/png'}),
+      scheduleDate:Math.floor(Date.now()/1000)+3600
+    })).rejects.toThrow('SCHEDULED_MEDIA_DENIED');
+    expect(storageUploads).toHaveLength(1);
+    expect(storageRemovals).toEqual([{bucket:'chat-media',paths:[storageUploads[0].path]}]);
   });
 
   it('lists, cancels and sends scheduled messages using server-side IDs',async()=>{
