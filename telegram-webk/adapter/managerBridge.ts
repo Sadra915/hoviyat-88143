@@ -314,13 +314,32 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
   throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
 }
 
+function annotateManagerFailure(managerName:string,methodName:string,error:unknown):unknown {
+  if(error instanceof TypeError&&/failed to fetch|networkerror|load failed/i.test(error.message)) {
+    const wrapped=new Error('HOVIYAT_MANAGER_NETWORK_UNAVAILABLE:'+managerName+'.'+methodName);
+    (wrapped as any).cause=error;
+    console.error('[HOVIYAT_MANAGER_BRIDGE] network request failed', {
+      manager:managerName,method:methodName,message:error.message
+    });
+    if(typeof window!=='undefined') {
+      window.dispatchEvent(new CustomEvent('hoviyat:manager-network-error',{
+        detail:{manager:managerName,method:methodName,message:wrapped.message}
+      }));
+    }
+    return wrapped;
+  }
+  return error;
+}
+
 export async function dispatchHoviyatManager(
   managerName:string,
   methodName:string,
   args:unknown[],
   options:{accountNumber?:number;acknowledged?:boolean}={}
 ):Promise<unknown>{
-  const resultPromise=callHoviyatMethod(managerName,methodName,args);
+  const resultPromise=callHoviyatMethod(managerName,methodName,args).catch(error=>{
+    throw annotateManagerFailure(managerName,methodName,error);
+  });
   if(options.acknowledged){
     return {cached:false,result:resultPromise};
   }
