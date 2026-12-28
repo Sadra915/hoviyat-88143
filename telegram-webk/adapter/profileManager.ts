@@ -205,49 +205,36 @@ export class HoviyatProfileManager {
     const cached=this.fullProfiles.get(id);
     if(cached&&!override) return cached;
 
-    const userUuid=await this.users.getHoviyatUserUuid(id);
-    const self=await this.users.getSelf();
-    const selfUuid=await this.users.getHoviyatUserUuid(self.id);
-
-    // Query only fields permitted by the profiles RLS policy. No email, phone,
-    // secret public key or administrative fields are exposed through this API.
-    const {data:profile,error:profileError}=await this.supabase
-      .from('profiles')
-      .select('bio,photo_url,verified,display_name,username,created_at')
-      .eq('id',userUuid)
-      .maybeSingle();
-    if(profileError) throw profileError;
-    if(!profile) throw new Error('HOVIYAT_PROFILE_NOT_AVAILABLE');
-
-    let commonChatsCount=0;
-    if(userUuid!==selfUuid) {
-      const [groupsResult,channelsResult]=await Promise.all([
-        this.supabase.from('groups')
-          .select('id',{count:'exact',head:true})
-          .contains('members',[selfUuid,userUuid]),
-        this.supabase.from('channels')
-          .select('id',{count:'exact',head:true})
-          .contains('subscribers',[selfUuid,userUuid])
-      ]);
-      if(groupsResult.error) throw groupsResult.error;
-      if(channelsResult.error) throw channelsResult.error;
-      commonChatsCount=Number(groupsResult.count||0)+Number(channelsResult.count||0);
+    // This single authenticated RPC enforces profile, photo, online/last-seen privacy
+    // and calculates mutual groups/channels server-side. Never read profiles directly
+    // from the client because public usernames may be visible while the profiles table
+    // itself intentionally remains restricted by RLS.
+    const {data:profile,error}=await this.supabase.rpc('get_hoviyat_user_profile_full',{
+      p_peer_id:id
+    });
+    if(error) throw error;
+    if(!profile||Number((profile as any).peer_id)!==id) {
+      throw new Error('HOVIYAT_PROFILE_NOT_AVAILABLE');
     }
 
     const result:any={
       _:'userFull',
       id,
       pFlags:{blocked:undefined},
-      about:String(profile.bio||''),
+      about:String((profile as any).bio||''),
       settings:{_:'peerSettings',pFlags:{}},
       notify_settings:{_:'peerNotifySettings',pFlags:{}},
-      common_chats_count:commonChatsCount,
+      common_chats_count:Math.max(0,Number((profile as any).common_chats_count)||0),
       hoviyat_profile:{
-        username:profile.username||'',
-        display_name:profile.display_name||'',
-        photo_url:profile.photo_url||'',
-        verified:Boolean(profile.verified),
-        created_at:profile.created_at
+        username:String((profile as any).username||''),
+        display_name:String((profile as any).display_name||''),
+        photo_url:String((profile as any).photo_url||''),
+        verified:Boolean((profile as any).verified),
+        created_at:(profile as any).created_at||undefined,
+        online:Boolean((profile as any).online),
+        last_seen_at:(profile as any).last_seen_at||null,
+        is_contact:Boolean((profile as any).is_contact),
+        is_self:Boolean((profile as any).is_self)
       }
     };
     this.fullProfiles.set(id,result);
