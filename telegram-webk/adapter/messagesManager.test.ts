@@ -290,11 +290,10 @@ describe('HOVIYAT Supabase messages manager',()=>{
 
   it('removes a scheduled upload when the server rejects the scheduling request',async()=>{
     const {client,rpc,storageUploads,storageRemovals}=makeBackend();
+    const originalRpc=rpc.getMockImplementation()!;
     rpc.mockImplementation(async(name:string,args:any):Promise<any>=>{
       if(name==='hoviyat_schedule_media_message') return {data:null,error:{message:'SCHEDULED_MEDIA_DENIED'}};
-      const current=rpc.getMockImplementation();
-      if(current) return current(name,args);
-      return {data:null,error:{message:'Unexpected RPC: '+name}};
+      return originalRpc(name,args);
     });
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
     await expect(manager.sendMedia({
