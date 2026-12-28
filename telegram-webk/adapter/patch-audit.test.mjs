@@ -326,4 +326,48 @@ const hoviyatBranch=hoviyatBootstrapPatch.slice(hoviyatBranchStart,hoviyatBranch
 assert.ok(!hoviyatBranch.includes("pushToState('authState'"),'protected authState must be initialized only by Supabase workerless bootstrap, not mutated through the generic State RPC');
 assert.ok(startupPatch.includes("detailNode.textContent=['مرحله: '+(window.__hoviyatBootStage||stage),kind,String(detail||'بدون جزئیات')].join(String.fromCharCode(10))"),'startup diagnostic script must generate valid JavaScript without raw newlines inside string literals');
 
+
+function declaredArray(name) {
+  const match=bridge.match(new RegExp(name+"\\s*=\\s*\\[([\\s\\S]*?)\\]\\s*as const"));
+  return [...(match?.[1]||'').matchAll(/'([^']+)'/g)].map(item=>item[1]);
+}
+function classMethods(file) {
+  const source=read('src/hoviyat/'+file+'.ts');
+  return new Set([...source.matchAll(/(?:async\\s+)?(?:public\\s+)?([A-Za-z_$][\\w$]*)\\s*\\(/g)].map(item=>item[1]));
+}
+const managerCoverage=[
+  ['HOVIYAT_USER_MANAGER_METHODS','usersManager'],
+  ['HOVIYAT_APP_PRIVACY_METHODS','privacyManager'],
+  ['HOVIYAT_APP_ACCOUNT_METHODS','accountManager'],
+  ['HOVIYAT_APP_THEMES_METHODS','themesManager'],
+  ['HOVIYAT_APP_PAYMENT_METHODS','economyManager'],
+  ['HOVIYAT_APP_GIFT_METHODS','economyManager'],
+  ['HOVIYAT_APP_BOOST_METHODS','economyManager'],
+  ['HOVIYAT_APP_PROFILE_METHODS','profileManager'],
+  ['HOVIYAT_APP_CHAT_INVITE_METHODS','chatInvitesManager'],
+  ['HOVIYAT_APP_API_METHODS','economyManager'],
+  ['HOVIYAT_APP_STORIES_METHODS','storiesManager']
+];
+for(const [allowlist,file] of managerCoverage) {
+  const methods=declaredArray(allowlist);
+  const implemented=classMethods(file);
+  const missing=methods.filter(method=>!implemented.has(method));
+  assert.deepEqual(missing,[],allowlist+' contains methods that are not implemented by '+file);
+}
+const objectManagerCoverage=[
+  ['appMessagesManager','messagesManager'],
+  ['appChatsManager','chatsManager'],
+  ['appNotificationsManager','notificationsManager'],
+  ['filtersStorage','filtersManager'],
+  ['dialogsStorage','dialogsManager'],
+  ['appReactionsManager','messagesManager']
+];
+for(const [manager,file] of objectManagerCoverage) {
+  const match=bridge.match(new RegExp(manager+"\\s*:\\s*\\[([\\s\\S]*?)\\]"));
+  const methods=[...(match?.[1]||'').matchAll(/'([^']+)'/g)].map(item=>item[1]);
+  const implemented=classMethods(file);
+  const missing=methods.filter(method=>!implemented.has(method));
+  assert.deepEqual(missing,[],manager+' contains methods that are not implemented by '+file);
+}
+
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
