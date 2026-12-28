@@ -10,6 +10,7 @@ on:
       - 'admin-panel/**'
       - 'tests/admin-panel-security-audit.mjs'
       - 'tests/admin-session-revoke-audit.mjs'
+      - 'scripts/patch-admin-android-deeplink.mjs'
       - '.github/workflows/build-hoviyat-admin-apk.yml'
   workflow_dispatch:
 
@@ -38,6 +39,7 @@ jobs:
           node tests/admin-session-revoke-audit.mjs
           node tests/admin-panel-security-audit.mjs
           node --check admin-panel/src/main.js
+          node --check scripts/patch-admin-android-deeplink.mjs
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -53,10 +55,11 @@ jobs:
         working-directory: admin-panel
         run: npm run build
 
-      - name: Add Android platform and sync
+      - name: Add Android platform, install recovery deep link and sync
         working-directory: admin-panel
         run: |
           npx cap add android
+          node ../scripts/patch-admin-android-deeplink.mjs
           npx cap sync android
 
       - name: Build admin debug APK
