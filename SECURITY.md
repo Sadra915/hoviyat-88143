@@ -100,3 +100,32 @@ Web Crypto، ذخیره‌ی کلید خصوصی روی دستگاه، پشتی�
 Migration `supabase/next/012_group_moderation_v2.sql` adds server-enforced group member moderation metadata, role/permission management, group message restrictions, report workflow fields, and admin audit events. Run migrations in numeric order after the existing base migrations.
 
 Client UI never constitutes the authorization boundary. Group moderation uses the `group_moderation_action` RPC and system moderation uses admin-only RPCs protected by `is_admin()`.
+
+
+## ۷) Secret Chat — وضعیت دقیق نسخهٔ فعلی (۲۹ دسامبر ۲۰۲۶)
+
+مسیر قدیمی Secret Chat در **js/secretchat.js** و **js/secret-crypto.js** وجود دارد. نسخهٔ فعلی رمزنگاری آن:
+- ECDH روی P-256 برای تبادل راز مشترک؛
+- HKDF-SHA-256 و salt تصادفی برای مشتق‌سازی کلیدهای پیام؛
+- AES-256-GCM با AAD وابسته به شناسهٔ گفتگو و فرستنده؛
+- نگهداری کلید خصوصی غیرقابل‌استخراج Web Crypto در IndexedDB؛
+- اثرانگشت کلید و تأیید دستی با ورود دقیق اثرانگشت مخاطب؛
+- پاک‌سازی حافظهٔ کلید مشترک هنگام تغییر حساب و استفاده از RPCهای سمت سرور برای انتشار کلید و حذف گفتگو.
+
+**محدودیت امنیتی مهم:** این نسخه هنوز Double Ratchet، X3DH/PQXDH، کلیدهای موقت/Prekey، بازیابی امن دستگاه جدید یا هویت چنددستگاهی ندارد. بنابراین نباید آن را هم‌سطح Signal یا یک Secret Chat کامل با Forward Secrecy پیام‌به‌پیام معرفی کرد. کلید هویت فعلی در پروفایل یک‌بار ثبت می‌شود و تعویض/بازیابی کلید نیازمند طراحی مهاجرت جداگانه است. UI فعلی Secret Chat در رابط قدیمی هویت است؛ پورت کامل آن به رابط اصلی Web K هنوز انجام نشده است. ارسال فعلی متن‌محور است و رسانه، تماس و قابلیت‌های کامل Secret Chat در این مسیر آماده نیستند.
+
+پاک‌سازی سمت سرور:
+- Job با نام **hoviyat-secret-chat-expiration** در **pg_cron**، هر دقیقه اجرا می‌شود؛
+- تابع **cleanup_expired_secret_chats()** گفتگوهای بدون فعالیت بیش از ۴ ساعت را پاک می‌کند؛
+- اجرای مستقیم تابع برای **PUBLIC**، **anon** و **authenticated** لغو شده و فقط **service_role** مجاز است؛
+- حذف ردیف گفتگو، پیام‌های رمزشدهٔ وابسته را از طریق **ON DELETE CASCADE** هم حذف می‌کند.
+
+## ۸) محافظت از اسکرین‌شات و Overlay
+
+در پوستهٔ Native اندروید، پلاگین **HoviyatSecurityPlugin** از **WindowManager.LayoutParams.FLAG_SECURE** برای مخفی‌کردن پنجره از اسکرین‌شات‌ها و نمایشگرهای غیرامن استفاده می‌کند. مجوز **HIDE_OVERLAY_WINDOWS** نیز برای کاهش ریسک overlay/tapjacking در Manifest درخواست می‌شود. این دو کنترل یکسان نیستند:
+- **FLAG_SECURE** برای جلوگیری از نمایش محتوای پنجره در اسکرین‌شات/نمایشگرهای غیرامن است؛
+- **HIDE_OVERLAY_WINDOWS** یک کنترل تکمیلی برای محدودکردن overlayهای برنامه‌های دیگر است.
+
+این کنترل‌ها نمی‌توانند عکس‌برداری با دوربین فیزیکی یا همهٔ حملات سطح سیستم‌عامل/دستگاه دست‌کاری‌شده را متوقف کنند. در مرورگر عادی، برنامه فقط می‌تواند هنگام blur/hidden محتوای صفحه را بپوشاند؛ جلوگیری واقعی از screenshot/recording در وب تضمین‌شدنی نیست.
+
+**دروازهٔ انتشار:** پلاگین Native و UI باید در CI ساخته و بررسی شوند و سپس روی دستگاه فیزیکی آزمایش شوند. تا قبل از آزمون واقعی روی Android، محافظت Native را در وضعیت «ساخته‌شده و CI-tested» نگه دارید، نه «تأییدشده روی همهٔ دستگاه‌ها».
