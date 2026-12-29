@@ -320,6 +320,33 @@ patch('src/lib/appManagers/appGiftsManager.ts', 'allow HOVIYAT Premium gifts to 
   return source.replace(marker,replacement);
 });
 
+patch('src/lib/appManagers/appProfileManager.ts', 'treat the Web K NULL_PEER_ID sentinel as absence before requesting profiles or photos', (source) => {
+  const profileMarker = `  public getProfileByPeerId(peerId: PeerId, override?: boolean) {
+    if(this.appPeersManager.isAnyChat(peerId)) return this.getChatFull(peerId.toChatId(), override);`;
+  const profileReplacement = `  public getProfileByPeerId(peerId: PeerId, override?: boolean) {
+    if(!peerId) return Promise.resolve(undefined);
+    if(this.appPeersManager.isAnyChat(peerId)) return this.getChatFull(peerId.toChatId(), override);`;
+  if(!source.includes(profileMarker)) throw new Error('Profile-by-peer null sentinel guard anchor changed upstream.');
+  source = source.replace(profileMarker, profileReplacement);
+
+  const photoMarker = `  public async getFullPhoto(peerId: PeerId) {
+    const profile = await this.getProfileByPeerId(peerId);`;
+  const photoReplacement = `  public async getFullPhoto(peerId: PeerId) {
+    if(!peerId) return undefined;
+    const profile = await this.getProfileByPeerId(peerId);`;
+  if(!source.includes(photoMarker)) throw new Error('Full-photo null peer guard anchor changed upstream.');
+  source = source.replace(photoMarker, photoReplacement);
+
+  const refreshMarker = `  public refreshFullPeer(peerId: PeerId) {
+    if(peerId.isUser()) {`;
+  const refreshReplacement = `  public refreshFullPeer(peerId: PeerId) {
+    if(!peerId) return Promise.resolve(undefined);
+    if(peerId.isUser()) {`;
+  if(!source.includes(refreshMarker)) throw new Error('Refresh-full-peer null sentinel guard anchor changed upstream.');
+  source = source.replace(refreshMarker, refreshReplacement);
+  return source;
+});
+
 patch('src/lib/calls/rtmpCallsController.ts', 'disable upstream RTMP event worker dependency until HOVIYAT call signaling is implemented', (source) => {
   const marker = "  public construct(managers: TabManagers) {";
   const firstAssignment = "    this.managers = managers;";
