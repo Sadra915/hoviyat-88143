@@ -108,7 +108,7 @@ assert.ok(background.includes('prepareHoviyatWallPaperUpload')&&background.inclu
 assert.ok(wallpaperPreview.includes('discardHoviyatWallPaperUpload'),'cancelled wallpaper uploads must be removed from HOVIYAT Storage');
 const settings=read('src/components/sidebarLeft/tabs/settings.tsx');
 const webAppUi=read('src/components/webApp.tsx');
-assert.ok(settings.includes('makeSubTabConfig')&&settings.includes('onDevicesClick')&&settings.includes('openHoviyatMiniApps'),'preserve original Web K Settings and add the native HOVIYAT Mini Apps entry');
+assert.ok(settings.includes('makeSubTabConfig')&&settings.includes('onDevicesClick')&&!settings.includes('openHoviyatMiniApps')&&!settings.includes('HOVIYAT.MiniApps'),'preserve native Web K Settings without injecting a duplicate HOVIYAT Mini App launcher');
 assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App interface must remain intact');
 
 const topbar=read('src/components/chat/topbarPlates.ts');
@@ -208,8 +208,8 @@ assert.ok(giftPopup.includes("rootScope.dispatchEvent('history_reload', props.pe
 assert.ok(!premiumPopup.includes('https://t.me/PremiumBot')&&!premiumPopup.includes('selected?.bot_url'),'HOVIYAT Premium requests must not send users to PremiumBot');
 const premiumUi=read('src/hoviyat/premiumUi.ts');
 assert.ok(!premiumUi.includes('PremiumBot')&&!premiumUi.includes('t.me/'),'HOVIYAT Premium wallet must not retain any Telegram bot checkout route');
-assert.ok(read('src/components/sidebarLeft/tabs/settings.tsx').includes('openHoviyatMiniApps'),'HOVIYAT Mini Apps must be reachable from the original Settings page');
-assert.ok(read('src/hoviyat/miniAppsUi.ts').includes('HOVIYAT_MINIAPP_MAIN_BUTTON_CLICK'),'the host Mini App bridge must process first-party main-button actions');
+assert.ok(!read('src/components/sidebarLeft/tabs/settings.tsx').includes('openHoviyatMiniApps')&&!read('src/components/sidebarLeft/tabs/settings.tsx').includes('HOVIYAT.MiniApps'),'remove the HOVIYAT-specific Mini App launcher from native Web K Settings');
+assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'keep Telegram Web K own Web App UI and close/data events intact');
 
 assert.ok(premiumPopup.includes('createPremiumPurchaseRequest'),'the native Premium popup must create a HOVIYAT purchase request');
 assert.ok(giftGrid.includes('wrapLocalSticker')&&giftGrid.includes('hoviyat_animation_asset'),'the original gift picker must play bundled HOVIYAT gift animations');
@@ -421,11 +421,10 @@ assert.ok(fullProfileRpcMigration.includes('profile_photo_visibility')&&fullProf
 assert.ok(!fullProfileRpcMigration.includes("'email'")&&!fullProfileRpcMigration.includes("'phone'")&&!fullProfileRpcMigration.includes("'secret_pubkey'"),'full profile RPC must not expose email, phone or secret public-key metadata');
 
 
-const miniAppSettings=read('src/components/sidebarLeft/tabs/settings.tsx');
-const miniAppAdapter=read('src/hoviyat/miniAppsUi.ts');
-const miniAppBridge=repoRead('supabase/functions/hoviyat-miniapp-bridge/index.ts');
-assert.ok(miniAppSettings.includes('openHoviyatMiniApps')&&miniAppSettings.includes('HOVIYAT.MiniApps'),'the first-party HOVIYAT Mini App entry must remain in the original Settings UI');
-assert.ok(miniAppAdapter.includes('openHoviyatMiniApps')&&miniAppAdapter.includes('hoviyat-miniapp-bridge'),'the HOVIYAT Mini App catalogue and secure launch bridge must remain connected');
-assert.ok(miniAppBridge.includes('HOVIYAT_MINIAPP')||miniAppBridge.includes('mini_app_sessions'),'the Mini App server bridge must remain present');
+const miniAppPatcher=repoRead('scripts/patch-telegram-web-k.mjs');
+const retiredMiniAppBridge=repoRead('supabase/functions/hoviyat-miniapp-bridge/index.ts');
+assert.ok(!miniAppPatcher.includes('openHoviyatMiniApps')&&!miniAppPatcher.includes('HOVIYAT.MiniApps'),'the HOVIYAT-specific launcher must not be re-injected during Web K builds');
+assert.ok(retiredMiniAppBridge.includes('HOVIYAT_MINIAPP_DISABLED')&&!retiredMiniAppBridge.includes('SUPABASE_SERVICE_ROLE_KEY'),'the retired Mini App endpoint must fail closed without retaining a service-role bridge');
+assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App user interface must remain enabled');
 
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
