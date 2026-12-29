@@ -139,6 +139,6 @@ hoviyatSupabase.auth.onAuthStateChange((_event:string,session:{user?:unknown}|nu
   if(!session?.user) {
     preferredEnabled=false;
     sensitiveSurfaces.clear();
-    void applyProtection(false).catch(()=>undefined);
+    void applyProtection(false).catch((_error:unknown):void=>undefined);
   }
 });
