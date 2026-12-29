@@ -214,18 +214,23 @@ export async function listMySecretChats():Promise<SecretChatListItem[]> {
 export function watchMySecretChats(callback:(items:SecretChatListItem[])=>void,onError:(error:unknown)=>void=()=>undefined):()=>void {
   let stopped=false;
   let running=false;
-  const uidPromise=getMySecretChatUserId();
+  let pending=false;
+  let unsubscriber=()=>{stopped=true;};
   const refresh=async()=>{
-    if(stopped||running) return;
+    if(stopped) return;
+    if(running){pending=true;return;}
     running=true;
     try {
-      const items=await listMySecretChats();
-      if(!stopped) callback(items);
+      do {
+        pending=false;
+        const items=await listMySecretChats();
+        if(!stopped) callback(items);
+      } while(pending&&!stopped);
     } catch(error) {
       if(!stopped) onError(error);
     } finally { running=false; }
   };
-  void uidPromise.then(uid=>{
+  void getMySecretChatUserId().then(uid=>{
     if(stopped) return;
     void refresh();
     const channel=hoviyatSupabase.channel('hoviyat-secret-chat-list:'+uid+':'+crypto.randomUUID())
@@ -233,9 +238,9 @@ export function watchMySecretChats(callback:(items:SecretChatListItem[])=>void,o
       .subscribe();
     unsubscriber=()=>{stopped=true;void hoviyatSupabase.removeChannel(channel);};
   }).catch(error=>{if(!stopped)onError(error);});
-  let unsubscriber=()=>{stopped=true;};
   return ()=>unsubscriber();
 }
+
 export function watchSecretMessages(secretChatId:string,sharedSecret:Uint8Array,callback:(messages:SecretMessage[])=>void,onError:(error:unknown)=>void=()=>undefined):()=>void {
   let stopped=false;
   let running=false;
