@@ -88,9 +88,9 @@ if(!fs.existsSync(manifestPath)) throw new Error('AndroidManifest.xml was not fo
 let manifest=fs.readFileSync(manifestPath,'utf8');
 const overlayPermission='<uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />';
 if(!manifest.includes(overlayPermission)){
-  const manifestRoot=manifest.match(/<manifest\\b[^>]*>/)?.[0];
+  const manifestRoot=manifest.match(/<manifest\b[^>]*>/)?.[0];
   if(!manifestRoot) throw new Error('Android manifest root element is missing.');
-  manifest=manifest.replace(manifestRoot,manifestRoot+'\\n    '+overlayPermission);
+  manifest=manifest.replace(manifestRoot,manifestRoot+'\n    '+overlayPermission);
   fs.writeFileSync(manifestPath,manifest,'utf8');
 }
 if(!manifest.includes(overlayPermission)) throw new Error('Android overlay protection permission was not installed.');
