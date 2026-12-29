@@ -135,7 +135,7 @@ export async function setSensitiveSurfaceProtection(surfaceId:string,active:bool
   return applyProtection(preferredEnabled||sensitiveSurfaces.size>0);
 }
 
-hoviyatSupabase.auth.onAuthStateChange((_event,session)=>{
+hoviyatSupabase.auth.onAuthStateChange((_event:string,session:{user?:unknown}|null):void=>{
   if(!session?.user) {
     preferredEnabled=false;
     sensitiveSurfaces.clear();
