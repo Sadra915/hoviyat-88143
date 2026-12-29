@@ -24,6 +24,11 @@ supabase.auth.onAuthStateChange((_event, session) => {
   }
 });
 
+function samePublicIdentityKey(left, right) {
+  if(!left||!right) return false;
+  return ['kty','crv','x','y'].every(field=>left[field]===right[field]);
+}
+
 function emitSecretChatError(operation, error) {
   try {
     window.dispatchEvent(new CustomEvent("hoviyat:secret-chat-error", {
@@ -41,11 +46,11 @@ export async function ensureMyPublicKeyPublished() {
   const { data, error } = await supabase.from("profiles").select("secret_pubkey").eq("id", uid).maybeSingle();
   if (error) throw error;
   const already = data?.secret_pubkey;
-  if (already && JSON.stringify(already) === JSON.stringify(pub)) return;
+  if (already && samePublicIdentityKey(already,pub)) return;
   // Use the one-time server publication RPC and never ignore its error.
   const { data: published, error: publishError } = await supabase.rpc("publish_secret_public_key", { p_pubkey: pub });
   if (publishError) throw publishError;
-  if (!published || JSON.stringify(published) !== JSON.stringify(pub)) throw new Error("HOVIYAT_SECRET_PUBLIC_KEY_PUBLISH_FAILED");
+  if (!samePublicIdentityKey(published,pub)) throw new Error("HOVIYAT_SECRET_PUBLIC_KEY_PUBLISH_FAILED");
 }
 
 /** کلید عمومی طرف مقابل رو می‌گیره؛ اگه هنوز گفتگوی مخفی رو باز نکرده باشه، null برمی‌گردونه */
