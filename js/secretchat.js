@@ -196,7 +196,7 @@ export async function getOtherSecretFingerprint(otherUid) {
 }
 
 function peerFingerprintStorageKey(myUid, otherUid) {
-  return "hoviyat-secret-peer-fp-v1:" + myUid + ":" + otherUid;
+  return "hoviyat-secret-peer-fp-v2:" + myUid + ":" + otherUid;
 }
 
 export async function checkOtherKeyChange(otherUid, observedFingerprint = null) {
