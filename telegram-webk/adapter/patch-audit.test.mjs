@@ -415,6 +415,7 @@ assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMedia
 const deviceSecurityAdapter=read('src/hoviyat/deviceSecurity.ts');
 assert.ok(deviceSecurityAdapter.includes("registerPlugin<HoviyatSecurityPlugin>('HoviyatSecurity')")&&deviceSecurityAdapter.includes('WindowManager.LayoutParams.FLAG_SECURE')===false,'web adapter must call the registered native plugin and must not pretend Android implementation runs in browser code');
 assert.ok(deviceSecurityAdapter.includes("from('security_settings')")&&deviceSecurityAdapter.includes("'screenshot_shield'")&&deviceSecurityAdapter.includes('setSensitiveSurfaceProtection'),'screenshot protection must persist per account and support forced sensitive-surface protection');
+assert.ok(deviceSecurityAdapter.includes('let protectionApplyQueue=Promise.resolve()')&&deviceSecurityAdapter.includes('applyProtectionSerial'),'native screenshot policy transitions must be serialized to avoid a late disable racing a forced Secret Chat shield');
 const screenshotPatcher=repoRead('scripts/patch-telegram-web-k.mjs');
 assert.ok(screenshotPatcher.includes('openHoviyatMiniApps')&&screenshotPatcher.includes('محافظت از تصویر صفحه')&&screenshotPatcher.includes("import('../../../hoviyat/deviceSecurity')"),'Web K settings must retain Mini Apps and expose the persisted screenshot shield');
 assert.ok(screenshotPatcher.includes("@capacitor/core'] = '6.1.2'"),'Web K must pin Capacitor Core for the native security bridge');
