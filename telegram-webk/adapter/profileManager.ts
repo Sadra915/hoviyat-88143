@@ -166,7 +166,15 @@ export class HoviyatProfileManager {
   }
 
   private normalizePeerId(value:unknown):number {
-    if(typeof value==='number'&&Number.isSafeInteger(value)&&value!==0) return value;
+    if(typeof value==='number') {
+      if(Number.isSafeInteger(value)&&value!==0) return value;
+      const reason=Number.isNaN(value)?'nan'
+        :!Number.isFinite(value)?'non-finite'
+        :!Number.isInteger(value)?'non-integer'
+        :value===0?'zero'
+        :'outside-safe-integer-range';
+      throw new Error('HOVIYAT_INVALID_PROFILE_PEER:number:'+String(value)+':'+reason);
+    }
     if(typeof value==='string') {
       const normalized=value.trim();
       // Web K's native PeerId is a branded string: "u42" for users and
