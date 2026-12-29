@@ -412,6 +412,12 @@ assert.ok(scheduledMediaMigration.includes('private.hoviyat_storage_media_owned'
 assert.ok(scheduledMediaMigration.includes('v_job.message_type')&&scheduledMediaMigration.includes('v_job.media_url')&&scheduledMediaMigration.includes('private.hoviyat_expired_media_queue'),'scheduled delivery must send the stored media type/URI and queue cancelled uploads for private Storage cleanup');
 
 
+const deviceSecurityAdapter=read('src/hoviyat/deviceSecurity.ts');
+assert.ok(deviceSecurityAdapter.includes("registerPlugin<HoviyatSecurityPlugin>('HoviyatSecurity')")&&deviceSecurityAdapter.includes('WindowManager.LayoutParams.FLAG_SECURE')===false,'web adapter must call the registered native plugin and must not pretend Android implementation runs in browser code');
+assert.ok(deviceSecurityAdapter.includes("from('security_settings')")&&deviceSecurityAdapter.includes("'screenshot_shield'")&&deviceSecurityAdapter.includes('setSensitiveSurfaceProtection'),'screenshot protection must persist per account and support forced sensitive-surface protection');
+const screenshotPatcher=repoRead('scripts/patch-telegram-web-k.mjs');
+assert.ok(screenshotPatcher.includes('openHoviyatMiniApps')&&screenshotPatcher.includes('محافظت از تصویر صفحه')&&screenshotPatcher.includes("import('../../../hoviyat/deviceSecurity')"),'Web K settings must retain Mini Apps and expose the persisted screenshot shield');
+assert.ok(screenshotPatcher.includes("@capacitor/core'] = '6.1.2'"),'Web K must pin Capacitor Core for the native security bridge');
 const profileAdapter=read('src/hoviyat/profileManager.ts');
 const managerBridge=read('src/hoviyat/managerBridge.ts');
 assert.ok(managerBridge.includes('HOVIYAT_MANAGER_NETWORK_UNAVAILABLE')&&managerBridge.includes('hoviyat:manager-network-error'),'failed manager network requests must report the exact manager and method instead of a generic Promise TypeError');
