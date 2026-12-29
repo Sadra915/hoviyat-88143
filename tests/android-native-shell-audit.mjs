@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const script=fs.readFileSync(new URL('../scripts/patch-android-native-shell.mjs',import.meta.url),'utf8');
 for(const token of [
@@ -15,4 +16,25 @@ for(const token of [
   'SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN',
   'SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION'
 ]) assert.ok(script.includes(token),'Native immersive shell missing '+token);
+const javaRoot=path.resolve('android/app/src/main/java');
+function walk(dir){
+  const files=[];
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const full=path.join(dir,entry.name);
+    if(entry.isDirectory()) files.push(...walk(full));
+    else files.push(full);
+  }
+  return files;
+}
+const mainActivityPath=walk(javaRoot).find(file=>path.basename(file)==='MainActivity.java');
+assert.ok(mainActivityPath,'Generated Capacitor MainActivity must exist before native shell audit.');
+const pluginPath=path.join(path.dirname(mainActivityPath),'HoviyatSecurityPlugin.java');
+assert.ok(fs.existsSync(pluginPath),'HOVIYAT native screenshot protection plugin source must be generated.');
+const mainActivity=fs.readFileSync(mainActivityPath,'utf8');
+const plugin=fs.readFileSync(pluginPath,'utf8');
+assert.ok(mainActivity.includes('registerPlugin(HoviyatSecurityPlugin.class)'),'MainActivity must register HoviyatSecurityPlugin before the Capacitor bridge starts.');
+assert.ok(plugin.includes('@CapacitorPlugin(name = "HoviyatSecurity")'),'native security plugin must be discoverable by Capacitor.');
+assert.ok(plugin.includes('WindowManager.LayoutParams.FLAG_SECURE')&&plugin.includes('window.addFlags(secureFlag)')&&plugin.includes('window.clearFlags(secureFlag)'),'native screenshot setting must actually toggle Android FLAG_SECURE.');
+assert.ok(plugin.includes('result.put("nativeProtected", true)')&&plugin.includes('result.put("enabled", active)'),'native bridge must confirm the system flag rather than trusting a UI toggle.');
+
 console.log('ANDROID NATIVE IMMERSIVE SHELL AUDIT PASS');
