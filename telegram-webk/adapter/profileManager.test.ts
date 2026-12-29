@@ -185,10 +185,10 @@ describe('HOVIYAT native profile manager bridge',()=>{
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid peer ids rather than returning an unrelated profile',async()=>{
+  it('rejects malformed peer ids rather than returning an unrelated profile',async()=>{
     const {manager,rpc}=makeBackend();
-    await expect(manager.getProfileByPeerId(0)).rejects.toThrow('HOVIYAT_INVALID_PROFILE_PEER');
     await expect(manager.getProfileByPeerId('not-a-peer')).rejects.toThrow('HOVIYAT_INVALID_PROFILE_PEER');
+    await expect(manager.getProfileByPeerId(Number.NaN)).rejects.toThrow('HOVIYAT_INVALID_PROFILE_PEER:number:NaN:nan');
     expect(rpc).not.toHaveBeenCalled();
   });
 });
