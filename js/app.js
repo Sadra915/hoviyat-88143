@@ -2323,7 +2323,8 @@ $("#autoDeleteSelect").addEventListener("change", async e => {
 
 /* ---- حالت ضد اسکرین‌شات: هنگام ترک اپ محو کن (best-effort، نه واقعاً ضد اسکرین‌شات) ---- */
 document.addEventListener("visibilitychange", () => {
-  if (!cachedSecuritySettings?.screenshot_shield) return;
+  const protect = !!cachedSecuritySettings?.screenshot_shield || security.hasSensitiveSurfaceProtection();
+  if (!protect) return;
   document.body.classList.toggle("screenshot-shield-active", document.hidden);
 });
 
