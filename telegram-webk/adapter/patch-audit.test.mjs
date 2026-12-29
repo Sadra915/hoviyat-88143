@@ -424,7 +424,7 @@ assert.ok(!fullProfileRpcMigration.includes("'email'")&&!fullProfileRpcMigration
 const miniAppPatcher=repoRead('scripts/patch-telegram-web-k.mjs');
 const miniAppUi=read('src/hoviyat/miniAppsUi.ts');
 const miniAppBridge=repoRead('supabase/functions/hoviyat-miniapp-bridge/index.ts');
-const miniAppRestoreMigration=repoRead('supabase/migrations/20261229173000_restore_hoviyat_first_party_mini_apps.sql');
+const miniAppRestoreMigration=repoRead('supabase/migrations/20261229173700_restore_hoviyat_first_party_mini_apps.sql');
 const miniAppHistoryMigration=repoRead('supabase/migrations/20261229172226_retire_hoviyat_first_party_mini_apps.sql');
 assert.ok(miniAppPatcher.includes('openHoviyatMiniApps')&&miniAppPatcher.includes('HOVIYAT.MiniApps'),'the HOVIYAT Mini App launcher must be injected into Settings on every Original Web K build');
 assert.ok(miniAppUi.includes("rpc('get_hoviyat_mini_apps'")&&miniAppUi.includes("rpc('launch_hoviyat_mini_app'")&&miniAppUi.includes('HOVIYAT_MINIAPP_INIT'),'the Mini App catalogue, launch session and host bridge must be present in the frontend adapter');
