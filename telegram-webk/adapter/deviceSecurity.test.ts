@@ -85,6 +85,7 @@ describe('HOVIYAT device screenshot protection',()=>{
 
   it('fails closed during initialization when the stored preference cannot be loaded',async()=>{
     mocks.state.platform='android';
+    mocks.getUser.mockRejectedValueOnce(new Error('offline'));
     const state=await initializeDeviceSecurity();
     expect(state.enabled).toBe(true);
     expect(mocks.nativeSet).toHaveBeenCalledWith({enabled:true});
