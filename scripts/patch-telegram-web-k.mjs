@@ -818,7 +818,7 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
 
   const sessionsEnd = [
     '          middleware: tab.middlewareHelper.get()',
-    '        });'
+    '        });',
     '',
     '        const setBlockedCount = (count: number) => {'
   ].join('\n');
