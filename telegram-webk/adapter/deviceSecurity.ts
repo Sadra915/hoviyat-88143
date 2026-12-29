@@ -48,6 +48,14 @@ function ensureBrowserFallbackListeners():void {
   window.addEventListener('pageshow',updateBrowserFallback);
 }
 
+let protectionApplyQueue=Promise.resolve();
+
+function applyProtectionSerial(enabled:boolean):Promise<NativeProtectionResult> {
+  const pending=protectionApplyQueue.then(()=>applyProtection(enabled));
+  protectionApplyQueue=pending.then(()=>undefined,()=>undefined);
+  return pending;
+}
+
 async function applyProtection(enabled:boolean):Promise<NativeProtectionResult> {
   const platform=Capacitor.getPlatform();
   if(platform==='android') {
@@ -81,7 +89,7 @@ export async function getScreenshotShieldState():Promise<ScreenshotState> {
     .select('screenshot_shield').eq('uid',uid).maybeSingle();
   if(error) throw error;
   preferredEnabled=Boolean(data?.screenshot_shield);
-  const applied=await applyProtection(preferredEnabled||sensitiveSurfaces.size>0);
+  const applied=await applyProtectionSerial(preferredEnabled||sensitiveSurfaces.size>0);
   return {enabled:preferredEnabled,nativeProtected:applied.nativeProtected};
 }
 
@@ -96,7 +104,7 @@ export async function initializeDeviceSecurity():Promise<ScreenshotState> {
     preferredEnabled=true;
     const message=error instanceof Error?error.message:String(error);
     try {
-      const applied=await applyProtection(true);
+      const applied=await applyProtectionSerial(true);
       return {enabled:true,nativeProtected:applied.nativeProtected,warning:message};
     } catch {
       browserFallbackEnabled=true;
@@ -118,7 +126,7 @@ export async function setScreenshotShield(enabled:boolean):Promise<ScreenshotSta
   const {error:saveError}=await hoviyatSupabase.from('security_settings')
     .upsert({uid,screenshot_shield:enabled},{onConflict:'uid'});
   if(saveError) {
-    try { await applyProtection(previous||sensitiveSurfaces.size>0); } catch { /* retain the strictest available fallback */ }
+    try { await applyProtectionSerial(previous||sensitiveSurfaces.size>0); } catch { /* retain the strictest available fallback */ }
     throw saveError;
   }
   preferredEnabled=enabled;
@@ -132,13 +140,13 @@ export async function setSensitiveSurfaceProtection(surfaceId:string,active:bool
   }
   if(active) sensitiveSurfaces.add(surfaceId);
   else sensitiveSurfaces.delete(surfaceId);
-  return applyProtection(preferredEnabled||sensitiveSurfaces.size>0);
+  return applyProtectionSerial(preferredEnabled||sensitiveSurfaces.size>0);
 }
 
 hoviyatSupabase.auth.onAuthStateChange((_event:string,session:{user?:unknown}|null):void=>{
   if(!session?.user) {
     preferredEnabled=false;
     sensitiveSurfaces.clear();
-    void applyProtection(false).catch((_error:unknown):void=>undefined);
+    void applyProtectionSerial(false).catch((_error:unknown):void=>undefined);
   }
 });
