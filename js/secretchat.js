@@ -146,12 +146,20 @@ export function watchSecretMessages(secretChatId, aesKey, callback, onError = nu
   return () => { stopped = true; supabase.removeChannel(channel); };
 }
 
-export async function sendSecretText(secretChatId, aesKey, text) {
+export async function sendSecretText(secretChatId, aesKey, text, peer = null) {
   await assertActionAllowed('secret_chat');
-  const body = text.trim().slice(0, 2000);
+  const body = String(text || "").trim().slice(0, 2000);
   if (!body) return;
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error("جلسه کاربر آماده نیست.");
+  if (!peer?.otherUid || !peer?.fingerprint) {
+    throw new Error("HOVIYAT_SECRET_FINGERPRINT_REQUIRED");
+  }
+  const currentFingerprint = await getOtherSecretFingerprint(peer.otherUid);
+  const storedFingerprint = localStorage.getItem(peerFingerprintStorageKey(uid, peer.otherUid));
+  if (!currentFingerprint || currentFingerprint !== peer.fingerprint || storedFingerprint !== currentFingerprint) {
+    throw new Error("HOVIYAT_SECRET_PEER_KEY_NOT_TRUSTED");
+  }
   const { ciphertext, iv, cryptoVersion, salt } = await encryptText(aesKey, body, { chatId: secretChatId, senderId: uid });
   const { error } = await supabase.rpc("send_secret_message", {
     p_secret_chat_id: secretChatId, p_ciphertext: ciphertext, p_iv: iv, p_crypto_version: cryptoVersion, p_salt: salt,
