@@ -419,9 +419,10 @@ assert.ok(managerBridge.includes('HOVIYAT_MANAGER_NETWORK_UNAVAILABLE')&&manager
 assert.ok(bridge.includes("'getProfileByPeerId'")&&profileAdapter.includes('async getProfileByPeerId('),'native appProfileManager.getProfileByPeerId must be allowlisted and implemented in HOVIYAT');
 assert.ok(profileAdapter.includes("rpc('get_hoviyat_user_profile_full'")&&profileAdapter.includes('common_chats_count')&&profileAdapter.includes('this.fullProfiles.set(id,result)'),'user full profiles must use the privacy-aware server RPC and cache the authorized shared-chat result rather than reading the profiles table directly');
 assert.ok(profileAdapter.includes('if(id===0) return undefined;')&&profileAdapter.includes("if(id===0) return 0;"),'the Telegram Web K NULL_PEER_ID sentinel must be treated as absence and never queried as HOVIYAT user 0');
-const profileNullGuard=miniAppPatcher.includes("treat the Web K NULL_PEER_ID sentinel as absence before requesting profiles or photos")
-  && miniAppPatcher.includes('if(!peerId) return undefined;')
-  && miniAppPatcher.includes('if(!peerId) return Promise.resolve(undefined);');
+const profilePatchSource=repoRead('scripts/patch-telegram-web-k.mjs');
+const profileNullGuard=profilePatchSource.includes("treat the Web K NULL_PEER_ID sentinel as absence before requesting profiles or photos")
+  && profilePatchSource.includes('if(!peerId) return undefined;')
+  && profilePatchSource.includes('if(!peerId) return Promise.resolve(undefined);');
 assert.ok(profileNullGuard,'native full profile, photo and refresh methods must short-circuit NULL_PEER_ID before a HOVIYAT RPC is dispatched');
 assert.ok(bridge.includes("'getCachedProfileByPeerId'")&&profileAdapter.includes('HOVIYAT_PROFILE_NETWORK_UNAVAILABLE'),'cached full-profile lookup must be exposed and transient profile network failures must use a bounded, diagnosable retry');
 const fullProfileRpcMigration=repoRead('supabase/migrations/20261228154500_hoviyat_user_full_profile_rpc.sql');
