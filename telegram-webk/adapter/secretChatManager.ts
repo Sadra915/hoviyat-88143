@@ -264,24 +264,29 @@ export function watchMySecretChats(callback:(items:SecretChatListItem[])=>void,o
 export function watchSecretMessages(secretChatId:string,sharedSecret:Uint8Array,callback:(messages:SecretMessage[])=>void,onError:(error:unknown)=>void=()=>undefined):()=>void {
   let stopped=false;
   let running=false;
+  let pending=false;
   const refresh=async()=>{
-    if(stopped||running) return;
+    if(stopped) return;
+    if(running){pending=true;return;}
     running=true;
     try {
-      const {data,error}=await hoviyatSupabase.from('secret_chat_messages')
-        .select('id,sender_id,ciphertext,iv,crypto_version,salt,created_at')
-        .eq('secret_chat_id',secretChatId).order('created_at',{ascending:true}).limit(500);
-      if(error) throw error;
-      const messages:SecretMessage[]=[];
-      for(const row of data||[]) {
-        try {
-          const body=await decryptMessage(sharedSecret,row,secretChatId);
-          messages.push({id:String(row.id),senderId:String(row.sender_id),body,createdAt:String(row.created_at)});
-        } catch {
-          messages.push({id:String(row.id),senderId:String(row.sender_id),body:'این پیام قابل رمزگشایی نیست.',createdAt:String(row.created_at),broken:true});
+      do {
+        pending=false;
+        const {data,error}=await hoviyatSupabase.from('secret_chat_messages')
+          .select('id,sender_id,ciphertext,iv,crypto_version,salt,created_at')
+          .eq('secret_chat_id',secretChatId).order('created_at',{ascending:true}).limit(500);
+        if(error) throw error;
+        const messages:SecretMessage[]=[];
+        for(const row of data||[]) {
+          try {
+            const body=await decryptMessage(sharedSecret,row,secretChatId);
+            messages.push({id:String(row.id),senderId:String(row.sender_id),body,createdAt:String(row.created_at)});
+          } catch {
+            messages.push({id:String(row.id),senderId:String(row.sender_id),body:'این پیام با کلید فعلی قابل رمزگشایی نیست.',createdAt:String(row.created_at),broken:true});
+          }
         }
-      }
-      if(!stopped) callback(messages);
+        if(!stopped) callback(messages);
+      } while(pending&&!stopped);
     } catch(error) {
       if(!stopped) onError(error);
     } finally {running=false;}
@@ -292,6 +297,7 @@ export function watchSecretMessages(secretChatId:string,sharedSecret:Uint8Array,
     .subscribe();
   return ()=>{stopped=true;void hoviyatSupabase.removeChannel(channel);};
 }
+
 export async function sendSecretChatText(secretChatId:string,sharedSecret:Uint8Array,peer:SecretChatPeer,text:string):Promise<void> {
   const body=String(text||'').trim().slice(0,2000);
   if(!body) return;
