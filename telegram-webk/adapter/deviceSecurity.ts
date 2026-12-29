@@ -122,7 +122,7 @@ export async function setScreenshotShield(enabled:boolean):Promise<ScreenshotSta
     .select('screenshot_shield').eq('uid',uid).maybeSingle();
   if(readError) throw readError;
   const previous=Boolean(previousRow?.screenshot_shield);
-  const applied=await applyProtection(enabled||sensitiveSurfaces.size>0);
+  const applied=await applyProtectionSerial(enabled||sensitiveSurfaces.size>0);
   const {error:saveError}=await hoviyatSupabase.from('security_settings')
     .upsert({uid,screenshot_shield:enabled},{onConflict:'uid'});
   if(saveError) {
