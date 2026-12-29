@@ -2,9 +2,15 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {webcrypto} from 'node:crypto';
 
-globalThis.crypto=globalThis.crypto||webcrypto;
-globalThis.btoa=globalThis.btoa||((value)=>Buffer.from(value,'binary').toString('base64'));
-globalThis.atob=globalThis.atob||((value)=>Buffer.from(value,'base64').toString('binary'));
+if(typeof globalThis.crypto?.subtle!=='object') {
+  Object.defineProperty(globalThis,'crypto',{value:webcrypto,configurable:true});
+}
+if(typeof globalThis.btoa!=='function') {
+  Object.defineProperty(globalThis,'btoa',{value:value=>Buffer.from(value,'binary').toString('base64'),configurable:true});
+}
+if(typeof globalThis.atob!=='function') {
+  Object.defineProperty(globalThis,'atob',{value:value=>Buffer.from(value,'base64').toString('binary'),configurable:true});
+}
 
 const source=await readFile(new URL('../js/secret-crypto.js',import.meta.url),'utf8');
 const moduleUrl='data:text/javascript;base64,'+Buffer.from(source,'utf8').toString('base64');
