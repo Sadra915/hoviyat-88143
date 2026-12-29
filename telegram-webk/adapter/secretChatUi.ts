@@ -1,5 +1,6 @@
 import {Capacitor} from '@capacitor/core';
 import {setSensitiveSurfaceProtection} from './deviceSecurity';
+import {hoviyatSupabase} from './supabaseClient';
 import {
   checkSecretChatPeerTrust,
   deleteSecretChat,
@@ -29,6 +30,11 @@ let activeChat:ActiveSecretChat|null=null;
 let stopChatList:(()=>void)|null=null;
 let priorBodyOverflow='';
 let sensitiveSurfaceActive=false;
+
+// A sensitive overlay must not survive sign-out or an account switch.
+hoviyatSupabase.auth.onAuthStateChange((_event,session)=>{
+  if(!session?.user&&activeRoot) void closeCenter();
+});
 
 const styles=`
 .hoviyat-secret-overlay{position:fixed;inset:0;z-index:2147483646;background:rgba(9,12,18,.74);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:0;direction:rtl;color:#f7f8fb;font-family:inherit}
