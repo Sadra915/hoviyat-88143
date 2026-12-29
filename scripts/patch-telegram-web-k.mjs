@@ -29,6 +29,7 @@ patch('package.json', 'Supabase JS dependency', (source) => {
   const pkg = JSON.parse(source);
   pkg.dependencies = pkg.dependencies || {};
   pkg.dependencies['@supabase/supabase-js'] = '2.121.0';
+  pkg.dependencies['@capacitor/core'] = '6.1.2';
   return JSON.stringify(pkg, null, 2) + '\n';
 });
 
@@ -774,7 +775,37 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   );
   source = source.replace(
     "const [passkeysHidden, setPasskeysHidden] = createSignal(false);",
-    "const [passkeysHidden, setPasskeysHidden] = createSignal(import.meta.env.VITE_HOVIYAT_MODE === 'true');"
+    [
+      "const [passkeysHidden, setPasskeysHidden] = createSignal(import.meta.env.VITE_HOVIYAT_MODE === 'true');",
+      "const screenshotShieldSignal = createSignal(false);",
+      "const [screenshotShieldSubtitle, setScreenshotShieldSubtitle] = createSignal<JSX.Element>('در حال بررسی وضعیت محافظت…');",
+      "let screenshotShieldSaving = false;",
+      "const updateHoviyatScreenshotShield = async(enabled: boolean) => {",
+      "  if(screenshotShieldSaving) return;",
+      "  screenshotShieldSaving = true;",
+      "  try {",
+      "    const {setScreenshotShield} = await import('../../../hoviyat/deviceSecurity');",
+      "    const state = await setScreenshotShield(enabled);",
+      "    screenshotShieldSignal[1](state.enabled);",
+      "    setScreenshotShieldSubtitle(state.nativeProtected ? 'محافظت سطح اندروید فعال است؛ اسکرین‌شات و ضبط صفحه مسدود می‌شوند.' : 'وب: فقط پوشاندن صفحه هنگام خروج؛ جلوگیری از عکس‌برداری تضمین نمی‌شود.');",
+      "  } catch(error) {",
+      "    screenshotShieldSignal[1](!enabled);",
+      "    toastError(error as unknown as ApiError, 'HOVIYAT screenshot shield save error');",
+      "  } finally { screenshotShieldSaving = false; }",
+      "};",
+      "const loadHoviyatScreenshotShield = async() => {",
+      "  try {",
+      "    const {getScreenshotShieldState} = await import('../../../hoviyat/deviceSecurity');",
+      "    const state = await getScreenshotShieldState();",
+      "    screenshotShieldSignal[1](state.enabled);",
+      "    setScreenshotShieldSubtitle(state.nativeProtected ? 'محافظت سطح سیستم عامل فعال است.' : 'وب: فقط پوشاندن صفحه در پس‌زمینه؛ جلوگیری قطعی از عکس‌برداری ممکن نیست.');",
+      "  } catch(error) {",
+      "    screenshotShieldSignal[1](true);",
+      "    setScreenshotShieldSubtitle('وضعیت تنظیمات دریافت نشد؛ محافظت هنگام راه‌اندازی به‌صورت fail-closed اعمال شده است.');",
+      "    toastError(error as unknown as ApiError, 'HOVIYAT screenshot shield load error');",
+      "  }",
+      "};"
+    ].join('\n')
   );
 
   const websitesCall = "        promises.push(updateActiveWebsites(p.webAuthorizations));";
@@ -785,9 +816,22 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   if(!source.includes(passkeysCall)) throw new Error('Passkey list request anchor changed upstream.');
   source = source.replace(passkeysCall, "        if(!isHoviyatMode) updatePasskeys();");
 
+  const sessionsEnd = [
+    '          middleware: tab.middlewareHelper.get()'
+    '        });'
+    '',
+    '        const setBlockedCount = (count: number) => {'
+  ].join('\n');
+  if(!source.includes(sessionsEnd)) throw new Error('Security settings sessions render end anchor changed upstream.');
+  source = source.replace(sessionsEnd, sessionsEnd.replace('        const setBlockedCount', '        if(isHoviyatMode) void loadHoviyatScreenshotShield();\n\n        const setBlockedCount'));
+
   const passwordCall = "        tab.managers.passwordManager.getState().then(applyPasswordState);";
   if(!source.includes(passwordCall)) throw new Error('Telegram 2FA password state request anchor changed upstream.');
   source = source.replace(passwordCall, "        if(!isHoviyatMode) tab.managers.passwordManager.getState().then(applyPasswordState);");
+
+  const passkeyRow = "                <Row.Icon icon=\"faceid_filled\" />\n                <Row.Title>{i18n('Privacy.Passkeys')}</Row.Title>\n                <Row.Subtitle>{passkeysSubtitle()}</Row.Subtitle>\n              </Row>";
+  if(!source.includes(passkeyRow)) throw new Error('Passkey row insertion anchor changed upstream.');
+  source = source.replace(passkeyRow, passkeyRow + '\n' + "              <Show when={isHoviyatMode}>\n                <Row>\n                  <Row.CheckboxFieldToggle>\n                    <CheckboxFieldTsx signal={screenshotShieldSignal} toggle onChange={updateHoviyatScreenshotShield} />\n                  </Row.CheckboxFieldToggle>\n                  <Row.Title>محافظت از تصویر صفحه</Row.Title>\n                  <Row.Subtitle>{screenshotShieldSubtitle()}</Row.Subtitle>\n                </Row>\n              </Show>");
 
   const twoFactorRow = "              <Row clickable={() => {\n                if(twoFactorFrozen()) return;";
   if(!source.includes(twoFactorRow)) throw new Error('Two-factor row anchor changed upstream.');
