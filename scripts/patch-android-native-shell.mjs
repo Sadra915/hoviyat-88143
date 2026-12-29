@@ -20,6 +20,69 @@ let source=fs.readFileSync(mainActivityPath,'utf8');
 const packageLine=source.match(/^package\s+([A-Za-z0-9_.]+);/m)?.[0];
 if(!packageLine) throw new Error('MainActivity package declaration missing.');
 
+const packageName=source.match(/^package\\s+([A-Za-z0-9_.]+);/m)?.[1];
+if(!packageName) throw new Error('MainActivity package name is invalid.');
+const securityPluginPath=path.join(path.dirname(mainActivityPath),'HoviyatSecurityPlugin.java');
+const securityPluginSource=[
+  'package '+packageName+';',
+  '',
+  'import android.app.Activity;',
+  'import android.view.Window;',
+  'import android.view.WindowManager;',
+  'import com.getcapacitor.JSObject;',
+  'import com.getcapacitor.Plugin;',
+  'import com.getcapacitor.PluginCall;',
+  'import com.getcapacitor.PluginMethod;',
+  'import com.getcapacitor.annotation.CapacitorPlugin;',
+  '',
+  '@CapacitorPlugin(name = "HoviyatSecurity")',
+  'public class HoviyatSecurityPlugin extends Plugin {',
+  '    @PluginMethod',
+  '    public void setScreenshotProtection(PluginCall call) {',
+  '        Boolean enabled = call.getBoolean("enabled");',
+  '        if (enabled == null) {',
+  '            call.reject("enabled must be a boolean.");',
+  '            return;',
+  '        }',
+  '        Activity activity = getActivity();',
+  '        if (activity == null) {',
+  '            call.reject("HOVIYAT_ACTIVITY_UNAVAILABLE");',
+  '            return;',
+  '        }',
+  '        activity.runOnUiThread(() -> {',
+  '            Window window = activity.getWindow();',
+  '            int secureFlag = WindowManager.LayoutParams.FLAG_SECURE;',
+  '            if (enabled) window.addFlags(secureFlag);',
+  '            else window.clearFlags(secureFlag);',
+  '            boolean active = (window.getAttributes().flags & secureFlag) != 0;',
+  '            JSObject result = new JSObject();',
+  '            result.put("enabled", active);',
+  '            result.put("nativeProtected", true);',
+  '            call.resolve(result);',
+  '        });',
+  '    }',
+  '',
+  '    @PluginMethod',
+  '    public void getScreenshotProtection(PluginCall call) {',
+  '        Activity activity = getActivity();',
+  '        if (activity == null) {',
+  '            call.reject("HOVIYAT_ACTIVITY_UNAVAILABLE");',
+  '            return;',
+  '        }',
+  '        activity.runOnUiThread(() -> {',
+  '            int secureFlag = WindowManager.LayoutParams.FLAG_SECURE;',
+  '            boolean active = (activity.getWindow().getAttributes().flags & secureFlag) != 0;',
+  '            JSObject result = new JSObject();',
+  '            result.put("enabled", active);',
+  '            result.put("nativeProtected", true);',
+  '            call.resolve(result);',
+  '        });',
+  '    }',
+  '}',
+  ''
+].join('\\n');
+fs.writeFileSync(securityPluginPath,securityPluginSource,'utf8');
+
 const imports=[
   'import android.graphics.Color;',
   'import android.os.Build;',
@@ -37,6 +100,15 @@ for(const line of imports){
 
 const onCreateMarker='super.onCreate(savedInstanceState);';
 if(!source.includes(onCreateMarker)) throw new Error('MainActivity onCreate anchor missing.');
+const securityRegistration='registerPlugin(HoviyatSecurityPlugin.class);';
+if(!source.includes(securityRegistration)){
+  const contactsRegistration='registerPlugin(HoviyatContactsPlugin.class);';
+  if(source.includes(contactsRegistration)){
+    source=source.replace(contactsRegistration,contactsRegistration+'\\n        '+securityRegistration);
+  } else {
+    source=source.replace(onCreateMarker,securityRegistration+'\\n        '+onCreateMarker);
+  }
+}
 if(!source.includes('applyHoviyatImmersiveMode();')){
   source=source.replace(onCreateMarker,onCreateMarker+'\n        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);\n        applyHoviyatImmersiveMode();');
 }
@@ -96,5 +168,17 @@ for(const token of [
 ]){
   if(!source.includes(token)) throw new Error('Immersive Android shell missing '+token);
 }
+for(const token of [
+  '@CapacitorPlugin(name = "HoviyatSecurity")',
+  'WindowManager.LayoutParams.FLAG_SECURE',
+  'setScreenshotProtection(PluginCall call)',
+  'getScreenshotProtection(PluginCall call)'
+]){
+  if(!securityPluginSource.includes(token)) throw new Error('HOVIYAT native screenshot protection plugin missing '+token);
+}
+if(!source.includes(securityRegistration)||!fs.existsSync(securityPluginPath)){
+  throw new Error('HOVIYAT native screenshot protection plugin was not registered.');
+}
+
 fs.writeFileSync(mainActivityPath,source,'utf8');
-console.log('HOVIYAT Android Activity now hides system bars with swipe-to-reveal and restores immersive mode on focus.');
+console.log('HOVIYAT Android Activity now enforces FLAG_SECURE through HoviyatSecurityPlugin and restores immersive mode on focus.');
