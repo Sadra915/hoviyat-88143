@@ -1327,6 +1327,7 @@ patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the origin
   return source.replace(marker, [
     marker,
     "  'HOVIYAT.StarsSent': 'استارز با موفقیت ارسال شد.',",
+    "  'HOVIYAT.MiniApps': 'مینی‌اپ‌های هویت',",
     "  'HOVIYAT.NewsCenter': 'اخبار و قابلیت‌های هویت',",
     "  'HOVIYAT.StarsTopupRequested': 'درخواست شارژ ثبت شد و پس از تأیید مدیریت به موجودی اضافه می‌شود.',",
     "  'HOVIYAT.GiftSent': 'هدیه با موفقیت ارسال شد.',",
