@@ -38,7 +38,7 @@ import { watchTyping } from "./typing.js";
 import * as security from "./security.js";
 import {
   ensureMyPublicKeyPublished, openSecretChatWith, watchMySecretChats, checkOtherKeyChange,
-  watchSecretMessages, sendSecretText, deleteSecretChat, runExpiredCleanup,
+  trustOtherSecretFingerprint, watchSecretMessages, sendSecretText, deleteSecretChat, runExpiredCleanup,
 } from "./secretchat.js";
 import * as callManager from "./call.js";
 import { initStories, loadNotifications, cleanupStories } from "./stories.js";
@@ -2453,38 +2453,58 @@ async function openSecretListView() {
 
 async function openSecretChatById(otherUid, otherInfoHint) {
   switchView("secretchat");
-  const { chat, aesKey } = await openSecretChatWith(otherUid);
-  const keyStatus = await checkOtherKeyChange(otherUid);
-  teardownSecretChat();
-  switchView("secretchat");
+  try {
+    const { chat, aesKey, peerFingerprint } = await openSecretChatWith(otherUid);
+    const keyStatus = await checkOtherKeyChange(otherUid, peerFingerprint);
+    if (!keyStatus.trusted) {
+      const changedText = keyStatus.changed
+        ? "اثر انگشت کلید این مخاطب نسبت به اتصال قبلی تغییر کرده است. تا زمانی که اثر انگشت جدید را از یک مسیر مستقل و قابل اعتماد با مخاطب تطبیق نداده‌ای، ادامه نده."
+        : "این اولین اتصال رمزنگاری‌شده به این مخاطب است. اثر انگشت زیر را از یک مسیر مستقل و قابل اعتماد با مخاطب تطبیق بده.";
+      const accepted = window.confirm(
+        changedText + "\n\nاثر انگشت فعلی:\n" + peerFingerprint +
+        (keyStatus.previous ? "\n\nاثر انگشت قبلی:\n" + keyStatus.previous : "") +
+        "\n\nفقط پس از تطبیق حضوری/مسیر امن دیگر، تأیید کن."
+      );
+      if (!accepted) {
+        switchView("secretlist");
+        return;
+      }
+      await trustOtherSecretFingerprint(otherUid, peerFingerprint);
+    }
+    teardownSecretChat();
+    switchView("secretchat");
 
-  let otherInfo = otherInfoHint;
-  if (!otherInfo || (!otherInfo.displayName && !otherInfo.username)) {
-    otherInfo = (await getUserDoc(otherUid)) || {};
-  }
-  secretOthersInfoCache[otherUid] = otherInfo;
+    let otherInfo = otherInfoHint;
+    if (!otherInfo || (!otherInfo.displayName && !otherInfo.username)) {
+      otherInfo = (await getUserDoc(otherUid)) || {};
+    }
+    secretOthersInfoCache[otherUid] = otherInfo;
 
-  currentSecretChat = { id: chat.id, otherUid, aesKey };
-  let lastMsgAt = chat.last_message_at;
-  const renderSecretHeader = () => {
-    $("#secretChatHeader").innerHTML = `
-      <button id="secretChatBackBtn" class="icon-btn">${icon("chevronLeft")}</button>
-      <div class="chat-header-info">
-        <strong>${icon("lock", { size: 15 })} ${escapeHtml(otherInfo.displayName || otherInfo.username || "کاربر")}</strong>
-        <div class="secret-expiry-hint">${secretCountdownText(lastMsgAt)}${keyStatus.changed ? ' · ⚠️ کلید امنیتی تغییر کرده' : ' · 🔐 E2E'}</div>
-      </div>`;
-    $("#secretChatBackBtn").onclick = () => openSecretListView();
-  };
-  renderSecretHeader();
-  if (secretCountdownTimer) clearInterval(secretCountdownTimer);
-  secretCountdownTimer = setInterval(renderSecretHeader, 30000);
-  $("#secretMessageInput").value = "";
-
-  unsubSecretMessages = watchSecretMessages(chat.id, aesKey, msgs => {
-    if (msgs.length) lastMsgAt = msgs[msgs.length - 1].createdAt;
-    renderSecretMessages($("#secretMessagesHolder"), msgs, auth.currentUser?.uid);
+    currentSecretChat = { id: chat.id, otherUid, aesKey, peerFingerprint };
+    let lastMsgAt = chat.last_message_at;
+    const renderSecretHeader = () => {
+      $("#secretChatHeader").innerHTML = `
+        <button id="secretChatBackBtn" class="icon-btn">${icon("chevronLeft")}</button>
+        <div class="chat-header-info">
+          <strong>${icon("lock", { size: 15 })} ${escapeHtml(otherInfo.displayName || otherInfo.username || "کاربر")}</strong>
+          <div class="secret-expiry-hint">${secretCountdownText(lastMsgAt)} · 🔐 اثر انگشت تأییدشده · رمزنگاری نسخه ۳ (بدون Double Ratchet)</div>
+        </div>`;
+      $("#secretChatBackBtn").onclick = () => openSecretListView();
+    };
     renderSecretHeader();
-  });
+    if (secretCountdownTimer) clearInterval(secretCountdownTimer);
+    secretCountdownTimer = setInterval(renderSecretHeader, 30000);
+    $("#secretMessageInput").value = "";
+
+    unsubSecretMessages = watchSecretMessages(chat.id, aesKey, msgs => {
+      if (msgs.length) lastMsgAt = msgs[msgs.length - 1].createdAt;
+      renderSecretMessages($("#secretMessagesHolder"), msgs, auth.currentUser?.uid);
+      renderSecretHeader();
+    }, error => toast("دریافت پیام مخفی ناموفق بود: " + (error?.message || "خطای شبکه"), "error"));
+  } catch (error) {
+    switchView("secretlist");
+    toast(error?.message || "باز کردن گفتگوی مخفی ناموفق بود.", "error");
+  }
 }
 
 $("#secretChatsBtn").addEventListener("click", () => openSecretListView());
@@ -2497,7 +2517,10 @@ $("#secretComposerForm").addEventListener("submit", async e => {
   if (!text.trim() || !currentSecretChat) return;
   input.value = "";
   try {
-    await sendSecretText(currentSecretChat.id, currentSecretChat.aesKey, text);
+    await sendSecretText(currentSecretChat.id, currentSecretChat.aesKey, text, {
+      otherUid: currentSecretChat.otherUid,
+      fingerprint: currentSecretChat.peerFingerprint
+    });
   } catch (err) {
     toast(friendlySendError(err), "error");
     input.value = text;
