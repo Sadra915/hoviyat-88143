@@ -46,6 +46,10 @@ export async function applyScreenshotShield(enabled) {
   return applyNativeScreenshotProtection(screenshotShieldPreference||sensitiveProtectionSurfaces.size>0);
 }
 
+export function hasSensitiveSurfaceProtection() {
+  return sensitiveProtectionSurfaces.size>0;
+}
+
 export async function setSensitiveSurfaceProtection(surfaceId,active) {
   if(typeof surfaceId!=='string'||!surfaceId.trim()||surfaceId.length>80||typeof active!=='boolean') {
     throw new Error('HOVIYAT_INVALID_SENSITIVE_SURFACE');
