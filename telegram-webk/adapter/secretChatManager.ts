@@ -21,7 +21,7 @@ export type SecretMessage = {
   createdAt:string;
   broken?:boolean;
 };
-type SecretChatRow = {
+export type SecretChatConversation = {
   id:string;
   user_a:string;
   user_b:string;
@@ -189,12 +189,12 @@ export async function trustSecretChatPeerKey(uid:string,peer:SecretChatPeer,expe
   if(fresh.id!==peer.id||fingerprint!==expectedFingerprint) throw new Error('HOVIYAT_SECRET_PEER_KEY_CHANGED');
   localStorage.setItem(fingerprintStorageKey(uid,peer.id),fingerprint);
 }
-export async function openSecretChatByPeer(peer:SecretChatPeer):Promise<{chat:SecretChatRow;sharedSecret:Uint8Array;peer:SecretChatPeer}> {
+export async function openSecretChatByPeer(peer:SecretChatPeer):Promise<{chat:SecretChatConversation;sharedSecret:Uint8Array;peer:SecretChatPeer}> {
   const uid=await getMySecretChatUserId();
   await publishMyPublicKey(uid);
   const {data,error}=await hoviyatSupabase.rpc('get_or_create_secret_chat',{p_other_uid:peer.id});
   if(error) throw error;
-  const chat=(Array.isArray(data)?data[0]:data) as SecretChatRow;
+  const chat=(Array.isArray(data)?data[0]:data) as SecretChatConversation;
   if(!chat?.id) throw new Error('HOVIYAT_SECRET_CHAT_CREATE_FAILED');
   const sharedSecret=await deriveSharedSecret(peer.publicKey,uid,peer.id);
   return {chat,sharedSecret,peer};
