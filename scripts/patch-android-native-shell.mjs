@@ -86,6 +86,7 @@ fs.writeFileSync(securityPluginPath,securityPluginSource,'utf8');
 const imports=[
   'import android.graphics.Color;',
   'import android.os.Build;',
+  'import android.os.Bundle;',
   'import android.view.View;',
   'import android.view.WindowInsets;',
   'import android.view.WindowInsetsController;',
@@ -99,19 +100,7 @@ for(const line of imports){
 }
 
 const onCreateMarker='super.onCreate(savedInstanceState);';
-if(!source.includes(onCreateMarker)) throw new Error('MainActivity onCreate anchor missing.');
 const securityRegistration='registerPlugin(HoviyatSecurityPlugin.class);';
-if(!source.includes(securityRegistration)){
-  const contactsRegistration='registerPlugin(HoviyatContactsPlugin.class);';
-  if(source.includes(contactsRegistration)){
-    source=source.replace(contactsRegistration,contactsRegistration+'\n        '+securityRegistration);
-  } else {
-    source=source.replace(onCreateMarker,securityRegistration+'\n        '+onCreateMarker);
-  }
-}
-if(!source.includes('applyHoviyatImmersiveMode();')){
-  source=source.replace(onCreateMarker,onCreateMarker+'\n        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);\n        applyHoviyatImmersiveMode();');
-}
 const nativeMethods=[
   '    private void applyHoviyatImmersiveMode() {',
   '        if (isFinishing() || isDestroyed()) return;',
@@ -159,6 +148,37 @@ if(classClose<0) throw new Error('MainActivity class closing brace missing.');
 if(!source.includes('private void applyHoviyatImmersiveMode()')){
   source=source.slice(0,classClose)+nativeMethods+'\n'+source.slice(classClose);
 }
+if(source.includes(onCreateMarker)){
+  // Existing custom MainActivity: register before BridgeActivity creates the bridge.
+  if(!source.includes(securityRegistration)){
+    source=source.replace(onCreateMarker,securityRegistration+'\n        '+onCreateMarker);
+  }
+  if(!source.includes('getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)')){
+    source=source.replace(onCreateMarker,onCreateMarker+'\n        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);');
+  }
+  if(!source.includes('applyHoviyatImmersiveMode();')){
+    source=source.replace(onCreateMarker,onCreateMarker+'\n        applyHoviyatImmersiveMode();');
+  }
+} else {
+  // Capacitor's default MainActivity is often an empty subclass; create its bootstrap.
+  const activityClose=source.lastIndexOf('}');
+  if(activityClose<0) throw new Error('MainActivity class closing brace missing.');
+  const bootstrap=[
+    '    @Override',
+    '    public void onCreate(Bundle savedInstanceState) {',
+    '        '+securityRegistration,
+    '        super.onCreate(savedInstanceState);',
+    '        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);',
+    '        applyHoviyatImmersiveMode();',
+    '    }'
+  ].join('\n');
+  source=source.slice(0,activityClose)+bootstrap+'\n'+source.slice(activityClose);
+}
+
+if(!source.includes(securityRegistration)||!source.includes('super.onCreate(savedInstanceState);')){
+  throw new Error('HOVIYAT security plugin bootstrap was not added to MainActivity.');
+}
+
 for(const token of [
   'WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE',
   'WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars()',
