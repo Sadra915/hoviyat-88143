@@ -30,14 +30,14 @@ vi.mock('./supabaseClient',()=>({
   hoviyatSupabase:{
     auth:{
       getUser:mocks.getUser,
-      onAuthStateChange:(callback:any)=>{mocks.state.onAuth=callback;return {data:{subscription:{unsubscribe:()=>undefined}}};}
+      onAuthStateChange:(callback:any):{data:{subscription:{unsubscribe:()=>void}}}=>{mocks.state.onAuth=callback;return {data:{subscription:{unsubscribe:()=>undefined}}};}
     },
     from:()=> {
       const chain:any={
         select:()=>chain,
         eq:()=>chain,
-        maybeSingle:async()=>({data:mocks.state.row,error:null}),
-        upsert:async(value:any)=>{mocks.state.row={...mocks.state.row,...value};return {data:mocks.state.row,error:null};}
+        maybeSingle:async():Promise<{data:any;error:any}>=>({data:mocks.state.row,error:null}),
+        upsert:async(value:any):Promise<{data:any;error:any}>=>{mocks.state.row={...mocks.state.row,...value};return {data:mocks.state.row,error:null};}
       };
       return chain;
     }
