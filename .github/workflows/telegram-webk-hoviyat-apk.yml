@@ -139,6 +139,16 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
+      - name: Increase Gradle distribution download timeout
+        run: |
+          PROPERTIES="android/gradle/wrapper/gradle-wrapper.properties"
+          test -f "$PROPERTIES"
+          if grep -q '^networkTimeout=' "$PROPERTIES"; then
+            sed -i 's/^networkTimeout=.*/networkTimeout=120000/' "$PROPERTIES"
+          else
+            printf '\\nnetworkTimeout=120000\\n' >> "$PROPERTIES"
+          fi
+
       - name: Build HOVIYAT Web K Debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
