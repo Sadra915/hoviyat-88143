@@ -157,6 +157,11 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
     await hoviyatWithTimeout(syncHoviyatDeviceSession(),'device-session-sync',12000);
     hoviyatMarkBootStage('device-session-ready');
     await hoviyatWithTimeout(recordHoviyatLoginEvent(),'login-event',12000);
+    hoviyatMarkBootStage('login-event-ready');
+    const {initializeDeviceSecurity}=await import('./deviceSecurity');
+    const securityState=await hoviyatWithTimeout(initializeDeviceSecurity(),'device-security',7000);
+    if(securityState.warning) console.warn('[HOVIYAT] screenshot shield initialized fail-closed:',securityState.warning);
+    hoviyatMarkBootStage('device-security-ready');
     hoviyatMarkBootStage('auth-ready');
     startHoviyatSessionHeartbeat();
     return true;
