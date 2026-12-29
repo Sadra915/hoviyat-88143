@@ -120,7 +120,10 @@ def redact_headers(headers):
         sensitive = name in SENSITIVE_HEADERS or any(
             marker in name for marker in ("authorization", "cookie", "token", "api-key", "secret", "password")
         )
-        safe[str(key)] = "[REDACTED]" if sensitive else str(value)
+        if name == "location":
+            safe[str(key)] = redact_url(str(value))
+        else:
+            safe[str(key)] = "[REDACTED]" if sensitive else str(value)
     return safe
 
 
@@ -351,6 +354,10 @@ async def run(args):
                         print(f"[JOB {number:02d}]   REQ  {key}: {value}", flush=True)
 
                     payload = args.json_payload if method in MUTATING_METHODS else None
+                    if payload is not None and not any(key.lower() == "content-type" for key in request_headers):
+                        request_headers["Content-Type"] = "application/json"
+                        item["request_headers"] = redact_headers(request_headers)
+                        print("[JOB {:02d}]   REQ  Content-Type: application/json".format(number), flush=True)
                     print(
                         f"[JOB {number:02d}] RUNNING {method} {safe_url} "
                         f"(queue_wait={wait_ms:.1f}ms, policy={policy})",
@@ -364,7 +371,8 @@ async def run(args):
                             item["status"] = response.status
                             item["response_headers"] = redact_headers(response.headers)
                             item["response_connection"] = response.headers.get("Connection", "implicit HTTP/1.1 policy")
-                            item["redirect_location"] = response.headers.get("Location")
+                            raw_location = response.headers.get("Location")
+                            item["redirect_location"] = redact_url(str(raw_location)) if raw_location else None
                             item["redirect_history"] = [
                                 {"status": prior.status, "url": redact_url(str(prior.url))}
                                 for prior in response.history
