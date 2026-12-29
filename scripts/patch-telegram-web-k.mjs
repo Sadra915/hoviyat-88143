@@ -1246,6 +1246,24 @@ patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests for 
   return source;
 });
 
+patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the first-party HOVIYAT Mini App catalogue from the original Settings page', (source) => {
+  const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
+  if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
+  source = source.replace(importMarker, importMarker + "\nimport {openHoviyatMiniApps} from '../../../hoviyat/miniAppsUi';");
+
+  const rowAnchor = "          <Row clickable={onDevicesClick}>";
+  if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
+  source = source.replace(rowAnchor, [
+    "          <Row clickable={() => { void openHoviyatMiniApps(); }}>",
+    "            <Row.Icon icon=\"apps\" />",
+    "            <Row.Title>{i18n('HOVIYAT.MiniApps')}</Row.Title>",
+    "          </Row>",
+    rowAnchor
+  ].join('\n'));
+  return source;
+});
+
+
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'add the official HOVIYAT news and features center to original Settings', (source) => {
   const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
   if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
