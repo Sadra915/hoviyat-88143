@@ -1,0 +1,81 @@
+name: HOVIYAT TCP Session Test
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorized:
+        description: "I own this target or have explicit permission to test it"
+        required: true
+        type: boolean
+        default: false
+      host:
+        description: "One hostname or IP address (no URL/path)"
+        required: true
+        type: string
+      ports:
+        description: "Explicit TCP ports, comma-separated (maximum 5)"
+        required: true
+        type: string
+        default: "443"
+      total:
+        description: "Total connection attempts (1-50)"
+        required: true
+        type: number
+        default: 20
+      concurrency:
+        description: "Maximum simultaneously open connections (1-10)"
+        required: true
+        type: number
+        default: 5
+      hold_seconds:
+        description: "Hold each successful connection (0.5-5 seconds)"
+        required: true
+        type: number
+        default: 5
+      timeout:
+        description: "TCP connect timeout (0.5-5 seconds)"
+        required: true
+        type: number
+        default: 3
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hoviyat-tcp-session-test
+  cancel-in-progress: false
+
+jobs:
+  tcp-session-test:
+    if: inputs.authorized == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Run bounded TCP session test
+        env:
+          TARGET_HOST: ${{ inputs.host }}
+        run: |
+          python tools/defense-testing/tcp_session_test.py \
+            --host "$TARGET_HOST" \
+            --ports "${{ inputs.ports }}" \
+            --total "${{ inputs.total }}" \
+            --concurrency "${{ inputs.concurrency }}" \
+            --hold "${{ inputs.hold_seconds }}" \
+            --timeout "${{ inputs.timeout }}" \
+            --confirm-authorized
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-tcp-session-report
+          path: |
+            tcp-session-report.json
+            tcp-session-report.csv
+          if-no-files-found: ignore
+          retention-days: 7
