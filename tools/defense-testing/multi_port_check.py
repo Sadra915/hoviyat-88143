@@ -37,7 +37,6 @@ import json
 import socket
 import sys
 import time
-from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -115,10 +114,14 @@ def redact_url(url):
 
 
 def redact_headers(headers):
-    return {
-        str(key): ("[REDACTED]" if str(key).lower() in SENSITIVE_HEADERS else str(value))
-        for key, value in headers.items()
-    }
+    safe = {}
+    for key, value in headers.items():
+        name = str(key).lower()
+        sensitive = name in SENSITIVE_HEADERS or any(
+            marker in name for marker in ("authorization", "cookie", "token", "api-key", "secret", "password")
+        )
+        safe[str(key)] = "[REDACTED]" if sensitive else str(value)
+    return safe
 
 
 def parse_custom_headers(raw_headers):
@@ -327,6 +330,7 @@ async def run(args):
                 "error": None,
                 "ok": False,
             }
+            slot_started = False
 
             try:
                 async with semaphore:
@@ -334,6 +338,7 @@ async def run(args):
                     async with state_lock:
                         state["queued"] -= 1
                         state["running"] += 1
+                        slot_started = True
                         job_line()
 
                     await pace_request_start()
@@ -342,6 +347,8 @@ async def run(args):
                     request_headers = dict(base_headers)
                     request_headers["Connection"] = "close" if policy == "close" else "keep-alive"
                     item["request_headers"] = redact_headers(request_headers)
+                    for key, value in item["request_headers"].items():
+                        print(f"[JOB {number:02d}]   REQ  {key}: {value}", flush=True)
 
                     payload = args.json_payload if method in MUTATING_METHODS else None
                     print(
@@ -374,7 +381,7 @@ async def run(args):
                             if item["redirect_location"]:
                                 print(
                                     f"[JOB {number:02d}]   REDIRECT Location: "
-                                    f"{redact_url(str(response.url.join(aiohttp.client_reqrep.URL(item['redirect_location'])))) if False else '[present; see report/header]'}",
+                                    f"{redact_url(str(item['redirect_location']))}",
                                     flush=True,
                                 )
 
@@ -429,9 +436,9 @@ async def run(args):
             finally:
                 results.append(item)
                 async with state_lock:
-                    if state["running"] > 0 and item["state"] != "QUEUED":
-                        state["running"] -= 1
-                    elif item["state"] == "QUEUED":
+                    if slot_started:
+                        state["running"] = max(0, state["running"] - 1)
+                    else:
                         state["queued"] = max(0, state["queued"] - 1)
                     state["completed"] += 1
                     job_line()
