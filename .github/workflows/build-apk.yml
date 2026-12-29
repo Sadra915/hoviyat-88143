@@ -37,6 +37,8 @@ jobs:
           node tests/admin-session-revoke-audit.mjs
           node tests/phone-password-auth-audit.mjs
           node --check js/security.js
+          node --check js/secretchat.js
+          node tests/secret-chat-security-audit.mjs
           node tests/story-feature-audit.mjs
           node tests/media-storage-path.test.mjs
           node tests/economy-push-audit.mjs
@@ -59,6 +61,12 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Add native screenshot protection and fullscreen shell
+        run: node scripts/patch-android-native-shell.mjs
+
+      - name: Audit native screenshot protection plugin
+        run: node tests/android-native-shell-audit.mjs
 
       - name: Configure OAuth deep link
         run: node scripts/patch-android-deeplink.mjs
