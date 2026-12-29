@@ -20,7 +20,7 @@ let source=fs.readFileSync(mainActivityPath,'utf8');
 const packageLine=source.match(/^package\s+([A-Za-z0-9_.]+);/m)?.[0];
 if(!packageLine) throw new Error('MainActivity package declaration missing.');
 
-const packageName=source.match(/^package\\s+([A-Za-z0-9_.]+);/m)?.[1];
+const packageName=source.match(/^package\s+([A-Za-z0-9_.]+);/m)?.[1];
 if(!packageName) throw new Error('MainActivity package name is invalid.');
 const securityPluginPath=path.join(path.dirname(mainActivityPath),'HoviyatSecurityPlugin.java');
 const securityPluginSource=[
@@ -80,7 +80,7 @@ const securityPluginSource=[
   '    }',
   '}',
   ''
-].join('\\n');
+].join('\n');
 fs.writeFileSync(securityPluginPath,securityPluginSource,'utf8');
 
 const imports=[
@@ -104,9 +104,9 @@ const securityRegistration='registerPlugin(HoviyatSecurityPlugin.class);';
 if(!source.includes(securityRegistration)){
   const contactsRegistration='registerPlugin(HoviyatContactsPlugin.class);';
   if(source.includes(contactsRegistration)){
-    source=source.replace(contactsRegistration,contactsRegistration+'\\n        '+securityRegistration);
+    source=source.replace(contactsRegistration,contactsRegistration+'\n        '+securityRegistration);
   } else {
-    source=source.replace(onCreateMarker,securityRegistration+'\\n        '+onCreateMarker);
+    source=source.replace(onCreateMarker,securityRegistration+'\n        '+onCreateMarker);
   }
 }
 if(!source.includes('applyHoviyatImmersiveMode();')){
