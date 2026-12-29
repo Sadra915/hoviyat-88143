@@ -81,20 +81,36 @@ async function writeKeyRecord(uid:string,record:KeyRecord):Promise<void> {
   try {
     await new Promise<void>((resolve,reject)=>{
       const transaction=db.transaction(STORE,'readwrite');
-      transaction.objectStore(STORE).put(record,uid);
+      transaction.objectStore(STORE).add(record,uid);
       transaction.oncomplete=()=>resolve();
       transaction.onerror=()=>reject(transaction.error||new Error('HOVIYAT_SECRET_KEY_WRITE_FAILED'));
       transaction.onabort=()=>reject(transaction.error||new Error('HOVIYAT_SECRET_KEY_WRITE_ABORTED'));
     });
   } finally { db.close(); }
 }
+const keyPairLoads=new Map<string,Promise<KeyRecord>>();
 async function localKeyPair(uid:string):Promise<KeyRecord> {
-  const existing=await readKeyRecord(uid);
-  if(existing?.privateKey&&existing?.publicKey) return existing;
-  const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
-  const record:KeyRecord={privateKey:pair.privateKey,publicKey:pair.publicKey,version:PROTOCOL_VERSION};
-  await writeKeyRecord(uid,record);
-  return record;
+  const pending=keyPairLoads.get(uid);
+  if(pending) return pending;
+  const loading=(async()=>{
+    const existing=await readKeyRecord(uid);
+    if(existing?.privateKey&&existing?.publicKey) return existing;
+    const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+    const record:KeyRecord={privateKey:pair.privateKey,publicKey:pair.publicKey,version:PROTOCOL_VERSION};
+    try {
+      await writeKeyRecord(uid,record);
+      return record;
+    } catch(error) {
+      // A second tab may have inserted the identity first. Reuse its winner;
+      // never overwrite an already registered device identity.
+      const winner=await readKeyRecord(uid);
+      if(winner?.privateKey&&winner?.publicKey) return winner;
+      throw error;
+    }
+  })();
+  keyPairLoads.set(uid,loading);
+  try { return await loading; }
+  finally { if(keyPairLoads.get(uid)===loading) keyPairLoads.delete(uid); }
 }
 async function publicKeyJwk(uid:string):Promise<JsonWebKey> {
   const record=await localKeyPair(uid);
