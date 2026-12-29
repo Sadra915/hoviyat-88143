@@ -817,7 +817,7 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   source = source.replace(passkeysCall, "        if(!isHoviyatMode) updatePasskeys();");
 
   const sessionsEnd = [
-    '          middleware: tab.middlewareHelper.get()'
+    '          middleware: tab.middlewareHelper.get()',
     '        });'
     '',
     '        const setBlockedCount = (count: number) => {'
