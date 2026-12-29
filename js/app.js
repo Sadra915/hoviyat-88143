@@ -207,7 +207,24 @@ let lockPinBuffer = "";
 let appIsLocked = false;
 
 async function maybeShowAppLock() {
-  cachedSecuritySettings = await security.getSecuritySettings();
+  try {
+    cachedSecuritySettings = await security.getSecuritySettings();
+  } catch(error) {
+    console.error("[HOVIYAT] security settings unavailable during startup:",error);
+    cachedSecuritySettings = {
+      app_lock_enabled:false, biometric_enabled:false, twofa_enabled:false,
+      auto_delete_days:0, block_forwarding:true, screenshot_shield:true
+    };
+  }
+  try {
+    const shield = await security.applyScreenshotShield(!!cachedSecuritySettings.screenshot_shield);
+    if(cachedSecuritySettings.screenshot_shield && !shield.nativeProtected && window.Capacitor?.isNativePlatform?.()) {
+      toast("محافظت ضداسکرین‌شات سیستم عامل تأیید نشد؛ گفتگوی مخفی در این دستگاه باز نخواهد شد.","warning");
+    }
+  } catch(error) {
+    console.error("[HOVIYAT] screenshot shield bootstrap failed:",error);
+    if(cachedSecuritySettings.screenshot_shield) toast("اعمال محافظت از تصویر صفحه ناموفق بود.","warning");
+  }
   if (cachedSecuritySettings.app_lock_enabled) showLockScreen();
 }
 
@@ -2426,6 +2443,9 @@ function teardownSecretChat() {
   if (unsubSecretMessages) { unsubSecretMessages(); unsubSecretMessages = null; }
   if (secretCountdownTimer) { clearInterval(secretCountdownTimer); secretCountdownTimer = null; }
   currentSecretChat = null;
+  void security.setSensitiveSurfaceProtection("secret-chat",false).catch(error => {
+    console.warn("[HOVIYAT] could not restore screenshot policy after Secret Chat:",error);
+  });
 }
 
 async function openSecretListView() {
@@ -2452,7 +2472,6 @@ async function openSecretListView() {
 }
 
 async function openSecretChatById(otherUid, otherInfoHint) {
-  switchView("secretchat");
   try {
     const { chat, aesKey, peerFingerprint } = await openSecretChatWith(otherUid);
     const keyStatus = await checkOtherKeyChange(otherUid, peerFingerprint);
@@ -2472,6 +2491,13 @@ async function openSecretChatById(otherUid, otherInfoHint) {
       await trustOtherSecretFingerprint(otherUid, peerFingerprint);
     }
     teardownSecretChat();
+    const captureProtection=await security.setSensitiveSurfaceProtection("secret-chat",true);
+    if(window.Capacitor?.isNativePlatform?.() && !captureProtection.nativeProtected) {
+      throw new Error("HOVIYAT_SECRET_CHAT_REQUIRES_NATIVE_SCREEN_PROTECTION");
+    }
+    if(!captureProtection.nativeProtected) {
+      toast("مرورگر نمی‌تواند اسکرین‌شات را مسدود کند؛ برای حریم خصوصی بیشتر از نسخهٔ اندروید استفاده کن.","warning");
+    }
     switchView("secretchat");
 
     let otherInfo = otherInfoHint;
@@ -2502,6 +2528,7 @@ async function openSecretChatById(otherUid, otherInfoHint) {
       renderSecretHeader();
     }, error => toast("دریافت پیام مخفی ناموفق بود: " + (error?.message || "خطای شبکه"), "error"));
   } catch (error) {
+    teardownSecretChat();
     switchView("secretlist");
     toast(error?.message || "باز کردن گفتگوی مخفی ناموفق بود.", "error");
   }
