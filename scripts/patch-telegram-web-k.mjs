@@ -1254,7 +1254,6 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the first-party HO
   }
   if(source.includes("Row.Title>{i18n('HOVIYAT.MiniApps')}")) return source;
 
-  if(source.includes("Row.Title>{i18n('HOVIYAT.NewsCenter')}")) return source;
   const rowAnchor = "          <Row clickable={onDevicesClick}>";
   if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
   source = source.replace(rowAnchor, [
