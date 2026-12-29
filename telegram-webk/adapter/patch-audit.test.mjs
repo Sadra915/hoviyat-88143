@@ -427,4 +427,9 @@ assert.ok(!miniAppPatcher.includes('openHoviyatMiniApps')&&!miniAppPatcher.inclu
 assert.ok(retiredMiniAppBridge.includes('HOVIYAT_MINIAPP_DISABLED')&&!retiredMiniAppBridge.includes('SUPABASE_SERVICE_ROLE_KEY'),'the retired Mini App endpoint must fail closed without retaining a service-role bridge');
 assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App user interface must remain enabled');
 
+const retiredMiniAppMigration=repoRead('supabase/migrations/20261229190000_retire_hoviyat_first_party_mini_apps.sql');
+assert.ok(retiredMiniAppMigration.includes("SET status='suspended'")&&retiredMiniAppMigration.includes('SET revoked_at=coalesce(revoked_at,now())'),'retirement migration must suspend catalogue entries and revoke existing Mini App sessions');
+assert.ok(retiredMiniAppMigration.includes('REVOKE ALL ON FUNCTION')&&retiredMiniAppMigration.includes('service_role'),'retirement migration must revoke user and service-role access to all HOVIYAT Mini App RPCs');
+assert.ok(!/DROP\\s+TABLE/i.test(retiredMiniAppMigration),'retirement migration must preserve Mini App tables and history rather than destructively dropping schema');
+
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
