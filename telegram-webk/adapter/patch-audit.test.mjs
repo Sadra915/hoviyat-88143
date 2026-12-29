@@ -439,6 +439,23 @@ assert.ok(fullProfileRpcMigration.includes('profile_photo_visibility')&&fullProf
 assert.ok(!fullProfileRpcMigration.includes("'email'")&&!fullProfileRpcMigration.includes("'phone'")&&!fullProfileRpcMigration.includes("'secret_pubkey'"),'full profile RPC must not expose email, phone or secret public-key metadata');
 
 
+const webkSecretManager=read('src/hoviyat/secretChatManager.ts');
+const webkSecretUi=read('src/hoviyat/secretChatUi.ts');
+const secretChatSettingsPatcher=repoRead('scripts/patch-telegram-web-k.mjs');
+const secretChatListMigration=repoRead('supabase/migrations/20261229193000_hoviyat_secret_chat_member_profiles.sql');
+const secretChatPeerMigration=repoRead('supabase/migrations/20261229194500_hoviyat_secret_chat_peer_identity.sql');
+const secretChatPeerVolatilityFix=repoRead('supabase/migrations/20261229195000_fix_secret_chat_peer_lookup_volatility.sql');
+assert.ok(webkSecretManager.includes("rpc('publish_secret_public_key'")&&webkSecretManager.includes("rpc('get_or_create_secret_chat'")&&webkSecretManager.includes("rpc('send_secret_message'")&&webkSecretManager.includes("rpc('delete_secret_chat'"),'Web K Secret Chat must use the existing server-validated key, create, send and delete RPCs');
+assert.ok(webkSecretManager.includes("rpc('list_my_secret_chats'")&&webkSecretManager.includes("rpc('get_secret_chat_peer_identity_by_username'")&&webkSecretManager.includes("hoviyat-secret-peer-fp-v2:"),'Web K Secret Chat list and identity lookup must use restricted RPCs and the current manual-trust fingerprint namespace');
+assert.ok(webkSecretManager.includes("name:'ECDH',namedCurve:'P-256'")&&webkSecretManager.includes("name:'AES-GCM'")&&webkSecretManager.includes("name:'HKDF'")&&webkSecretManager.includes('PROTOCOL_VERSION=3'),'Web K Secret Chat must use the compatible v3 ECDH/HKDF/AES-GCM envelope and keep its version explicit');
+assert.ok(webkSecretManager.includes('hoviyatSupabase.auth.onAuthStateChange')&&webkSecretManager.includes('sharedSecretCache.clear()'),'Web K shared-secret memory cache must be cleared on account changes');
+assert.ok(webkSecretUi.includes("setSensitiveSurfaceProtection('hoviyat-secret-chat-center',true)")&&webkSecretUi.includes('trustSecretChatPeerKey')&&webkSecretUi.includes('checkSecretChatPeerTrust')&&webkSecretUi.includes('بدون Double Ratchet'),'Web K Secret Chat UI must require Native sensitive-surface protection and manual peer fingerprint trust while disclosing the missing ratchet');
+assert.ok(!webkSecretUi.includes('.innerHTML')&&webkSecretUi.includes('textContent'),'Secret Chat UI must render peer names and decrypted text as text, not untrusted HTML');
+assert.ok(secretChatSettingsPatcher.includes('openHoviyatSecretChatCenter')&&secretChatSettingsPatcher.includes("HOVIYAT.SecretChats")&&secretChatSettingsPatcher.includes('openHoviyatMiniApps'),'Web K Settings must expose Secret Chat without removing the HOVIYAT Mini Apps row');
+assert.ok(secretChatListMigration.includes('auth.uid()')&&secretChatListMigration.includes('secret_chats')&&secretChatListMigration.includes('peer.display_name')&&secretChatListMigration.includes('REVOKE ALL ON FUNCTION public.list_my_secret_chats() FROM PUBLIC, anon, authenticated'),'Secret Chat peer directory must be participant-scoped and expose only minimal identity fields');
+assert.ok(secretChatPeerMigration.includes('p.secret_pubkey')&&secretChatPeerMigration.includes('secret_key_lookup')&&secretChatPeerMigration.includes('20')&&secretChatPeerMigration.includes('blocked_users')&&secretChatPeerMigration.includes('REVOKE ALL ON FUNCTION public.get_secret_chat_peer_identity_by_username(text) FROM PUBLIC, anon, authenticated'),'Secret Chat peer-key lookup must be exact-username, rate-limited, block-aware and authenticated-only');
+assert.ok(secretChatPeerVolatilityFix.includes('VOLATILE')&&secretChatPeerVolatilityFix.includes('INSERT INTO public._rate_events'),'rate-limited Secret Chat peer-key lookup must remain VOLATILE because it writes its rate event');
+
 const miniAppPatcher=repoRead('scripts/patch-telegram-web-k.mjs');
 const miniAppUi=read('src/hoviyat/miniAppsUi.ts');
 const miniAppBridge=repoRead('supabase/functions/hoviyat-miniapp-bridge/index.ts');
