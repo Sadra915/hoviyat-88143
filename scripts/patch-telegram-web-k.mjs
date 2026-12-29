@@ -1249,8 +1249,12 @@ patch('src/components/popups/premium.tsx', 'create HOVIYAT Premium requests for 
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the first-party HOVIYAT Mini App catalogue from the original Settings page', (source) => {
   const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
   if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
-  source = source.replace(importMarker, importMarker + "\nimport {openHoviyatMiniApps} from '../../../hoviyat/miniAppsUi';");
+  if(!source.includes("import {openHoviyatMiniApps}")) {
+    source = source.replace(importMarker, importMarker + "\nimport {openHoviyatMiniApps} from '../../../hoviyat/miniAppsUi';");
+  }
+  if(source.includes("Row.Title>{i18n('HOVIYAT.MiniApps')}")) return source;
 
+  if(source.includes("Row.Title>{i18n('HOVIYAT.NewsCenter')}")) return source;
   const rowAnchor = "          <Row clickable={onDevicesClick}>";
   if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
   source = source.replace(rowAnchor, [
