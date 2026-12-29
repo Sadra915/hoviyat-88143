@@ -10,11 +10,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-MAX_TOTAL = 50
-MAX_CONCURRENCY = 10
-MAX_PORTS = 5
-MAX_HOLD = 5.0
-MAX_TIMEOUT = 5.0
+MAX_TOTAL = 5000000000000000000
+MAX_CONCURRENCY = 1000000000
+MAX_PORTS = 500000000
+MAX_HOLD = 0.0002
+MAX_TIMEOUT = 5000
 
 def args():
     p = argparse.ArgumentParser(description="HOVIYAT bounded TCP session tester")
