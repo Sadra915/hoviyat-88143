@@ -2480,14 +2480,15 @@ async function openSecretChatById(otherUid, otherInfoHint) {
       const changedText = keyStatus.changed
         ? "اثر انگشت کلید این مخاطب نسبت به اتصال قبلی تغییر کرده است. تا زمانی که اثر انگشت جدید را از یک مسیر مستقل و قابل اعتماد با مخاطب تطبیق نداده‌ای، ادامه نده."
         : "این اولین اتصال رمزنگاری‌شده به این مخاطب است. اثر انگشت زیر را از یک مسیر مستقل و قابل اعتماد با مخاطب تطبیق بده.";
-      const accepted = window.confirm(
-        changedText + "\n\nاثر انگشت فعلی:\n" + peerFingerprint +
+      const enteredFingerprint = window.prompt(
+        changedText + "\n\nاثر انگشت فعلی مخاطب:\n" + peerFingerprint +
         (keyStatus.previous ? "\n\nاثر انگشت قبلی:\n" + keyStatus.previous : "") +
-        "\n\nفقط پس از تطبیق حضوری/مسیر امن دیگر، تأیید کن."
+        "\n\nاثر انگشت را از یک کانال مستقل/حضوری با مخاطب تطبیق بده و همان مقدار را اینجا وارد کن:"
       );
-      if (!accepted) {
+      const normalizeFingerprint = value => String(value || "").replace(/[^0-9a-f]/gi, "").toUpperCase();
+      if (!enteredFingerprint || normalizeFingerprint(enteredFingerprint) !== normalizeFingerprint(peerFingerprint)) {
         switchView("secretlist");
-        return;
+        throw new Error("HOVIYAT_SECRET_FINGERPRINT_MISMATCH");
       }
       await trustOtherSecretFingerprint(otherUid, peerFingerprint);
     }
