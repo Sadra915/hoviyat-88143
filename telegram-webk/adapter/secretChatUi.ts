@@ -28,7 +28,7 @@ let activeRoot:HTMLDivElement|null=null;
 let activeChat:ActiveSecretChat|null=null;
 let stopChatList:(()=>void)|null=null;
 let priorBodyOverflow='';
-let nativeProtectionApplied=false;
+let sensitiveSurfaceActive=false;
 
 const styles=`
 .hoviyat-secret-overlay{position:fixed;inset:0;z-index:2147483646;background:rgba(9,12,18,.74);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:0;direction:rtl;color:#f7f8fb;font-family:inherit}
@@ -107,8 +107,8 @@ async function closeCenter():Promise<void> {
   activeRoot?.remove();
   activeRoot=null;
   document.body.style.overflow=priorBodyOverflow;
-  if(nativeProtectionApplied) {
-    nativeProtectionApplied=false;
+  if(sensitiveSurfaceActive) {
+    sensitiveSurfaceActive=false;
     try { await setSensitiveSurfaceProtection('hoviyat-secret-chat-center',false); }
     catch(error) { console.warn('[HOVIYAT] Secret Chat protection release failed:',error); }
   }
@@ -117,7 +117,7 @@ async function closeCenter():Promise<void> {
 export async function openHoviyatSecretChatCenter():Promise<void> {
   if(activeRoot){activeRoot.focus();return;}
   const protection=await setSensitiveSurfaceProtection('hoviyat-secret-chat-center',true);
-  nativeProtectionApplied=protection.nativeProtected;
+  sensitiveSurfaceActive=true;
   if(Capacitor.getPlatform()==='android'&&!protection.nativeProtected) {
     await closeCenter();
     throw new Error('محافظت بومی از صفحه فعال نشد؛ برای جلوگیری از نمایش پیام‌های مخفی، گفتگو باز نشد.');
