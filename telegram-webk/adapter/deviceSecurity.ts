@@ -51,8 +51,8 @@ function ensureBrowserFallbackListeners():void {
 let protectionApplyQueue=Promise.resolve();
 
 function applyProtectionSerial(enabled:boolean):Promise<NativeProtectionResult> {
-  const pending=protectionApplyQueue.then(()=>applyProtection(enabled));
-  protectionApplyQueue=pending.then(()=>undefined,()=>undefined);
+  const pending=protectionApplyQueue.then(():Promise<NativeProtectionResult>=>applyProtection(enabled));
+  protectionApplyQueue=pending.then(():void=>undefined,(_error:unknown):void=>undefined);
   return pending;
 }
 
