@@ -151,11 +151,15 @@ export async function getMySecretChatUserId():Promise<string> {
   if(!data.user?.id) throw new Error('HOVIYAT_AUTH_REQUIRED');
   return data.user.id;
 }
+function samePublicIdentityKey(left:JsonWebKey|null|undefined,right:JsonWebKey|null|undefined):boolean {
+  if(!left||!right) return false;
+  return ['kty','crv','x','y'].every(field=>(left as any)[field]===(right as any)[field]);
+}
 async function publishMyPublicKey(uid:string):Promise<void> {
   const key=await publicKeyJwk(uid);
   const {data,error}=await hoviyatSupabase.rpc('publish_secret_public_key',{p_pubkey:key});
   if(error) throw error;
-  if(!data||JSON.stringify(data)!==JSON.stringify(key)) throw new Error('HOVIYAT_SECRET_PUBLIC_KEY_PUBLISH_FAILED');
+  if(!samePublicIdentityKey(data as JsonWebKey|null,key)) throw new Error('HOVIYAT_SECRET_PUBLIC_KEY_PUBLISH_FAILED');
 }
 export async function findSecretChatPeer(usernameInput:string):Promise<SecretChatPeer> {
   const username=String(usernameInput||'').trim().replace(/^@/,'').toLowerCase();
