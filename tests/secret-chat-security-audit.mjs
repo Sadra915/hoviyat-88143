@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const secretChat=read('js/secretchat.js');
+const crypto=read('js/secret-crypto.js');
+const app=read('js/app.js');
+const security=read('js/security.js');
+const expiration=read('supabase/migrations/20261229190500_hoviyat_secret_chat_expiration_cron.sql');
+
+assert.ok(secretChat.includes("supabase.rpc(\"publish_secret_public_key\"")&&!secretChat.includes('from("profiles").update({ secret_pubkey'), 'identity public keys must use the one-time server publication RPC and propagate failures');
+assert.ok(secretChat.includes('const cacheKey = myUid + ":" + otherUid')&&secretChat.includes('supabase.auth.onAuthStateChange'), 'shared-secret cache must be scoped to the signed-in account and cleared on account switch');
+assert.ok(secretChat.includes('hoviyat-secret-peer-fp-v2:')&&secretChat.includes('trustOtherSecretFingerprint')&&secretChat.includes('HOVIYAT_SECRET_PEER_KEY_NOT_TRUSTED'), 'old auto-saved key fingerprints must not be trusted for new secure-chat sends');
+assert.ok(secretChat.includes('supabase.rpc("delete_secret_chat"')&&!secretChat.includes('from("secret_chats").delete()'), 'secret-chat deletion must use the participant-checked RPC');
+assert.ok(secretChat.includes('return false;')&&!secretChat.includes('catch { /* بی‌اهمیت، دفعه‌ی بعد امتحان می‌شه */ }'), 'client must not hide a denied server-side cleanup request');
+assert.ok(crypto.includes('name: "ECDH", namedCurve: "P-256"')&&crypto.includes('name: "AES-GCM"')&&crypto.includes('HKDF')&&crypto.includes('PROTOCOL_VERSION = 3'), 'legacy v3 crypto primitives must remain intact while the ratchet upgrade is pending');
+assert.ok(app.includes('اثر انگشت فعلی')&&app.includes('trustOtherSecretFingerprint')&&app.includes('بدون Double Ratchet'), 'Secret Chat UI must require manual identity verification and disclose the missing ratchet');
+assert.ok(app.includes('setSensitiveSurfaceProtection("secret-chat",true)')&&app.includes('HOVIYAT_SECRET_CHAT_REQUIRES_NATIVE_SCREEN_PROTECTION'), 'Android Secret Chat must require the native secure-window flag before decrypted messages render');
+assert.ok(security.includes('FLAG_SECURE')===false&&security.includes("registerPlugin(\"HoviyatSecurity\")")&&security.includes('setScreenshotShield')&&security.includes('setSensitiveSurfaceProtection'), 'legacy security settings must delegate screenshot prevention to the native Capacitor plugin without faking native behavior');
+assert.ok(expiration.includes("cron.schedule(")&&expiration.includes("'hoviyat-secret-chat-expiration'")&&expiration.includes("'* * * * *'")&&expiration.includes("interval '4 hours'"), 'server-side Secret Chat expiry must be scheduled once per minute for the existing four-hour TTL');
+assert.ok(expiration.includes('REVOKE ALL ON FUNCTION public.cleanup_expired_secret_chats() FROM PUBLIC, anon, authenticated')&&expiration.includes('GRANT EXECUTE ON FUNCTION public.cleanup_expired_secret_chats() TO service_role'), 'Secret Chat cleanup RPC must be inaccessible to normal client roles');
+console.log('HOVIYAT SECRET CHAT SECURITY AUDIT PASS');
