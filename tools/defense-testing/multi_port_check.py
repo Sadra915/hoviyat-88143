@@ -1,82 +1,258 @@
 #!/usr/bin/env python3
 """
-HOVIYAT controlled concurrent HTTP diagnostic.
+HOVIYAT bounded HTTP diagnostic suite.
+
+Capabilities:
+- GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS.
+- HTTP and HTTPS (remote HTTP requires an explicit staging-only opt-in).
+- Connection policies: close, keep-alive, and predictable alternating mixed mode.
+- Bounded jobs, rate pacing, response inspection, redirect inspection, and reports.
 
 Safety limits:
-- One explicitly supplied HTTPS URL.
-- At most 30 requests per run.
-- At most 5 active requests at once.
-- At most 2 seconds holding each response open before consuming its body.
-- No port scanning, spoofing, proxy rotation, or defense bypass.
+- One exact URL per run; no port scanning or target discovery.
+- At most 30 requests and 5 active jobs.
+- At least 1 second between request starts by default (minimum configurable interval: 0.2s).
+- At most 2 seconds of optional response-context hold time.
+- At most 10 seconds per request and 1 MiB response body captured per request.
+- Mutating methods require two explicit test-endpoint confirmations.
+- No proxy rotation, spoofing, TLS verification bypass, or defense evasion.
 
 Install:
   pip install aiohttp
 
-Example:
-  python multi_port_check.py --url https://YOUR-HOVIYAT-DOMAIN/health --confirm-authorized
-  python multi_port_check.py --url https://YOUR-HOVIYAT-DOMAIN/ --requests 20 --concurrency 4 --hold-open 1.5 --confirm-authorized
+Safe example:
+  python multi_port_check.py --url https://staging.example.test/health \
+    --methods GET,HEAD,OPTIONS --requests 3 --confirm-authorized
+
+Test-write example (ONLY against a disposable test endpoint):
+  python multi_port_check.py --url https://staging.example.test/test-resource \
+    --methods GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS --data '{"probe":"hoviyat-test"}' \
+    --enable-test-writes --confirm-test-endpoint --confirm-authorized
 """
 
 import argparse
 import asyncio
+import csv
+import json
+import socket
 import sys
 import time
-from urllib.parse import urlparse
+from contextlib import suppress
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import aiohttp
 
+
 HARD_MAX_REQUESTS = 30
 HARD_MAX_CONCURRENCY = 5
+MIN_REQUEST_INTERVAL = 0.2
+DEFAULT_REQUEST_INTERVAL = 1.0
 MAX_HOLD_SECONDS = 2.0
 MAX_TIMEOUT_SECONDS = 10.0
-USER_AGENT = "HOVIYAT-Controlled-Test/1.1 (authorized diagnostic)"
+MAX_RESPONSE_BYTES = 1024 * 1024
+MAX_BODY_PREVIEW_CHARS = 512
+MAX_REDIRECTS = 5
+SUPPORTED_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}
+MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+SENSITIVE_HEADERS = {
+    "authorization", "proxy-authorization", "cookie", "set-cookie",
+    "x-api-key", "api-key", "token", "password",
+}
+BLOCKED_CUSTOM_HEADERS = {
+    "host", "connection", "content-length", "transfer-encoding",
+    "upgrade", "proxy-authorization",
+}
+USER_AGENT = "HOVIYAT-Controlled-Diagnostic/2.0"
 
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Run a bounded concurrent HTTP diagnostic against one authorized endpoint."
+        description="Run a bounded HTTP diagnostic against one explicitly authorized endpoint."
     )
-    parser.add_argument("--url", required=True, help="Exact endpoint URL you own or are authorized to test.")
-    parser.add_argument("--requests", type=int, default=10, help=f"Total requests (1-{HARD_MAX_REQUESTS}).")
-    parser.add_argument("--concurrency", type=int, default=3, help=f"Maximum active jobs (1-{HARD_MAX_CONCURRENCY}).")
-    parser.add_argument("--hold-open", type=float, default=0.5, help=f"Seconds to keep each response context open before reading its body (0-{MAX_HOLD_SECONDS}).")
+    parser.add_argument("--url", required=True, help="One exact endpoint URL you own or are authorized to test.")
+    parser.add_argument(
+        "--methods", default="GET",
+        help="Comma-separated method sequence. Supported: GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS. Default: GET.",
+    )
+    parser.add_argument("--requests", type=int, default=7, help=f"Total jobs (1-{HARD_MAX_REQUESTS}).")
+    parser.add_argument("--concurrency", type=int, default=2, help=f"Maximum active jobs (1-{HARD_MAX_CONCURRENCY}).")
+    parser.add_argument(
+        "--connection-mode", choices=("close", "keep-alive", "mixed"),
+        default="keep-alive", help="Connection policy. Mixed alternates close, keep-alive, close, keep-alive.",
+    )
+    parser.add_argument(
+        "--interval", type=float, default=DEFAULT_REQUEST_INTERVAL,
+        help=f"Minimum gap between request starts in seconds (minimum {MIN_REQUEST_INTERVAL}).",
+    )
+    parser.add_argument(
+        "--hold-open", type=float, default=0.0,
+        help=f"Optional delay after response headers and before reading the body (0-{MAX_HOLD_SECONDS}s). "
+             "This is NOT TCP keep-alive.",
+    )
     parser.add_argument("--timeout", type=float, default=8.0, help=f"Per-request timeout (maximum {MAX_TIMEOUT_SECONDS}s).")
+    parser.add_argument("--header", action="append", default=[], help="Extra request header, repeatable: --header 'Name: value'.")
+    parser.add_argument("--data", help="JSON test payload for POST/PUT/PATCH (and optionally DELETE).")
+    parser.add_argument("--enable-test-writes", action="store_true", help="Enable POST/PUT/PATCH/DELETE for a disposable test endpoint only.")
+    parser.add_argument("--confirm-test-endpoint", action="store_true", help="Confirm this URL targets disposable test data, not real user data.")
+    parser.add_argument("--allow-http-staging", action="store_true", help="Allow unencrypted HTTP to an explicitly approved staging endpoint.")
+    parser.add_argument("--follow-redirects", action="store_true", help=f"Follow redirects (maximum {MAX_REDIRECTS}); off by default.")
+    parser.add_argument("--json-report", help="Optional path for a JSON report.")
+    parser.add_argument("--csv-report", help="Optional path for a CSV report.")
     parser.add_argument("--confirm-authorized", action="store_true", help="Confirm ownership or written authorization.")
     return parser.parse_args()
 
 
+def redact_url(url):
+    parts = urlsplit(url)
+    safe_query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if any(word in key.lower() for word in ("token", "key", "secret", "password", "auth")):
+            value = "[REDACTED]"
+        safe_query.append((key, value))
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(safe_query), ""))
+
+
+def redact_headers(headers):
+    return {
+        str(key): ("[REDACTED]" if str(key).lower() in SENSITIVE_HEADERS else str(value))
+        for key, value in headers.items()
+    }
+
+
+def parse_custom_headers(raw_headers):
+    parsed = {}
+    for raw in raw_headers:
+        if ":" not in raw:
+            raise ValueError(f"Invalid --header value {raw!r}; expected 'Name: value'.")
+        name, value = raw.split(":", 1)
+        name = name.strip()
+        value = value.strip()
+        if not name or "\r" in name or "\n" in name or "\r" in value or "\n" in value:
+            raise ValueError("Header names and values must be non-empty and cannot contain line breaks.")
+        if name.lower() in BLOCKED_CUSTOM_HEADERS:
+            raise ValueError(f"Header {name!r} is managed by the diagnostic and cannot be overridden.")
+        parsed[name] = value
+    return parsed
+
+
 def validate(args):
-    parsed = urlparse(args.url)
+    parsed = urlsplit(args.url)
     if not args.confirm_authorized:
-        raise ValueError("Add --confirm-authorized only for a target you own or are authorized to test.")
-    if parsed.scheme != "https" and not (
-        parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "::1"}
-    ):
-        raise ValueError("Use HTTPS. Plain HTTP is permitted only for localhost.")
-    if not parsed.hostname:
-        raise ValueError("The URL must include a valid hostname.")
+        raise ValueError("Add --confirm-authorized only for a target you own or are explicitly authorized to test.")
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+        raise ValueError("--url must be one absolute http:// or https:// URL.")
+    if parsed.username or parsed.password:
+        raise ValueError("Do not embed credentials in the URL; use a redacted --header value instead.")
+    if parsed.scheme == "http":
+        if parsed.hostname not in {"localhost", "127.0.0.1", "::1"} and not args.allow_http_staging:
+            raise ValueError("Remote HTTP is blocked. Use HTTPS, or explicitly opt in with --allow-http-staging for an approved staging endpoint.")
+        if parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+            print("WARNING: HTTP is unencrypted. Use this only on an approved staging endpoint; credentials and data may be exposed.", file=sys.stderr)
     if not 1 <= args.requests <= HARD_MAX_REQUESTS:
         raise ValueError(f"--requests must be between 1 and {HARD_MAX_REQUESTS}.")
     if not 1 <= args.concurrency <= HARD_MAX_CONCURRENCY:
         raise ValueError(f"--concurrency must be between 1 and {HARD_MAX_CONCURRENCY}.")
+    if not MIN_REQUEST_INTERVAL <= args.interval <= 60:
+        raise ValueError(f"--interval must be between {MIN_REQUEST_INTERVAL} and 60 seconds.")
     if not 0 <= args.hold_open <= MAX_HOLD_SECONDS:
         raise ValueError(f"--hold-open must be between 0 and {MAX_HOLD_SECONDS} seconds.")
     if not 0 < args.timeout <= MAX_TIMEOUT_SECONDS:
         raise ValueError(f"--timeout must be between 0 and {MAX_TIMEOUT_SECONDS} seconds.")
 
+    methods = [method.strip().upper() for method in args.methods.split(",") if method.strip()]
+    if not methods:
+        raise ValueError("At least one HTTP method must be selected.")
+    unknown = sorted(set(methods) - SUPPORTED_METHODS)
+    if unknown:
+        raise ValueError(f"Unsupported method(s): {', '.join(unknown)}.")
+    args.method_sequence = methods
+
+    if set(methods) & MUTATING_METHODS:
+        if not args.enable_test_writes or not args.confirm_test_endpoint:
+            raise ValueError(
+                "POST/PUT/PATCH/DELETE require BOTH --enable-test-writes and "
+                "--confirm-test-endpoint. Use a disposable test endpoint only."
+            )
+    if set(methods) & {"POST", "PUT", "PATCH"} and args.data is None:
+        raise ValueError("POST, PUT, and PATCH require an explicit JSON test payload via --data.")
+    if args.data is not None:
+        try:
+            args.json_payload = json.loads(args.data)
+        except json.JSONDecodeError as error:
+            raise ValueError(f"--data must contain valid JSON: {error}") from error
+    else:
+        args.json_payload = None
+    args.custom_headers = parse_custom_headers(args.header)
+
+
+def classify_error(error):
+    if isinstance(error, asyncio.TimeoutError):
+        return "TIMEOUT"
+    if isinstance(error, (aiohttp.ClientConnectorCertificateError, aiohttp.ClientSSLError)):
+        return "TLS"
+    if isinstance(error, aiohttp.ClientConnectorError):
+        os_error = getattr(error, "os_error", None)
+        if isinstance(os_error, socket.gaierror):
+            return "DNS"
+        return "CONNECT"
+    if isinstance(error, aiohttp.ClientError):
+        return "HTTP_CLIENT"
+    if isinstance(error, OSError) and isinstance(error, socket.gaierror):
+        return "DNS"
+    return "NETWORK"
+
+
+async def read_limited_body(response):
+    body = bytearray()
+    truncated = False
+    async for chunk in response.content.iter_chunked(65536):
+        remaining = MAX_RESPONSE_BYTES - len(body)
+        if len(chunk) > remaining:
+            if remaining > 0:
+                body.extend(chunk[:remaining])
+            truncated = True
+            response.close()
+            break
+        body.extend(chunk)
+    return bytes(body), truncated
+
+
+def make_body_preview(body, content_type, truncated):
+    is_text = any(token in content_type.lower() for token in ("text", "json", "xml", "javascript", "html"))
+    if not is_text:
+        return "[binary or non-text response]" if body else ""
+    preview = body.decode("utf-8", errors="replace")[:MAX_BODY_PREVIEW_CHARS]
+    preview = preview.replace("\r", "\\r").replace("\n", "\\n")
+    if truncated or len(body) > MAX_BODY_PREVIEW_CHARS:
+        preview += " ...[preview truncated]"
+    return preview
+
+
+def connection_policy(number, mode):
+    if mode == "mixed":
+        return "close" if number % 2 == 1 else "keep-alive"
+    return mode
+
 
 async def run(args):
     semaphore = asyncio.Semaphore(args.concurrency)
-    timeout = aiohttp.ClientTimeout(total=args.timeout)
-    connector = aiohttp.TCPConnector(limit=args.concurrency, limit_per_host=args.concurrency)
-    headers = {
-        "User-Agent": USER_AGENT,
-        "Accept": "text/html,application/json;q=0.9,*/*;q=0.8",
-    }
-    results = []
-    state = {"queued": args.requests, "running": 0, "completed": 0}
     state_lock = asyncio.Lock()
+    rate_lock = asyncio.Lock()
+    state = {"queued": args.requests, "running": 0, "completed": 0}
+    results = []
+    loop = asyncio.get_running_loop()
+    next_start_at = loop.time()
     started = time.perf_counter()
+    interrupted = False
+
+    safe_url = redact_url(args.url)
+    base_headers = {
+        "User-Agent": USER_AGENT,
+        "Accept": "text/html,application/json,application/xml;q=0.9,*/*;q=0.5",
+        **args.custom_headers,
+    }
 
     def job_line():
         print(
@@ -85,120 +261,277 @@ async def run(args):
             flush=True,
         )
 
-    print(f"Target: {args.url}")
+    async def pace_request_start():
+        nonlocal next_start_at
+        async with rate_lock:
+            now = loop.time()
+            delay = max(0.0, next_start_at - now)
+            if delay:
+                await asyncio.sleep(delay)
+            next_start_at = loop.time() + args.interval
+
+    print(f"Target: {safe_url}")
+    print(f"Methods: {', '.join(args.method_sequence)}")
     print(
-        f"Plan: {args.requests} requests | max simultaneous={args.concurrency} "
-        f"| response hold-open={args.hold_open:.2f}s | timeout={args.timeout:.1f}s"
+        f"Plan: {args.requests} jobs | max active={args.concurrency} | "
+        f"connection={args.connection_mode} | interval={args.interval:.2f}s | "
+        f"timeout={args.timeout:.1f}s"
     )
-    print("Jobs are bounded and individually logged. Press Ctrl+C to stop.\n", flush=True)
+    print(
+        f"Response capture limit: {MAX_RESPONSE_BYTES} bytes/job | "
+        f"redirects={'on' if args.follow_redirects else 'inspect only'}"
+    )
+    print("Press Ctrl+C for emergency stop. No port scanning or unlimited requests.\n", flush=True)
     job_line()
 
+    timeout = aiohttp.ClientTimeout(total=args.timeout)
+    keep_connector = aiohttp.TCPConnector(
+        limit=args.concurrency, limit_per_host=args.concurrency,
+        force_close=False, keepalive_timeout=15,
+    )
+    close_connector = aiohttp.TCPConnector(
+        limit=args.concurrency, limit_per_host=args.concurrency,
+        force_close=True,
+    )
+
     async with aiohttp.ClientSession(
-        timeout=timeout, connector=connector, headers=headers
-    ) as session:
+        timeout=timeout, connector=keep_connector, headers=base_headers, trust_env=False
+    ) as keep_session, aiohttp.ClientSession(
+        timeout=timeout, connector=close_connector, headers=base_headers, trust_env=False
+    ) as close_session:
 
         async def one_request(number):
             queued_at = time.perf_counter()
-            print(f"[JOB {number:02d}] QUEUED", flush=True)
+            method = args.method_sequence[(number - 1) % len(args.method_sequence)]
+            policy = connection_policy(number, args.connection_mode)
+            print(f"[JOB {number:02d}] QUEUED method={method} connection={policy}", flush=True)
 
-            async with semaphore:
-                wait_ms = (time.perf_counter() - queued_at) * 1000
-                async with state_lock:
-                    state["queued"] -= 1
-                    state["running"] += 1
-                    job_line()
+            item = {
+                "number": number,
+                "method": method,
+                "url": safe_url,
+                "connection_mode": policy,
+                "state": "FAILED",
+                "status": None,
+                "latency_ms": None,
+                "response_bytes": 0,
+                "response_truncated": False,
+                "request_headers": {},
+                "response_headers": {},
+                "response_connection": None,
+                "redirect_location": None,
+                "redirect_history": [],
+                "final_url": None,
+                "body_preview": "",
+                "error_type": None,
+                "error": None,
+                "ok": False,
+            }
 
-                request_started = time.perf_counter()
-                print(
-                    f"[JOB {number:02d}] RUNNING -> GET {args.url} "
-                    f"(queue_wait={wait_ms:.1f}ms)",
-                    flush=True,
-                )
-                item = {
-                    "number": number,
-                    "status": None,
-                    "latency_ms": 0.0,
-                    "bytes": 0,
-                    "ok": False,
-                }
-
-                try:
-                    async with session.get(args.url, allow_redirects=False) as response:
-                        print(
-                            f"[JOB {number:02d}] HEADERS status={response.status}; "
-                            f"holding response context for {args.hold_open:.2f}s",
-                            flush=True,
-                        )
-                        if args.hold_open:
-                            await asyncio.sleep(args.hold_open)
-                        body = await response.read()
-                        elapsed = (time.perf_counter() - request_started) * 1000
-                        item.update(
-                            status=response.status,
-                            latency_ms=round(elapsed, 2),
-                            bytes=len(body),
-                            ok=200 <= response.status < 400,
-                        )
-                        print(
-                            f"[JOB {number:02d}] DONE status={response.status} "
-                            f"latency={elapsed:.2f}ms bytes={len(body)}",
-                            flush=True,
-                        )
-                except (aiohttp.ClientError, asyncio.TimeoutError) as error:
-                    elapsed = (time.perf_counter() - request_started) * 1000
-                    item.update(latency_ms=round(elapsed, 2))
-                    print(
-                        f"[JOB {number:02d}] FAILED after {elapsed:.2f}ms: "
-                        f"{type(error).__name__}: {error}",
-                        flush=True,
-                    )
-                finally:
-                    results.append(item)
+            try:
+                async with semaphore:
+                    wait_ms = (time.perf_counter() - queued_at) * 1000
                     async with state_lock:
-                        state["running"] -= 1
-                        state["completed"] += 1
+                        state["queued"] -= 1
+                        state["running"] += 1
                         job_line()
 
-        jobs = [asyncio.create_task(one_request(i)) for i in range(1, args.requests + 1)]
+                    await pace_request_start()
+                    request_started = time.perf_counter()
+                    session = close_session if policy == "close" else keep_session
+                    request_headers = dict(base_headers)
+                    request_headers["Connection"] = "close" if policy == "close" else "keep-alive"
+                    item["request_headers"] = redact_headers(request_headers)
+
+                    payload = args.json_payload if method in MUTATING_METHODS else None
+                    print(
+                        f"[JOB {number:02d}] RUNNING {method} {safe_url} "
+                        f"(queue_wait={wait_ms:.1f}ms, policy={policy})",
+                        flush=True,
+                    )
+                    try:
+                        async with session.request(
+                            method, args.url, headers=request_headers, json=payload,
+                            allow_redirects=args.follow_redirects, max_redirects=MAX_REDIRECTS,
+                        ) as response:
+                            item["status"] = response.status
+                            item["response_headers"] = redact_headers(response.headers)
+                            item["response_connection"] = response.headers.get("Connection", "implicit HTTP/1.1 policy")
+                            item["redirect_location"] = response.headers.get("Location")
+                            item["redirect_history"] = [
+                                {"status": prior.status, "url": redact_url(str(prior.url))}
+                                for prior in response.history
+                            ]
+                            item["final_url"] = redact_url(str(response.url))
+
+                            print(
+                                f"[JOB {number:02d}] HEADERS status={response.status} "
+                                f"connection={item['response_connection']!r}",
+                                flush=True,
+                            )
+                            for key, value in item["response_headers"].items():
+                                print(f"[JOB {number:02d}]   RESP {key}: {value}", flush=True)
+                            if item["redirect_location"]:
+                                print(
+                                    f"[JOB {number:02d}]   REDIRECT Location: "
+                                    f"{redact_url(str(response.url.join(aiohttp.client_reqrep.URL(item['redirect_location'])))) if False else '[present; see report/header]'}",
+                                    flush=True,
+                                )
+
+                            if args.hold_open:
+                                print(
+                                    f"[JOB {number:02d}] Holding response context for "
+                                    f"{args.hold_open:.2f}s (not TCP keep-alive)",
+                                    flush=True,
+                                )
+                                await asyncio.sleep(args.hold_open)
+
+                            body, truncated = await read_limited_body(response)
+                            elapsed = (time.perf_counter() - request_started) * 1000
+                            content_type = response.headers.get("Content-Type", "")
+                            item.update(
+                                state="DONE",
+                                latency_ms=round(elapsed, 2),
+                                response_bytes=len(body),
+                                response_truncated=truncated,
+                                body_preview=make_body_preview(body, content_type, truncated),
+                                ok=200 <= response.status < 400,
+                            )
+                            print(
+                                f"[JOB {number:02d}] DONE status={response.status} "
+                                f"latency={elapsed:.2f}ms bytes_captured={len(body)} "
+                                f"truncated={truncated} connection_policy={policy}",
+                                flush=True,
+                            )
+                            if item["body_preview"]:
+                                print(f"[JOB {number:02d}] BODY {item['body_preview']}", flush=True)
+                            if response.status >= 400:
+                                item["error_type"] = "HTTP_STATUS"
+                                item["error"] = f"HTTP {response.status}"
+                    except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as error:
+                        elapsed = (time.perf_counter() - request_started) * 1000
+                        item.update(
+                            state="FAILED",
+                            latency_ms=round(elapsed, 2),
+                            error_type=classify_error(error),
+                            error=f"{type(error).__name__}: {error}",
+                        )
+                        print(
+                            f"[JOB {number:02d}] FAILED type={item['error_type']} "
+                            f"after {elapsed:.2f}ms: {item['error']}",
+                            flush=True,
+                        )
+            except asyncio.CancelledError:
+                item["state"] = "CANCELLED"
+                item["error_type"] = "CANCELLED"
+                item["error"] = "Stopped by user."
+                raise
+            finally:
+                results.append(item)
+                async with state_lock:
+                    if state["running"] > 0 and item["state"] != "QUEUED":
+                        state["running"] -= 1
+                    elif item["state"] == "QUEUED":
+                        state["queued"] = max(0, state["queued"] - 1)
+                    state["completed"] += 1
+                    job_line()
+
+        jobs = [
+            asyncio.create_task(one_request(number))
+            for number in range(1, args.requests + 1)
+        ]
         try:
             await asyncio.gather(*jobs)
         except asyncio.CancelledError:
+            interrupted = True
             for task in jobs:
-                task.cancel()
+                if not task.done():
+                    task.cancel()
             await asyncio.gather(*jobs, return_exceptions=True)
-            raise
 
     total_seconds = time.perf_counter() - started
-    latencies = sorted(x["latency_ms"] for x in results)
-    success = sum(1 for x in results if x["ok"])
-    failed = len(results) - success
-    average = sum(latencies) / len(latencies) if latencies else 0
+    ordered = sorted(results, key=lambda value: value["number"])
+    latencies = sorted(
+        value["latency_ms"] for value in ordered if value["latency_ms"] is not None
+    )
+    success = sum(1 for value in ordered if value["ok"])
+    http_errors = sum(1 for value in ordered if value["error_type"] == "HTTP_STATUS")
+    network_errors = sum(
+        1 for value in ordered
+        if value["error_type"] not in {None, "HTTP_STATUS", "CANCELLED"}
+    )
+    average = sum(latencies) / len(latencies) if latencies else 0.0
     p95_index = max(0, min(len(latencies) - 1, int(0.95 * len(latencies) + 0.999) - 1)) if latencies else 0
+    summary = {
+        "requested_jobs": args.requests,
+        "completed_jobs": len(ordered),
+        "successful_responses": success,
+        "http_status_errors": http_errors,
+        "network_errors": network_errors,
+        "interrupted": interrupted,
+        "average_latency_ms": round(average, 2),
+        "p95_latency_ms": round(latencies[p95_index], 2) if latencies else None,
+        "total_elapsed_seconds": round(total_seconds, 2),
+    }
 
     print("\n========== TEST SUMMARY ==========")
-    print(f"Jobs completed: {len(results)}/{args.requests}")
+    print(f"Jobs completed: {len(ordered)}/{args.requests}")
     print(f"Successful responses: {success}")
-    print(f"Failed/non-2xx/3xx: {failed}")
+    print(f"HTTP status errors: {http_errors}")
+    print(f"Network/client errors: {network_errors}")
     print(f"Average latency: {average:.2f} ms")
     if latencies:
         print(f"P95 latency: {latencies[p95_index]:.2f} ms")
     print(f"Total elapsed: {total_seconds:.2f} s")
+    if interrupted:
+        print("Stopped early by user; partial results are retained.")
     print("==================================")
-    print("This bounded diagnostic is not a full capacity benchmark. For higher load, use an isolated staging environment with infrastructure-owner approval and monitoring.")
+
+    report = {
+        "tool": "HOVIYAT Controlled HTTP Diagnostic",
+        "version": "2.0",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "target": safe_url,
+        "connection_mode": args.connection_mode,
+        "methods": args.method_sequence,
+        "summary": summary,
+        "results": ordered,
+    }
+    if args.json_report:
+        path = Path(args.json_report)
+        path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"JSON report saved: {path}")
+    if args.csv_report:
+        path = Path(args.csv_report)
+        fields = [
+            "number", "method", "state", "status", "ok", "connection_mode",
+            "latency_ms", "response_bytes", "response_truncated",
+            "response_connection", "redirect_location", "error_type", "error",
+        ]
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
+            writer.writeheader()
+            writer.writerows(ordered)
+        print(f"CSV report saved: {path}")
+
+    print(
+        "This is a low-volume diagnostic, not a capacity/load test. "
+        "Use an isolated staging environment and infrastructure-owner monitoring for broader testing."
+    )
+    return 130 if interrupted else 0
 
 
 def main():
     args = parse_args()
     try:
         validate(args)
-        asyncio.run(run(args))
+        return asyncio.run(run(args))
     except KeyboardInterrupt:
-        print("\nStopped by user.", file=sys.stderr)
+        print("\nEmergency stop requested.", file=sys.stderr)
         return 130
-    except ValueError as error:
-        print(f"Configuration error: {error}", file=sys.stderr)
+    except (ValueError, OSError) as error:
+        print(f"Configuration/report error: {error}", file=sys.stderr)
         return 2
-    return 0
 
 
 if __name__ == "__main__":
