@@ -15,6 +15,54 @@
  */
 import { supabase, auth } from "./supabase-init.js";
 
+const sensitiveProtectionSurfaces = new Set();
+let screenshotShieldPreference = false;
+let nativeSecurityPluginPromise = null;
+
+async function getNativeSecurityPlugin() {
+  if(typeof window==='undefined'||window.Capacitor?.getPlatform?.()!=='android') return null;
+  if(!nativeSecurityPluginPromise) {
+    nativeSecurityPluginPromise=import("https://esm.sh/@capacitor/core@6.1.2")
+      .then(({registerPlugin})=>registerPlugin("HoviyatSecurity"));
+  }
+  return nativeSecurityPluginPromise;
+}
+
+async function applyNativeScreenshotProtection(enabled) {
+  const plugin=await getNativeSecurityPlugin();
+  if(!plugin) {
+    document.body?.classList.toggle('screenshot-shield-on',Boolean(enabled));
+    return {enabled:Boolean(enabled),nativeProtected:false};
+  }
+  const result=await plugin.setScreenshotProtection({enabled:Boolean(enabled)});
+  if(result?.nativeProtected!==true||Boolean(result.enabled)!==Boolean(enabled)) {
+    throw new Error('HOVIYAT_NATIVE_SCREEN_PROTECTION_NOT_CONFIRMED');
+  }
+  return {enabled:Boolean(enabled),nativeProtected:true};
+}
+
+export async function applyScreenshotShield(enabled) {
+  screenshotShieldPreference=Boolean(enabled);
+  return applyNativeScreenshotProtection(screenshotShieldPreference||sensitiveProtectionSurfaces.size>0);
+}
+
+export async function setSensitiveSurfaceProtection(surfaceId,active) {
+  if(typeof surfaceId!=='string'||!surfaceId.trim()||surfaceId.length>80||typeof active!=='boolean') {
+    throw new Error('HOVIYAT_INVALID_SENSITIVE_SURFACE');
+  }
+  if(active) sensitiveProtectionSurfaces.add(surfaceId);
+  else sensitiveProtectionSurfaces.delete(surfaceId);
+  return applyNativeScreenshotProtection(screenshotShieldPreference||sensitiveProtectionSurfaces.size>0);
+}
+
+supabase.auth.onAuthStateChange((_event,session)=>{
+  if(!session?.user) {
+    screenshotShieldPreference=false;
+    sensitiveProtectionSurfaces.clear();
+    void applyNativeScreenshotProtection(false).catch(()=>undefined);
+  }
+});
+
 /** auth.currentUser در این پروژه به‌صورت async پر می‌شود (بعد از resolve شدن
  * session)؛ اگر یکی از توابع این فایل زودتر از موعد صدا زده شود (مثلاً
  * درست موقع بوت اپ)، auth.currentUser هنوز null است. این تابع قبل از هر
@@ -133,11 +181,14 @@ export async function listMyLoginEvents(limit = 20) {
 
 export async function getSecuritySettings() {
   const uid = await requireUid();
-  const { data } = await supabase.from("security_settings").select("*").eq("uid", uid).maybeSingle();
-  return data || {
+  const { data, error } = await supabase.from("security_settings").select("*").eq("uid", uid).maybeSingle();
+  if(error) throw error;
+  const settings=data || {
     app_lock_enabled: false, biometric_enabled: false, twofa_enabled: false,
     auto_delete_days: 0, block_forwarding: true, screenshot_shield: false,
   };
+  screenshotShieldPreference=Boolean(settings.screenshot_shield);
+  return settings;
 }
 
 async function upsertOwnSettings(patch) {
@@ -150,7 +201,22 @@ export async function setAutoDeleteDays(days) {
   await upsertOwnSettings({ auto_delete_days: Math.max(0, Number(days) || 0) });
 }
 export async function setScreenshotShield(enabled) {
-  await upsertOwnSettings({ screenshot_shield: !!enabled });
+  if(typeof enabled!=='boolean') throw new Error('HOVIYAT_INVALID_SCREENSHOT_SETTING');
+  const uid=await requireUid();
+  const {data:previousRow,error:readError}=await supabase.from("security_settings")
+    .select("screenshot_shield").eq("uid",uid).maybeSingle();
+  if(readError) throw readError;
+  const previous=Boolean(previousRow?.screenshot_shield);
+  const desired=enabled||sensitiveProtectionSurfaces.size>0;
+  const applied=await applyNativeScreenshotProtection(desired);
+  try {
+    await upsertOwnSettings({ screenshot_shield: enabled });
+    screenshotShieldPreference=enabled;
+    return {enabled,nativeProtected:applied.nativeProtected};
+  } catch(error) {
+    try { await applyNativeScreenshotProtection(previous||sensitiveProtectionSurfaces.size>0); } catch { /* remain fail-closed if native rollback is unavailable */ }
+    throw error;
+  }
 }
 export async function setBlockForwarding(enabled) {
   await upsertOwnSettings({ block_forwarding: !!enabled });
