@@ -108,6 +108,9 @@ assert.ok(background.includes('prepareHoviyatWallPaperUpload')&&background.inclu
 assert.ok(wallpaperPreview.includes('discardHoviyatWallPaperUpload'),'cancelled wallpaper uploads must be removed from HOVIYAT Storage');
 const settings=read('src/components/sidebarLeft/tabs/settings.tsx');
 const webAppUi=read('src/components/webApp.tsx');
+assert.equal((settings.match(/HOVIYAT\\.MiniApps/g)||[]).length,1,'native Settings must contain exactly one HOVIYAT Mini App row');
+assert.equal((settings.match(/HOVIYAT\\.NewsCenter/g)||[]).length,1,'native Settings must contain exactly one HOVIYAT News Center row');
+
 assert.ok(settings.includes('makeSubTabConfig')&&settings.includes('onDevicesClick')&&settings.includes('openHoviyatMiniApps')&&settings.includes('HOVIYAT.MiniApps'),'keep the HOVIYAT Mini App launcher in the native Web K Settings page');
 assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App interface must remain intact');
 
