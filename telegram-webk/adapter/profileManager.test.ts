@@ -175,6 +175,16 @@ describe('HOVIYAT native profile manager bridge',()=>{
     expect(manager.getCachedProfileByPeerId(42)).toBeUndefined();
   });
 
+  it('treats Telegram Web K NULL_PEER_ID zero as no peer and never queries a user profile',async()=>{
+    const {manager,rpc}=makeBackend();
+
+    await expect(manager.getProfileByPeerId(0)).resolves.toBeUndefined();
+    await expect(manager.getProfileByPeerId('0')).resolves.toBeUndefined();
+    await expect(manager.getProfileByPeerId({toPeerId:()=>0})).resolves.toBeUndefined();
+
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('rejects invalid peer ids rather than returning an unrelated profile',async()=>{
     const {manager,rpc}=makeBackend();
     await expect(manager.getProfileByPeerId(0)).rejects.toThrow('HOVIYAT_INVALID_PROFILE_PEER');
