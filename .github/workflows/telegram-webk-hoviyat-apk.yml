@@ -146,7 +146,7 @@ jobs:
           if grep -q '^networkTimeout=' "$PROPERTIES"; then
             sed -i 's/^networkTimeout=.*/networkTimeout=120000/' "$PROPERTIES"
           else
-            printf '\\nnetworkTimeout=120000\\n' >> "$PROPERTIES"
+            printf '\nnetworkTimeout=120000\n' >> "$PROPERTIES"
           fi
 
       - name: Build HOVIYAT Web K Debug APK
