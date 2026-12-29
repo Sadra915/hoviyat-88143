@@ -10,6 +10,7 @@ on:
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/test-hoviyat-webk-startup.mjs"
       - "telegram-webk/adapter/patch-audit.test.mjs"
+      - "tests/secret-chat-security-audit.mjs"
       - "scripts/verify-hoviyat-webk-dist.mjs"
       - "capacitor.config.json"
       - "scripts/patch-android-branding.mjs"
