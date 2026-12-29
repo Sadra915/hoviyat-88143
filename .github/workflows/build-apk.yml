@@ -39,6 +39,7 @@ jobs:
           node --check js/security.js
           node --check js/secretchat.js
           node tests/secret-chat-security-audit.mjs
+          node tests/secret-chat-crypto-roundtrip.mjs
           node tests/story-feature-audit.mjs
           node tests/media-storage-path.test.mjs
           node tests/economy-push-audit.mjs
