@@ -167,11 +167,13 @@ export class HoviyatProfileManager {
 
   private normalizePeerId(value:unknown):number {
     if(typeof value==='number') {
-      if(Number.isSafeInteger(value)&&value!==0) return value;
+      // Telegram Web K's NULL_PEER_ID is the numeric sentinel 0. It means
+      // "there is no peer", not a user whose ID happens to be zero.
+      if(value===0) return 0;
+      if(Number.isSafeInteger(value)) return value;
       const reason=Number.isNaN(value)?'nan'
         :!Number.isFinite(value)?'non-finite'
         :!Number.isInteger(value)?'non-integer'
-        :value===0?'zero'
         :'outside-safe-integer-range';
       throw new Error('HOVIYAT_INVALID_PROFILE_PEER:number:'+String(value)+':'+reason);
     }
@@ -185,14 +187,16 @@ export class HoviyatProfileManager {
         if(Number.isSafeInteger(raw)&&raw>0) return nativePeer[1].toLowerCase()==='u'?raw:-raw;
       }
       const numeric=Number(normalized);
-      if(Number.isSafeInteger(numeric)&&numeric!==0) return numeric;
+      if(numeric===0) return 0;
+      if(Number.isSafeInteger(numeric)) return numeric;
     }
     if(value&&typeof value==='object') {
       const peer=value as any;
       if(typeof peer.toPeerId==='function') {
         try {
           const id=Number(peer.toPeerId());
-          if(Number.isSafeInteger(id)&&id!==0) return id;
+          if(id===0) return 0;
+          if(Number.isSafeInteger(id)) return id;
         } catch {}
       }
       if(peer._==='peerUser' || peer._==='inputPeerUser' || peer._==='inputUser') {
@@ -266,6 +270,9 @@ export class HoviyatProfileManager {
 
   async getProfileByPeerId(peerId:unknown,override=false):Promise<any> {
     const id=await this.resolveProfilePeerId(peerId);
+    // NULL_PEER_ID represents absence. Do not query Supabase with peer ID 0
+    // and do not synthesize a user profile for it.
+    if(id===0) return undefined;
     if(id<0) {
       // Chat and channel full profiles retain their existing membership/permission checks.
       return await this.getChatFull(Math.abs(id),override);
