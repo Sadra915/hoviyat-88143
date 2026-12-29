@@ -32,6 +32,10 @@ const pluginPath=path.join(path.dirname(mainActivityPath),'HoviyatSecurityPlugin
 assert.ok(fs.existsSync(pluginPath),'HOVIYAT native screenshot protection plugin source must be generated.');
 const mainActivity=fs.readFileSync(mainActivityPath,'utf8');
 const plugin=fs.readFileSync(pluginPath,'utf8');
+const manifestPath=path.resolve('android/app/src/main/AndroidManifest.xml');
+assert.ok(fs.existsSync(manifestPath),'AndroidManifest.xml must exist for overlay protections.');
+const manifest=fs.readFileSync(manifestPath,'utf8');
+assert.ok(manifest.includes('android.permission.HIDE_OVERLAY_WINDOWS'),'Android must request HIDE_OVERLAY_WINDOWS to mitigate obscuring overlays and tapjacking.');
 assert.ok(mainActivity.includes('registerPlugin(HoviyatSecurityPlugin.class)'),'MainActivity must register HoviyatSecurityPlugin before the Capacitor bridge starts.');
 assert.ok(plugin.includes('@CapacitorPlugin(name = "HoviyatSecurity")'),'native security plugin must be discoverable by Capacitor.');
 assert.ok(plugin.includes('WindowManager.LayoutParams.FLAG_SECURE')&&plugin.includes('window.addFlags(secureFlag)')&&plugin.includes('window.clearFlags(secureFlag)'),'native screenshot setting must actually toggle Android FLAG_SECURE.');
