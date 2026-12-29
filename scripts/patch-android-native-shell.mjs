@@ -83,6 +83,18 @@ const securityPluginSource=[
 ].join('\n');
 fs.writeFileSync(securityPluginPath,securityPluginSource,'utf8');
 
+const manifestPath=path.resolve('android/app/src/main/AndroidManifest.xml');
+if(!fs.existsSync(manifestPath)) throw new Error('AndroidManifest.xml was not found for overlay protection.');
+let manifest=fs.readFileSync(manifestPath,'utf8');
+const overlayPermission='<uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />';
+if(!manifest.includes(overlayPermission)){
+  const manifestRoot=manifest.match(/<manifest\\b[^>]*>/)?.[0];
+  if(!manifestRoot) throw new Error('Android manifest root element is missing.');
+  manifest=manifest.replace(manifestRoot,manifestRoot+'\\n    '+overlayPermission);
+  fs.writeFileSync(manifestPath,manifest,'utf8');
+}
+if(!manifest.includes(overlayPermission)) throw new Error('Android overlay protection permission was not installed.');
+
 const imports=[
   'import android.graphics.Color;',
   'import android.os.Build;',
