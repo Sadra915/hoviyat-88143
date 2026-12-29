@@ -28,6 +28,14 @@ async function getNativeSecurityPlugin() {
   return nativeSecurityPluginPromise;
 }
 
+let screenshotApplyQueue=Promise.resolve();
+
+function applyNativeScreenshotProtectionSerial(enabled) {
+  const pending=screenshotApplyQueue.then(()=>applyNativeScreenshotProtection(enabled));
+  screenshotApplyQueue=pending.then(()=>undefined,()=>undefined);
+  return pending;
+}
+
 async function applyNativeScreenshotProtection(enabled) {
   const plugin=await getNativeSecurityPlugin();
   if(!plugin) {
@@ -43,7 +51,7 @@ async function applyNativeScreenshotProtection(enabled) {
 
 export async function applyScreenshotShield(enabled) {
   screenshotShieldPreference=Boolean(enabled);
-  return applyNativeScreenshotProtection(screenshotShieldPreference||sensitiveProtectionSurfaces.size>0);
+  return applyNativeScreenshotProtectionSerial(screenshotShieldPreference||sensitiveProtectionSurfaces.size>0);
 }
 
 export function hasSensitiveSurfaceProtection() {
@@ -56,14 +64,14 @@ export async function setSensitiveSurfaceProtection(surfaceId,active) {
   }
   if(active) sensitiveProtectionSurfaces.add(surfaceId);
   else sensitiveProtectionSurfaces.delete(surfaceId);
-  return applyNativeScreenshotProtection(screenshotShieldPreference||sensitiveProtectionSurfaces.size>0);
+  return applyNativeScreenshotProtectionSerial(screenshotShieldPreference||sensitiveProtectionSurfaces.size>0);
 }
 
 supabase.auth.onAuthStateChange((_event,session)=>{
   if(!session?.user) {
     screenshotShieldPreference=false;
     sensitiveProtectionSurfaces.clear();
-    void applyNativeScreenshotProtection(false).catch(()=>undefined);
+    void applyNativeScreenshotProtectionSerial(false).catch(()=>undefined);
   }
 });
 
@@ -212,13 +220,13 @@ export async function setScreenshotShield(enabled) {
   if(readError) throw readError;
   const previous=Boolean(previousRow?.screenshot_shield);
   const desired=enabled||sensitiveProtectionSurfaces.size>0;
-  const applied=await applyNativeScreenshotProtection(desired);
+  const applied=await applyNativeScreenshotProtectionSerial(desired);
   try {
     await upsertOwnSettings({ screenshot_shield: enabled });
     screenshotShieldPreference=enabled;
     return {enabled,nativeProtected:applied.nativeProtected};
   } catch(error) {
-    try { await applyNativeScreenshotProtection(previous||sensitiveProtectionSurfaces.size>0); } catch { /* remain fail-closed if native rollback is unavailable */ }
+    try { await applyNativeScreenshotProtectionSerial(previous||sensitiveProtectionSurfaces.size>0); } catch { /* remain fail-closed if native rollback is unavailable */ }
     throw error;
   }
 }
