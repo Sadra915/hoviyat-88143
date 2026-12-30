@@ -1522,6 +1522,16 @@ async function loadAndApplyAppPreferences(){
 
 if(!window.__HOVIYAT_SETTINGS_RUNTIME_BOUND){
   window.__HOVIYAT_SETTINGS_RUNTIME_BOUND=true;
+  const systemThemeMedia=window.matchMedia?.("(prefers-color-scheme: dark)");
+  if(systemThemeMedia){
+    const syncSystemTheme=()=>{
+      if(document.documentElement.dataset.themePreference==="system"){
+        document.documentElement.dataset.theme=systemThemeMedia.matches?"dark":"light";
+      }
+    };
+    systemThemeMedia.addEventListener?.("change",syncSystemTheme);
+    if(!systemThemeMedia.addEventListener) systemThemeMedia.addListener?.(syncSystemTheme);
+  }
   document.addEventListener("keydown",event=>{
     if(event.target?.id!=="messageInput"||event.key!=="Enter"||event.shiftKey||event.isComposing) return;
     if(document.documentElement.dataset.enterToSend!=="true") return;
@@ -1694,7 +1704,7 @@ async function renderSettingsDetail(key){
       <button class="btn-primary full" id="saveNotificationsDetail">ذخیره اعلان‌ها</button>`;
     } else if(key==="appearance"){
       const p=await getAppPrefs();
-      html+=`${settingSelect("theme","تم برنامه",document.documentElement.dataset.theme||"system",[["light","روشن"],["dark","تیره"],["system","سیستم"]])}${settingSelect("font_scale","اندازه متن",p.font_scale||"normal",[["small","کوچک"],["normal","عادی"],["large","بزرگ"],["xlarge","خیلی بزرگ"]])}${settingSelect("motion","حرکت",p.animation_pack||"mega",[["mega","کامل"],["reduced","کاهش‌یافته"],["off","خاموش"]])}<button class="btn-primary full" id="saveAppearanceDetail">ذخیره ظاهر</button>`;
+      html+=`${settingSelect("theme","تم برنامه",document.documentElement.dataset.themePreference||localStorage.getItem("hoviyat_theme")||"system",[["light","روشن"],["dark","تیره"],["system","سیستم"]])}${settingSelect("font_scale","اندازه متن",p.font_scale||"normal",[["small","کوچک"],["normal","عادی"],["large","بزرگ"],["xlarge","خیلی بزرگ"]])}${settingSelect("motion","حرکت",p.animation_pack||"mega",[["mega","کامل"],["reduced","کاهش‌یافته"],["off","خاموش"]])}<button class="btn-primary full" id="saveAppearanceDetail">ذخیره ظاهر</button>`;
     } else if(key==="chat"){
       const p=await getAppPrefs(); html+=`${settingToggle("enter_to_send","Enter برای ارسال",p.enter_to_send!==false)}${settingToggle("media_autoplay","پخش خودکار رسانه",p.media_autoplay!==false)}${settingSelect("bubble_style","سبک Bubble",p.bubble_style||"rounded",[["rounded","گرد"],["soft","نرم"],["compact","فشرده"]])}${settingSelect("chat_wallpaper","پس‌زمینه چت",p.chat_wallpaper||"default",[["default","پیش‌فرض"],["plain","ساده"],["soft","ملایم"],["night","شب"]])}<button class="btn-primary full" id="saveChatDetail">ذخیره گفتگو</button>`;
     } else if(key==="network"){
