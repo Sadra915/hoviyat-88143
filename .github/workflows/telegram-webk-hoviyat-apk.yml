@@ -11,6 +11,8 @@ on:
       - "scripts/test-hoviyat-webk-startup.mjs"
       - "telegram-webk/adapter/patch-audit.test.mjs"
       - "tests/secret-chat-security-audit.mjs"
+      - "tests/story-rls-audit.mjs"
+      - "docs/BACKUP_2026-12-30_STORIES_SECURITY_BEFORE.md"
       - "scripts/verify-hoviyat-webk-dist.mjs"
       - "capacitor.config.json"
       - "scripts/patch-android-branding.mjs"
@@ -59,6 +61,7 @@ jobs:
           node --check scripts/patch-android-contacts.mjs
           node --check scripts/patch-android-native-shell.mjs
           node --check scripts/test-hoviyat-webk-startup.mjs
+          node tests/story-rls-audit.mjs
 
       - name: Apply HOVIYAT Supabase integration
         run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
