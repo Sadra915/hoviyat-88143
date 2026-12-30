@@ -51,6 +51,11 @@ function unbase64(value:string):Uint8Array {
 function concatAad(chatId:string,senderId:string):Uint8Array {
   return new TextEncoder().encode('hoviyat-secret-v'+PROTOCOL_VERSION+'|'+chatId+'|'+senderId);
 }
+function asArrayBuffer(bytes:Uint8Array):ArrayBuffer {
+  const copy=new Uint8Array(bytes.byteLength);
+  copy.set(bytes);
+  return copy.buffer;
+}
 function fingerprintStorageKey(uid:string,peerId:string):string {
   return 'hoviyat-secret-peer-fp-v2:'+uid+':'+peerId;
 }
@@ -127,9 +132,9 @@ async function deriveSharedSecret(peerPublicKey:JsonWebKey,uid:string,peerId:str
   return secret;
 }
 async function hkdfAesKey(secret:Uint8Array,salt:Uint8Array,info:string):Promise<CryptoKey> {
-  const material=await crypto.subtle.importKey('raw',secret,'HKDF',false,['deriveKey']);
+  const material=await crypto.subtle.importKey('raw',asArrayBuffer(secret),'HKDF',false,['deriveKey']);
   return crypto.subtle.deriveKey(
-    {name:'HKDF',hash:'SHA-256',salt,info:new TextEncoder().encode(info)},
+    {name:'HKDF',hash:'SHA-256',salt:asArrayBuffer(salt),info:asArrayBuffer(new TextEncoder().encode(info))},
     material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']
   );
 }
@@ -140,25 +145,25 @@ async function encryptMessage(secret:Uint8Array,plaintext:string,chatId:string,s
   const aad=concatAad(chatId,senderId);
   const contentKey=await hkdfAesKey(secret,salt,'hoviyat/secret/content/1');
   const envelopeKey=await hkdfAesKey(secret,salt,'hoviyat/secret/envelope/2');
-  const inner=await crypto.subtle.encrypt({name:'AES-GCM',iv:innerIv,additionalData:aad},contentKey,new TextEncoder().encode(plaintext));
+  const inner=await crypto.subtle.encrypt({name:'AES-GCM',iv:asArrayBuffer(innerIv),additionalData:asArrayBuffer(aad)},contentKey,asArrayBuffer(new TextEncoder().encode(plaintext)));
   const envelope=new TextEncoder().encode(JSON.stringify({v:PROTOCOL_VERSION,i:base64(new Uint8Array(innerIv)),c:base64(new Uint8Array(inner))}));
-  const outer=await crypto.subtle.encrypt({name:'AES-GCM',iv:outerIv,additionalData:aad},envelopeKey,envelope);
+  const outer=await crypto.subtle.encrypt({name:'AES-GCM',iv:asArrayBuffer(outerIv),additionalData:asArrayBuffer(aad)},envelopeKey,asArrayBuffer(envelope));
   return {ciphertext:base64(new Uint8Array(outer)),iv:base64(new Uint8Array(outerIv)),salt:base64(salt),cryptoVersion:PROTOCOL_VERSION};
 }
 async function decryptMessage(secret:Uint8Array,row:any,chatId:string):Promise<string> {
   if(!row.salt) {
-    const legacyKey=await crypto.subtle.importKey('raw',secret,{name:'AES-GCM'},false,['decrypt']);
-    const plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:unbase64(String(row.iv))},legacyKey,unbase64(String(row.ciphertext)));
+    const legacyKey=await crypto.subtle.importKey('raw',asArrayBuffer(secret),{name:'AES-GCM'},false,['decrypt']);
+    const plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:asArrayBuffer(unbase64(String(row.iv)))},legacyKey,asArrayBuffer(unbase64(String(row.ciphertext))));
     return new TextDecoder().decode(plaintext);
   }
   const salt=unbase64(String(row.salt));
   const aad=concatAad(chatId,String(row.sender_id));
   const contentKey=await hkdfAesKey(secret,salt,'hoviyat/secret/content/1');
   const envelopeKey=await hkdfAesKey(secret,salt,'hoviyat/secret/envelope/2');
-  const envelopeBytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unbase64(String(row.iv)),additionalData:aad},envelopeKey,unbase64(String(row.ciphertext)));
+  const envelopeBytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:asArrayBuffer(unbase64(String(row.iv))),additionalData:asArrayBuffer(aad)},envelopeKey,asArrayBuffer(unbase64(String(row.ciphertext))));
   const envelope=JSON.parse(new TextDecoder().decode(envelopeBytes));
   if(envelope?.v!==PROTOCOL_VERSION) throw new Error('HOVIYAT_SECRET_CRYPTO_VERSION_UNSUPPORTED');
-  const plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:unbase64(String(envelope.i)),additionalData:aad},contentKey,unbase64(String(envelope.c)));
+  const plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv:asArrayBuffer(unbase64(String(envelope.i))),additionalData:asArrayBuffer(aad)},contentKey,asArrayBuffer(unbase64(String(envelope.c))));
   return new TextDecoder().decode(plaintext);
 }
 export async function getMySecretChatUserId():Promise<string> {
