@@ -1668,6 +1668,114 @@ export default ActiveWebSessions;
   return component;
 });
 
+patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'remove Telegram-only password/passkey/payment/draft actions from HOVIYAT Security settings', (source) => {
+  const removeBlock=(start:string,end:string,label:string) => {
+    const a=source.indexOf(start);
+    if(a<0) throw new Error('Privacy settings anchor missing: '+label);
+    const b=source.indexOf(end,a);
+    if(b<0) throw new Error('Privacy settings end anchor missing: '+label);
+    source=source.slice(0,a)+source.slice(b);
+  };
+
+  // These are Telegram-account features, not HOVIYAT authentication methods.
+  // Never invoke Telegram password/passkey APIs or leave rejected promises on page mount.
+  removeBlock(
+    '        const refreshPasswordState = async() => {',
+    '        let websites: WebAuthorization[];',
+    'Telegram password manager bootstrap'
+  );
+  removeBlock(
+    '        let passkeys: Passkey[];',
+    '        let autoDeletePeriod: number;',
+    'Telegram passkey local state'
+  );
+  removeBlock(
+    '        const openPasskeysTab = () => {',
+    '        const updateActiveWebsites =',
+    'Telegram passkey navigation'
+  );
+  removeBlock(
+    '        const updatePasskeys = () => {',
+    '        renderComponent({',
+    'Telegram passkey network bootstrap'
+  );
+
+  // The account password and passkey rows must not be visible in HOVIYAT.
+  const passwordRowStart='              <Row clickable={() => {\n                if(twoFactorFrozen()) return;';
+  const passwordRowEnd='              </Row>\n              <Show when={!emailHidden()}>';
+  if(source.includes(passwordRowStart)) {
+    const a=source.indexOf(passwordRowStart);
+    const b=source.indexOf(passwordRowEnd,a);
+    if(b<0) throw new Error('Two-step verification row end anchor changed.');
+    source=source.slice(0,a)+ '              <Show when={import.meta.env.VITE_HOVIYAT_MODE !== \'true\'}>\n'+
+      source.slice(a,b+('              </Row>\n').length)+
+      '              </Show>\n'+source.slice(b+('              </Row>\n').length);
+  } else if(!source.includes('VITE_HOVIYAT_MODE !== \'true\'}>')) {
+    throw new Error('Two-step verification row anchor changed.');
+  }
+
+  const passkeyStart='              <Row\n                classList={{hide: passkeysHidden()}}';
+  const passkeyEnd='              </Row>\n            </>';
+  if(source.includes(passkeyStart)) {
+    const a=source.indexOf(passkeyStart);
+    const b=source.indexOf(passkeyEnd,a);
+    if(b<0) throw new Error('Passkey row end anchor changed.');
+    source=source.slice(0,a)+source.slice(b+('              </Row>\n').length);
+  }
+
+  const passwordStateBlock='        const applyPasswordState = (state: AccountPassword) => {';
+  if(source.includes(passwordStateBlock)) {
+    removeBlock(passwordStateBlock,'        const setPasscodeEnabledState =','Telegram password state loader');
+  }
+  source=source.replace(
+    '        tab.managers.passwordManager.getState().then(applyPasswordState);\n',
+    ''
+  );
+  if(source.includes('passwordManager.getState()')) throw new Error('Telegram password-manager call remains in HOVIYAT Security settings.');
+  source=source.replace('        updatePasskeys();\n','');
+  if(source.includes('getPasskeys()')||source.includes('showPasskeyPopup(')) throw new Error('Telegram passkey call remains in HOVIYAT Security settings.');
+
+  // The HOVIYAT account backend does not offer these Telegram-specific data controls.
+  // Hide their entire action surfaces; do not show controls that always reject.
+  source=source.replace(
+    '<Section name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">',
+    '<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \'true\'}} name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">'
+  );
+  source=source.replace(
+    '<Section name="FilterChats">',
+    '<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \'true\'}} name="FilterChats">'
+  );
+  source=source.replace(
+    '<Section name="Contacts" caption="SuggestContactsInfo">',
+    '<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \'true\'}} name="Contacts" caption="SuggestContactsInfo">'
+  );
+  source=source.replace(
+    '<Section name="DeleteAccountTitle" caption="DeleteAccountHelp">',
+    '<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \'true\'}} name="DeleteAccountTitle" caption="DeleteAccountHelp">'
+  );
+
+  // These async probes target unsupported Telegram features and must not run.
+  source=source.replace(
+    '      promises.push(tab.managers.appUsersManager.isTopPeersEnabled().then(topPeersSignal[1], noop));\n',
+    ''
+  );
+  source=source.replace(
+    '      tab.managers.appAccountManager.getAccountTTL().then(accountTTLSignal[1], noop);\n',
+    ''
+  );
+
+  // The hidden surfaces above also guard their click handlers; retain a fail-fast
+  // assertion so upstream changes cannot silently re-enable them in HOVIYAT.
+  if(source.includes('appPaymentsManager.clearSavedInfo') && !source.includes("name=\"PrivacyPayments\"")) {
+    throw new Error('HOVIYAT clear-payment action lost its guard.');
+  }
+  if(source.includes('appDraftsManager.clearAllDrafts') && !source.includes("name=\"FilterChats\"")) {
+    throw new Error('HOVIYAT draft-clear action lost its guard.');
+  }
+
+  return source;
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
