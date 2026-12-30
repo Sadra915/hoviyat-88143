@@ -8,6 +8,7 @@ const read = file => fs.readFileSync(path.join(sourceRoot,file),'utf8');
 
 const proxy=read('src/lib/getProxiedManagers.ts');
 const api=read('src/lib/apiManagerProxy.ts');
+const lottieLoader=read('src/lib/lottie/lottieLoader.ts');
 const index=read('src/index.ts');
 const bridge=read('src/hoviyat/managerBridge.ts');
 const users=read('src/hoviyat/usersManager.ts');
@@ -69,6 +70,12 @@ assert.ok(proxy.indexOf('dispatchHoviyatManager')<proxy.indexOf("apiManagerProxy
 assert.ok(api.includes("VITE_HOVIYAT_MODE !== 'true'"),'worker/Service Worker/crypto worker registration must be disabled');
 assert.ok(api.includes('buildHoviyatWorkerlessStates'),'Supabase state bootstrap must be used');
 assert.ok(api.includes('HOVIYAT_DIRECT_WORKER_CALL_DISABLED'),'direct Telegram worker invokes must fail closed');
+const lottieHoviyatStart=lottieLoader.indexOf("if(import.meta.env.VITE_HOVIYAT_MODE === 'true')");
+const lottieUpstreamStart=lottieLoader.indexOf('await apiManagerProxy.registerThreadedWorker({',lottieHoviyatStart);
+assert.ok(lottieHoviyatStart>=0&&lottieUpstreamStart>lottieHoviyatStart,'HOVIYAT must register its own isolated Lottie renderer before the upstream shared-worker path');
+const lottieHoviyatBranch=lottieLoader.slice(lottieHoviyatStart,lottieUpstreamStart);
+assert.ok(lottieHoviyatBranch.includes("new URL('./tlottie.worker.ts', import.meta.url)")&&lottieHoviyatBranch.includes('lottieMessagePort.attachPort(worker)'),'HOVIYAT Lottie must attach one dedicated renderer worker directly');
+assert.ok(!lottieHoviyatBranch.includes('apiManagerProxy.invoke')&&!lottieHoviyatBranch.includes('apiManagerProxy.registerThreadedWorker'),'HOVIYAT Lottie must not call the disabled Telegram worker proxy');
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
 assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
 assert.ok(index.includes('HOVIYAT_FONT_LOAD_SKIPPED')&&index.includes('Promise.race')&&index.includes('elem.style.opacity = \'\';'),'font loading must fail open and never leave the signed-in UI at opacity zero');
