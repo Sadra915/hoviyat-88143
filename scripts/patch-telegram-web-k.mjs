@@ -1556,6 +1556,118 @@ patch('src/lang.ts', 'add HOVIYAT economy toast strings while keeping the origin
   ].join('\n'));
 });
 
+patch('src/components/sidebarLeft/tabs/activeWebSessions.tsx', 'render HOVIYAT device sessions instead of Telegram bot web authorizations', (source) => {
+  const component = `import {Component, createSignal, For, Show} from 'solid-js';
+import Button from '@components/buttonTsx';
+import Section from '@components/section';
+import {formatDateAccordingToTodayNew} from '@helpers/date';
+import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
+import type {AppActiveWebSessionsTab} from '@components/solidJsTabs/tabs';
+import {useHotReloadGuard} from '@lib/solidjs/hotReloadGuard';
+
+type HoviyatAuthorization = {
+  hash: string|number;
+  device_model: string;
+  platform: string;
+  system_version: string;
+  app_version: string;
+  date_created: number;
+  date_active: number;
+  pFlags?: {current?:boolean;unconfirmed?:boolean};
+};
+
+const ActiveWebSessions: Component = () => {
+  const [tab] = useSuperTab<typeof AppActiveWebSessionsTab>();
+  const {Row, confirmationPopup, toastNew} = useHotReloadGuard();
+  const [sessions,setSessions] = createSignal<HoviyatAuthorization[]>(
+    Array.isArray(tab.payload)?tab.payload as HoviyatAuthorization[]:[]
+  );
+  const otherSessions = () => sessions().filter(session=>!session.pFlags?.current);
+
+  const disconnectAll = async() => {
+    try {
+      await confirmationPopup({
+        descriptionLangKey:'AreYouSureWebSessions',
+        button:{langKey:'Disconnect',isDanger:true}
+      });
+    } catch { return; }
+    try {
+      await tab.managers.appSeamlessLoginManager.resetWebAuthorizations();
+      tab.close();
+    } catch(error) {
+      console.warn('[HOVIYAT] Failed to revoke other device sessions:',error);
+      toastNew({langPackKey:'Error.AnError'});
+    }
+  };
+
+  const disconnect = async(session:HoviyatAuthorization) => {
+    if(session.pFlags?.current) return;
+    try {
+      await confirmationPopup({
+        descriptionLangKey:'TerminateWebSessionText',
+        button:{langKey:'Disconnect',isDanger:true}
+      });
+    } catch { return; }
+    try {
+      const revoked=await tab.managers.appSeamlessLoginManager.resetWebAuthorization(session.hash);
+      if(!revoked) throw new Error('HOVIYAT_DEVICE_SESSION_NOT_REVOKED');
+      setSessions(current=>current.filter(item=>item.hash!==session.hash));
+    } catch(error) {
+      console.warn('[HOVIYAT] Failed to revoke device session:',error);
+      toastNew({langPackKey:'Error.AnError'});
+    }
+  };
+
+  const SessionRow = (props:{session:HoviyatAuthorization}) => {
+    const session=()=>props.session;
+    return (
+      <Row class="session-row" clickable={()=>disconnect(session())} role="button" tabIndex={0}>
+        <Row.Media size="big">
+          <span aria-hidden="true" class="session-device-glyph">▣</span>
+        </Row.Media>
+        <Row.Title titleRight={formatDateAccordingToTodayNew(
+          new Date(Math.max(session().date_active,session().date_created)*1000)
+        )}>
+          {session().device_model||'دستگاه هویت'}
+        </Row.Title>
+        <Row.Midtitle>{[session().platform,session().app_version].filter(Boolean).join(' · ')}</Row.Midtitle>
+        <Row.Subtitle>{session().system_version||'نشست دستگاه هویت'}</Row.Subtitle>
+      </Row>
+    );
+  };
+
+  return (
+    <>
+      <Section caption="ClearOtherWebSessionsHelp">
+        <Button
+          class="btn-primary btn-transparent danger"
+          icon="stop"
+          text="TerminateAllWebSessions"
+          onClick={disconnectAll}
+          disabled={!otherSessions().length}
+        />
+      </Section>
+      <Show when={otherSessions().length} fallback={
+        <Section name="OtherWebSessions">
+          <div class="session-empty-state">نشست فعال دیگری برای حساب هویت پیدا نشد.</div>
+        </Section>
+      }>
+        <Section name="OtherWebSessions" caption="TerminateWebSessionInfo">
+          <For each={otherSessions()}>
+            {(session)=><SessionRow session={session}/>}
+          </For>
+        </Section>
+      </Show>
+    </>
+  );
+};
+
+export default ActiveWebSessions;
+`;
+  if(source===component) return source;
+  return component;
+});
+
 const hoviyatLogo = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="هویت">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f47721"/><stop offset="1" stop-color="#ee5a12"/></linearGradient></defs>
   <rect width="512" height="512" rx="128" fill="url(#g)"/>
