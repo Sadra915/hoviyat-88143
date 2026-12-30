@@ -1597,6 +1597,7 @@ if(/telegram|t\.me|telegram\.me/i.test(browserConfig)){
   throw new Error('Legacy Telegram origin remains in browserconfig.xml');
 }
 fs.writeFileSync(browserConfigPath,browserConfig,'utf8');
+fs.writeFileSync(path.join(sourceRoot,'public/assets/img/browserconfig.xml'),browserConfig,'utf8');
 
 // Vite's Web K production configuration disables publicDir copying. Use a bundled URL for
 // the avatar image and an inline data URL for browser/Apple favicons so no external logo path is broken.
@@ -1604,6 +1605,8 @@ const logoDataUrl = 'data:image/svg+xml,' + encodeURIComponent(hoviyatLogo);
 const indexPath = path.join(sourceRoot,'index.html');
 let brandedIndex = fs.readFileSync(indexPath,'utf8');
 brandedIndex = brandedIndex.replaceAll('href="assets/img/hoviyat-logo.svg"', 'href="' + logoDataUrl + '"');
+brandedIndex = brandedIndex.replace(/<meta name="msapplication-TileImage"[^>]*>/i, '<meta name="msapplication-TileImage" content="assets/img/hoviyat-icon-512.png">');
+brandedIndex = brandedIndex.replace(/<meta name="msapplication-config"[^>]*>/i, '<meta name="msapplication-config" content="assets/img/browserconfig.xml">');
 fs.writeFileSync(indexPath,brandedIndex,'utf8');
 console.log('[HOVIYAT] HOVIYAT SVG is bundled and favicon paths are self-contained.');
 
