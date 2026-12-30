@@ -138,8 +138,8 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
       if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:SELF_UUID,peer_id:17}],error:null};
       if(name==='get_hoviyat_peer_users') return {data:(args.p_peer_ids as number[]).filter((id:number)=>id===17||id===42).map((id:number)=>({
         peer_id:id,entity_uuid:id===17?SELF_UUID:OTHER_UUID,username:id===17?'self_test':'sadra_test',
-        display_name:id===17?'Self Test':'Sadra Test',photo_url:null,bio:'',verified:false,
-        online:false,last_seen_at:null,is_contact:false,is_self:id===17
+        display_name:id===17?'Self Test':'Sadra Test',photo_url:null as string|null,bio:'',verified:false,
+        online:false,last_seen_at:null as string|null,is_contact:false,is_self:id===17
       })),error:null};
       if(name==='set_my_user_block') return {data:true,error:null};
       return {data:null,error:{message:'Unexpected RPC '+name}};
