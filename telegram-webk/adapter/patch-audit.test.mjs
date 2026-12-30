@@ -63,6 +63,8 @@ assert.ok(messageIdentityFix.includes('on conflict on constraint hoviyat_message
 
 
 assert.ok(dialogsAdapter.includes('hoviyat_get_chat_member_directory')&&dialogsAdapter.includes('hoviyat_chat_metadata_events'),'native Web K must use the authorized member directory and minimal metadata realtime events');
+assert.ok(dialogsAdapter.includes('group list unavailable; continuing with other conversations')&&dialogsAdapter.includes('channel list unavailable; continuing with other conversations'),'optional group/channel bootstrap failures must not abort the signed-in messenger mount');
+assert.ok(dialogsAdapter.includes('system unread count unavailable; continuing with zero')&&dialogsAdapter.includes('system service peer unavailable; continuing without system dialog'),'optional system-dialog dependencies must fail open without blocking the main conversation UI');
 assert.ok(!dialogsAdapter.includes("'groups','channels','hoviyat_chat_admin_rights'"),'native Web K must not subscribe to full group/channel row changes');
 
 
