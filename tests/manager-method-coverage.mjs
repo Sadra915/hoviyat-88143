@@ -18,7 +18,7 @@ function matchingBlock(source,startIndex,openChar,closeChar){
       else if(c===quote) quote=null;
       continue;
     }
-    if(c==="'"||c==='"'||c==='\`'){quote=c;continue;}
+    if(c==="'"||c==='"'||c===String.fromCharCode(96)){quote=c;continue;}
     if(c===openChar) depth++;
     else if(c===closeChar){
       depth--;
@@ -31,12 +31,14 @@ function matchingBlock(source,startIndex,openChar,closeChar){
 function stringNames(source){
   return [...source.matchAll(/['"]([A-Za-z_$][\w$]*)['"]/g)].map(match=>match[1]);
 }
+
 function exportArray(name){
   const marker='export const '+name+'=';
   const at=bridge.indexOf(marker);
   assert.notEqual(at,-1,'Missing Bridge declaration '+name);
   return stringNames(matchingBlock(bridge,at,'[',']'));
 }
+
 function objectArrays(name){
   const marker='export const '+name+'=';
   const at=bridge.indexOf(marker);
@@ -48,9 +50,18 @@ function objectArrays(name){
   }
   return entries;
 }
+
 function declaresMethod(file,method){
-  const pattern=new RegExp('(?:^|\\n)\\s*(?:(?:public|private|protected|static|async)\\s+)*'+method+'\\s*\\(','m');
-  return pattern.test(file);
+  return file.split(/\r?\n/).some(line=>{
+    const trimmed=line.trim();
+    return trimmed.startsWith(method+'(')
+      || trimmed.startsWith('async '+method+'(')
+      || trimmed.startsWith('public '+method+'(')
+      || trimmed.startsWith('private '+method+'(')
+      || trimmed.startsWith('protected '+method+'(')
+      || trimmed.startsWith('async '+method+' (')
+      || trimmed.startsWith(method+' (');
+  });
 }
 
 const mappings=[
@@ -66,6 +77,7 @@ const mappings=[
   ['HOVIYAT_APP_CHAT_INVITE_METHODS','chatInvitesManager.ts'],
   ['HOVIYAT_APP_API_METHODS','economyManager.ts']
 ];
+
 const missing=[];
 let checked=0;
 for(const [setName,fileName] of mappings){
@@ -75,6 +87,7 @@ for(const [setName,fileName] of mappings){
     if(!declaresMethod(module,method)) missing.push(setName+'.'+method+' -> '+fileName);
   }
 }
+
 const objectMap=objectArrays('HOVIYAT_DIALOG_MANAGER_METHODS');
 const dialogModules={
   dialogsStorage:'dialogsManager.ts',
@@ -91,6 +104,7 @@ for(const [managerName,fileName] of Object.entries(dialogModules)){
     if(!declaresMethod(module,method)) missing.push(managerName+'.'+method+' -> '+fileName);
   }
 }
+
 const peerMethods=[
   'getPeer','getPeerId','getPeerString','getPeerActiveUsernames','getPeerSearchText','getPeerUsername',
   'getPeerPhoto','getPeerRestrictions','isAnyGroup','isBot','isBroadcast','isBroadcastGroup','isChannel',
@@ -99,8 +113,9 @@ const peerMethods=[
 ];
 for(const method of peerMethods){
   checked++;
-  if(!bridge.includes("if(methodName==='"+method+"'")) missing.push('appPeersManager.'+method+' -> managerBridge.ts');
+  if(!bridge.includes("methodName==='"+method+"'")) missing.push('appPeersManager.'+method+' -> managerBridge.ts');
 }
+
 const filterMethods=[
   'getDialogFiltersToStart','getDialogFilters','getFilter','getFilters','syncDialogFilters','getSuggestedDialogsFilters',
   'testDialogForFilter','saveDialogFilter','createDialogFilter','updateDialogFilter','updateDialogFiltersOrder',
