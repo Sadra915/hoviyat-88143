@@ -152,7 +152,7 @@ patch('src/lib/lottie/lottieLoader.ts', 'use one isolated Lottie worker in HOVIY
     `      return;`,
     `    }`,
     `    await apiManagerProxy.registerThreadedWorker({`
-  ].join('\\n');
+  ].join('\n');
   return source.replace(marker, replacement);
 });
 
