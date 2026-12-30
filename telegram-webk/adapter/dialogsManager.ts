@@ -95,9 +95,9 @@ export class HoviyatDialogsManager {
         .eq('user_id',uid)
     ]);
     if(chatResult.error) throw chatResult.error;
-    if(myGroupMemberships.error) throw myGroupMemberships.error;
-    if(myChannelMemberships.error) throw myChannelMemberships.error;
-    if(adminRightsResult.error) throw adminRightsResult.error;
+    if(myGroupMemberships.error) console.warn('[HOVIYAT] group memberships unavailable; continuing without group dialogs',myGroupMemberships.error);
+    if(myChannelMemberships.error) console.warn('[HOVIYAT] channel memberships unavailable; continuing without channel dialogs',myChannelMemberships.error);
+    if(adminRightsResult.error) console.warn('[HOVIYAT] granular chat admin rights unavailable; using fail-closed defaults',adminRightsResult.error);
 
     const groupEntityIds=[...new Set((myGroupMemberships.data||[]).map((row:any)=>String(row.chat_id)))];
     const channelEntityIds=[...new Set((myChannelMemberships.data||[]).map((row:any)=>String(row.chat_id)))];
@@ -111,8 +111,8 @@ export class HoviyatDialogsManager {
         .in('id',channelEntityIds)
         .order('last_message_at',{ascending:false}).limit(300)
     ]);
-    if(groupResult.error) throw groupResult.error;
-    if(channelResult.error) throw channelResult.error;
+    if(groupResult.error) console.warn('[HOVIYAT] group list unavailable; continuing with other conversations',groupResult.error);
+    if(channelResult.error) console.warn('[HOVIYAT] channel list unavailable; continuing with other conversations',channelResult.error);
 
     const chats=(chatResult.data||[]) as ChatRow[];
     const groups=(groupResult.data||[]) as GroupRow[];
@@ -128,8 +128,8 @@ export class HoviyatDialogsManager {
         ? this.supabase.rpc('hoviyat_get_chat_member_directory',{p_chat_type:'channel',p_chat_ids:channelEntityIds})
         : Promise.resolve({data:[],error:null})
     ]);
-    if(directoryGroupResult.error) throw directoryGroupResult.error;
-    if(directoryChannelResult.error) throw directoryChannelResult.error;
+    if(directoryGroupResult.error) console.warn('[HOVIYAT] group member directory unavailable; participant details will be omitted',directoryGroupResult.error);
+    if(directoryChannelResult.error) console.warn('[HOVIYAT] channel member directory unavailable; participant details will be omitted',directoryChannelResult.error);
     const directoryByChat=new Map<string,any[]>();
     for(const row of [...(directoryGroupResult.data||[]),...(directoryChannelResult.data||[])]) {
       const key=String((row as any).chat_id);
@@ -266,8 +266,10 @@ export class HoviyatDialogsManager {
     }
 
     const {data:systemUnread,error:systemUnreadError}=await this.supabase.rpc('get_hoviyat_system_unread_count');
-    if(systemUnreadError) throw systemUnreadError;
-    const serviceUser=await this.users.getUser(SERVICE_PEER_ID);
+    if(systemUnreadError) console.warn('[HOVIYAT] system unread count unavailable; continuing with zero',systemUnreadError);
+    let serviceUser:any;
+    try { serviceUser=await this.users.getUser(SERVICE_PEER_ID); }
+    catch(error) { console.warn('[HOVIYAT] system service peer unavailable; continuing without system dialog',error); }
     if(serviceUser) {
       reconcilePeer(SERVICE_PEER_ID as any,serviceUser as any);
       const systemDialog:Dialog.dialog={
