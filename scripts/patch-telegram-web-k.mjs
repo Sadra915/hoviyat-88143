@@ -554,7 +554,7 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
     "var cleanupPromise=Promise.resolve(false);",
     "try{var cleanupUrl=new URL(location.href);if('serviceWorker' in navigator&&!cleanupUrl.searchParams.has('hv-sw-reset')&&!sessionStorage.getItem(cleanupKey)){cleanupPromise=navigator.serviceWorker.getRegistrations().then(function(registrations){var appPath=new URL('./',document.baseURI);var owned=registrations.filter(function(registration){try{var scope=new URL(registration.scope);return scope.origin===appPath.origin&&scope.pathname===appPath.pathname;}catch(_){return false;}});if(!owned.length)return false;return Promise.all(owned.map(function(registration){return registration.unregister();})).then(function(){return 'caches' in window?caches.delete('cachedAssets'):false;}).then(function(){try{sessionStorage.setItem(cleanupKey,'1');}catch(_){}var refreshUrl=new URL(location.href);refreshUrl.searchParams.set('hv-sw-reset','1');location.replace(refreshUrl.toString());return true;});}).catch(function(error){console.warn('[HOVIYAT_SW_CLEANUP_SKIPPED]',error);return false;});}}catch(error){console.warn('[HOVIYAT_SW_CLEANUP_SKIPPED]',error);}",
     "window.__hoviyatCacheResetPromise=cleanupPromise;",
-    "var stage='html-ready';"
+    "var stage='html-ready';",
     "function show(kind,detail){",
     "if(document.getElementById('hoviyat-startup-failure'))return;document.getElementById('hoviyat-startup-loading')?.remove();",
     "var panel=document.createElement('section');panel.id='hoviyat-startup-failure';panel.setAttribute('role','alert');",
