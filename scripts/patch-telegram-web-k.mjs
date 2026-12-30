@@ -1371,7 +1371,7 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the HOVIYAT Storie
     "            <Row.Title>استوری‌های هویت</Row.Title>",
     "          </Row>",
     rowAnchor
-  ].join('\\n'));
+  ].join('\n'));
   return source;
 });
 
