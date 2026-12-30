@@ -664,7 +664,7 @@ patch('src/lang.ts', 'rebrand active English UI copy and remove upstream Telegra
       /telegram\.org|t\.me|telegram\.me|telegram\.dog/i.test(url) ? '' : url
     );
     value = value.replace(/t\.me\/[A-Za-z0-9_./-]+/gi, 'HOVIYAT public link');
-    value = value.replaceAll('Telegram', 'HOVIYAT').replaceAll('telegram', 'HOVIYAT');
+    value = value.replace(/telegram/gi, 'HOVIYAT');
     const key = line.slice(0, colon).trim().replace(/^'/, '').replace(/'$/, '');
     if(key === 'ChatAutomation.Title') value = 'Chat automation is not available yet.';
     if(key === 'ChatAutomation.ProfileLabel') value = 'Chat automation (unavailable)';
@@ -731,7 +731,7 @@ patch('src/lib/langPack.ts', 'rebrand downloaded locale strings at the final dis
     "      input = input",
     "        .replace(/\\[([^\\]]+)\\]\\((?:https?:\\/\\/)?(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)[^)]*\\)/gi, '$1')",
     "        .replace(/https?:\\/\\/(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)\\S*/gi, '')",
-    "        .replace(/تلگرام|تليجرام|تلغرام/gi, 'هویت')",
+    "        .replace(/تلگرام|تليجرام|تلغرام|تيليجرام|تليغرام/gi, 'هویت')",
     "        .replace(/Телеграм/gi, 'HOVIYAT')",
     "        .replace(/\\bTelegram\\b/gi, 'HOVIYAT');",
     "    }"

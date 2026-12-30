@@ -42,6 +42,10 @@ for(const [name,source] of linkSecuritySources) {
 }
 
 const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
+const staticPreviewServer=repoRead('scripts/serve-hoviyat-preview.mjs');
+const startupProbe=repoRead('scripts/test-hoviyat-webk-startup.mjs');
+assert.ok(staticPreviewServer.includes('safeFileFor')&&staticPreviewServer.includes('response.writeHead(404')&&staticPreviewServer.includes('decoded.startsWith(base)'),'the Chromium test server must serve the real Pages base path and return true 404s for missing chunks');
+assert.ok(startupProbe.includes('serve-hoviyat-preview.mjs')&&startupProbe.includes('modulepreload')&&startupProbe.includes('Main CSS'),'the mobile startup test must use the base-aware static server and validate module preload assets before boot');
 const retiredJekyllWorkflow=repoRead('.github/workflows/jekyll-gh-pages.yml');
 const retiredStaticWorkflow=repoRead('.github/workflows/static.yml');
 for(const [name,workflow] of [['Jekyll',retiredJekyllWorkflow],['static',retiredStaticWorkflow]]) {
@@ -270,6 +274,7 @@ assert.ok(messages.includes("VITE_HOVIYAT_MODE === 'true') return;"),'Telegram s
 assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be removed');
 assert.ok(aboutAd.includes('function showAboutAdPopup'),'ads explainer must be removed');
 assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYAT');
+assert.ok(html.includes('property="og:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('property="twitter:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('rel="canonical" href="https://sadra915.github.io/hoviyat-88143/"'),'canonical, OpenGraph and Twitter metadata must all point to HOVIYAT');
 
 assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange logo asset must be installed');
 assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID')&&avatar.includes('HOVIYAT_SERVICE_LOGO'),'service avatar must render the bundled HOVIYAT logo');
@@ -320,6 +325,7 @@ assert.ok(!localeValues.some(value=>/telegram/i.test(value)||value.includes('t.m
 assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build yet.'),'Telegram-only bot automation must not be presented as an active HOVIYAT feature');
 
 const langPackSource=read('src/lib/langPack.ts');
+assert.ok(langPackSource.includes(".replace(/تلگرام|تليجرام|تلغرام|تيليجرام|تليغرام/gi, 'هویت')")&&langPackSource.includes(".replace(/Телеграм/gi, 'HOVIYAT')"),'downloaded Persian, Arabic and Cyrillic brand variants must be rewritten before display');
 assert.ok(langPackSource.includes('HOVIYAT: downloaded translation packs must use our product identity too.'),'downloaded locale packs must pass through the HOVIYAT brand transformer');
 assert.ok(langPackSource.includes('HOVIYAT: downloaded translation packs must use our product identity too.')&&langPackSource.includes('input = input'),'downloaded locale strings must pass through the brand replacement stage');
 assert.ok(langPackSource.includes(".replace(/تلگرام|تليجرام|تلغرام/gi, 'هویت')")&&langPackSource.includes(".replace(/Телеграм/gi, 'HOVIYAT')")&&langPackSource.includes(".replace(/\\bTelegram\\b/gi, 'HOVIYAT')"),'all downloaded Persian, Arabic and Latin Telegram brand variants must be rebranded before display');
@@ -407,6 +413,7 @@ assert.ok(storiesAdapter.includes("_:'stories.allStories'")&&storiesAdapter.incl
 const themeAdapter=read('src/hoviyat/economyManager.ts');
 assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemeParams(input:any)')&&themeAdapter.includes('HOVIYAT_THEME_PARAMS_INVALID'),'native app theme parameter updates must be handled by the HOVIYAT API manager and validated before use');
 const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
+assert.ok(startupPatch.includes("value = value.replace(/telegram/gi, 'HOVIYAT');"),'English UI brand replacement must be case-insensitive');
 assert.ok(startupPatch.includes(`source = source.replace('href="https://web.telegram.org/"', 'href="https://sadra915.github.io/hoviyat-88143/"');`),'the generated Vite document canonical URL must be rewritten from the upstream domain to HOVIYAT');
 assert.ok(startupPatch.includes("patch('src/lib/lottie/lottieLoader.ts'")&&startupPatch.includes("].join('\\n');")&&!startupPatch.includes("].join('\\\\n');"),'Lottie patch must emit real newlines and never inject literal backslash-n sequences into TypeScript');
 
@@ -539,6 +546,9 @@ assert.ok(webkSecretManager.includes("name:'ECDH',namedCurve:'P-256'")&&webkSecr
 assert.ok(webkSecretManager.includes('hoviyatSupabase.auth.onAuthStateChange')&&webkSecretManager.includes('sharedSecretCache.clear()'),'Web K shared-secret memory cache must be cleared on account changes');
 assert.ok(webkSecretUi.includes("setSensitiveSurfaceProtection('hoviyat-secret-chat-center',true)")&&webkSecretUi.includes('trustSecretChatPeerKey')&&webkSecretUi.includes('checkSecretChatPeerTrust')&&webkSecretUi.includes('بدون Double Ratchet'),'Web K Secret Chat UI must require Native sensitive-surface protection and manual peer fingerprint trust while disclosing the missing ratchet');
 assert.ok(!webkSecretUi.includes('.innerHTML')&&webkSecretUi.includes('textContent'),'Secret Chat UI must render peer names and decrypted text as text, not untrusted HTML');
+assert.ok(webkSecretUi.includes("usernameInput.type='text'")&&webkSecretUi.includes('نام کاربری هویت')&&webkSecretUi.includes('شماره تلفن لازم نیست'),'HOVIYAT Secret Chat must address peers by username and explicitly not request a phone number');
+const secretChatTests=read('src/hoviyat/secretChatManager.test.ts');
+assert.ok(secretChatTests.includes('rejects a phone number before any identity lookup'),'Secret Chat must reject phone-number addressing before making a backend request');
 assert.ok(secretChatSettingsPatcher.includes('openHoviyatSecretChatCenter')&&secretChatSettingsPatcher.includes("HOVIYAT.SecretChats")&&secretChatSettingsPatcher.includes('openHoviyatMiniApps'),'Web K Settings must expose Secret Chat without removing the HOVIYAT Mini Apps row');
 assert.ok(secretChatListMigration.includes('auth.uid()')&&secretChatListMigration.includes('secret_chats')&&secretChatListMigration.includes('peer.display_name')&&secretChatListMigration.includes('REVOKE ALL ON FUNCTION public.list_my_secret_chats() FROM PUBLIC, anon, authenticated'),'Secret Chat peer directory must be participant-scoped and expose only minimal identity fields');
 assert.ok(secretChatPeerMigration.includes('p.secret_pubkey')&&secretChatPeerMigration.includes('secret_key_lookup')&&secretChatPeerMigration.includes('20')&&secretChatPeerMigration.includes('blocked_users')&&secretChatPeerMigration.includes('REVOKE ALL ON FUNCTION public.get_secret_chat_peer_identity_by_username(text) FROM PUBLIC, anon, authenticated'),'Secret Chat peer-key lookup must be exact-username, rate-limited, block-aware and authenticated-only');
