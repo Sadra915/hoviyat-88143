@@ -32,10 +32,16 @@ try {
   const basePath=entryPath.slice(0,entryPath.length-entryName.length)||'/';
   const appUrl=new URL(basePath,origin).href;
 
-  // Vite preview defaults to serving from "/". This repository is built for
-  // GitHub Pages at "/hoviyat-88143/", so preview must use the exact same base.
-  server=spawn('pnpm',['exec','vite','preview','--host','127.0.0.1','--port','4173','--strictPort','--base',basePath],{
-    cwd:workDir,
+  // Serve dist as GitHub Pages serves it: mount the dist root beneath the
+  // repository base path and return real 404s for missing chunks (no SPA fallback).
+  server=spawn(process.execPath,[
+    join(process.cwd(),'scripts','serve-hoviyat-preview.mjs'),
+    join(workDir,'dist'),
+    basePath,
+    '4173',
+    '127.0.0.1'
+  ],{
+    cwd:process.cwd(),
     stdio:['ignore','pipe','pipe']
   });
   server.stdout.on('data',chunk=>{serverLogs+=String(chunk);});
@@ -62,6 +68,32 @@ try {
   if(!entryResponse.ok) throw new Error('Vite preview main entry returned HTTP '+entryResponse.status+': '+entryUrl.href);
   if(!/javascript|ecmascript/i.test(entryType)) throw new Error('Vite preview main entry returned non-JavaScript MIME '+entryType+': '+entryUrl.href);
   if(entryText.length<10000) throw new Error('Vite preview main entry is truncated: '+entryText.length+' characters.');
+
+  const stylesheetTag=[...builtHtml.matchAll(/<link\\b[^>]*>/gi)].map(match=>match[0]).find(tag=>
+    /\\brel=["']stylesheet["']/i.test(tag)&&/\\bhref=["'][^"']+\\.css(?:[?#]|$)["']/i.test(tag)
+  );
+  const stylesheetPath=stylesheetTag?.match(/\\bhref=["']([^"']+)["']/i)?.[1];
+  if(!stylesheetPath) throw new Error('Could not locate the Vite main stylesheet.');
+  const stylesheetUrl=new URL(stylesheetPath,appUrl);
+  const stylesheetResponse=await fetch(stylesheetUrl);
+  const stylesheetType=stylesheetResponse.headers.get('content-type')||'';
+  if(!stylesheetResponse.ok||!stylesheetType.includes('text/css')) {
+    throw new Error('Preview stylesheet failed: '+stylesheetResponse.status+' '+stylesheetType+' '+stylesheetUrl.href);
+  }
+
+  const preloadSources=[...builtHtml.matchAll(/<link\\b[^>]*>/gi)].map(match=>match[0])
+    .filter(tag=>/\\brel=["']modulepreload["']/i.test(tag))
+    .map(tag=>tag.match(/\\bhref=["']([^"']+)["']/i)?.[1])
+    .filter(Boolean);
+  for(const reference of preloadSources) {
+    const url=new URL(reference,appUrl);
+    const response=await fetch(url);
+    const contentType=response.headers.get('content-type')||'';
+    if(!response.ok||!/javascript|ecmascript/i.test(contentType)) {
+      throw new Error('Preview module preload failed: '+response.status+' '+contentType+' '+url.href);
+    }
+  }
+  console.log('[HOVIYAT] Main CSS and '+preloadSources.length+' module-preload assets verified under the GitHub Pages base.');
   console.log('[HOVIYAT] Preview base and main JS entry verified:',JSON.stringify({appUrl,entryUrl:entryUrl.href,entryType,entryCharacters:entryText.length}));
 
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
