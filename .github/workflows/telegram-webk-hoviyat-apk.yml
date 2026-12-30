@@ -1,14 +1,17 @@
-name: HOVIYAT Original Web K Android APK
+name: Build Hoviyat Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [hoviyat-economy-notifications]
+    branches: [main, hoviyat-economy-notifications]
     paths:
       - "telegram-webk/adapter/**"
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/test-hoviyat-webk-startup.mjs"
+      - "scripts/serve-hoviyat-preview.mjs"
+      - "scripts/audit-hoviyat-manager-surface.mjs"
+      - "scripts/restore-webk-public-assets.mjs"
       - "telegram-webk/adapter/patch-audit.test.mjs"
       - "tests/secret-chat-security-audit.mjs"
       - "tests/story-rls-audit.mjs"
@@ -66,6 +69,9 @@ jobs:
       - name: Apply HOVIYAT Supabase integration
         run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
 
+      - name: Audit the full upstream UI manager-method surface
+        run: node scripts/audit-hoviyat-manager-surface.mjs "$RUNNER_TEMP/telegram-web-k"
+
       - name: Verify isolation and HOVIYAT branding
         run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
 
@@ -99,6 +105,10 @@ jobs:
           VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
           VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
         run: pnpm exec vite build
+
+      - name: Restore Telegram Web K fonts and static assets
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: node "$GITHUB_WORKSPACE/scripts/restore-webk-public-assets.mjs" public/assets dist/assets
 
       - name: Verify built UI assets
         working-directory: ${{ runner.temp }}/telegram-web-k
@@ -192,6 +202,14 @@ jobs:
             echo "Stale Capacitor launcher PNG found in APK."
             exit 1
           fi
+
+      - name: Upload HOVIYAT manager surface audit
+        if: always() && hashFiles('HOVIYAT_MANAGER_SURFACE_AUDIT.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-manager-surface-audit-android
+          path: HOVIYAT_MANAGER_SURFACE_AUDIT.json
+          retention-days: 7
 
       - name: Upload original Web K HOVIYAT APK
         uses: actions/upload-artifact@v4
