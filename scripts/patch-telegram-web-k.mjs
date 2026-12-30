@@ -1038,6 +1038,38 @@ patch('src/lib/rootScope.ts', 'keep HOVIYAT root-scope events local and never fo
 });
 
 
+patch('src/components/sidebarLeft/tabs/settings.tsx', 'never call unconfigured TON or Wallet backends while opening HOVIYAT Settings', (source) => {
+  const starsMarker = '  const stars = useStars();\\n  const starsTon = useStars(true);';
+  if(!source.includes(starsMarker)) throw new Error('Settings Stars hook anchor changed upstream.');
+  source=source.replace(starsMarker,[
+    "  const isHoviyatMode = import.meta.env.VITE_HOVIYAT_MODE === 'true';",
+    "  const stars = useStars();",
+    "  const starsTon = isHoviyatMode ? undefined : useStars(true);"
+  ].join('\\n'));
+
+  const walletAvailableMarker='setWalletAvailable(isWalletAvailable(appConfig));';
+  if(!source.includes(walletAvailableMarker)) throw new Error('Wallet availability anchor changed upstream.');
+  source=source.replace(walletAvailableMarker,'setWalletAvailable(!isHoviyatMode && isWalletAvailable(appConfig));');
+
+  const walletFetchMarker='if(isWalletReleased()) rootScope.managers.appWalletManager.getStatus().then(onWalletStatus, () => {});';
+  if(!source.includes(walletFetchMarker)) throw new Error('Wallet status request anchor changed upstream.');
+  source=source.replace(walletFetchMarker,'if(!isHoviyatMode && isWalletReleased()) rootScope.managers.appWalletManager.getStatus().then(onWalletStatus, () => {});');
+
+  const tonShow='<Show when={hasTonTransactions() || String(starsTon()) !== \'0\'}>';
+  if(!source.includes(tonShow)) throw new Error('TON Stars section visibility anchor changed upstream.');
+  source=source.replace(tonShow,'<Show when={!isHoviyatMode && (hasTonTransactions() || String(starsTon?.() ?? \'0\') !== \'0\')}>');
+
+  const tonBalance='formatNanoton(starsTon())';
+  if(!source.includes(tonBalance)) throw new Error('TON Stars balance rendering anchor changed upstream.');
+  source=source.replace(tonBalance,'formatNanoton(starsTon!())');
+
+  if(source.includes('const starsTon = useStars(true);')
+    || source.includes('if(isWalletReleased()) rootScope.managers.appWalletManager.getStatus()')) {
+    throw new Error('Unconfigured TON/Wallet startup request remains in HOVIYAT Settings.');
+  }
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'preserve original Web K Mini App UI and route Premium/Stars through HOVIYAT commerce', (source) => {
   const marker = "import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';";
   if(!source.includes(marker)) throw new Error('Settings imports anchor changed upstream.');
