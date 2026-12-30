@@ -26,4 +26,11 @@ assert.ok(security.includes('FLAG_SECURE')===false&&security.includes("registerP
 assert.ok(security.includes('nativeSecurityPluginPromise=null;')&&security.includes('catch(error=>{'), 'a transient Capacitor plugin CDN/network failure must clear the cached promise so native screenshot protection can be retried');
 assert.ok(expiration.includes("cron.schedule(")&&expiration.includes("'hoviyat-secret-chat-expiration'")&&expiration.includes("'* * * * *'")&&expiration.includes("select public.cleanup_expired_secret_chats();"), 'server-side Secret Chat expiry must be scheduled once per minute through the existing cleanup RPC');
 assert.ok(expiration.includes('REVOKE ALL ON FUNCTION public.cleanup_expired_secret_chats() FROM PUBLIC, anon, authenticated')&&expiration.includes('GRANT EXECUTE ON FUNCTION public.cleanup_expired_secret_chats() TO service_role'), 'Secret Chat cleanup RPC must be inaccessible to normal client roles');
+
+const publicKeyValidation=read('supabase/migrations/20261229195500_hoviyat_secret_chat_public_key_validation.sql');
+assert.ok(publicKeyValidation.includes("p_pubkey ? 'd'")&&publicKeyValidation.includes("'P-256'"),'Secret Chat public-key publication must reject private JWK material and require P-256');
+assert.ok(publicKeyValidation.includes("!~ '^[A-Za-z0-9_-]{43}
+")&&publicKeyValidation.includes('pg_column_size(p_pubkey)>2048'),'Secret Chat JWK coordinates and serialized size must be bounded');
+assert.ok(publicKeyValidation.includes("key_name NOT IN ('kty','crv','x','y','ext','key_ops','alg','use')"),'Secret Chat public-key publication must reject unrecognized JWK fields');
+assert.ok(publicKeyValidation.includes('REVOKE ALL ON FUNCTION public.publish_secret_public_key(jsonb) FROM PUBLIC, anon, authenticated')&&publicKeyValidation.includes('GRANT EXECUTE ON FUNCTION public.publish_secret_public_key(jsonb) TO authenticated'),'Secret Chat key publication must be authenticated-only');
 console.log('HOVIYAT SECRET CHAT SECURITY AUDIT PASS');
