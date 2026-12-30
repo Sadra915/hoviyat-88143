@@ -137,11 +137,39 @@ if(process.env.GITHUB_STEP_SUMMARY) {
   ].join('\n');
   fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary+'\n');
 }
+const uiCallsiteSummary=unsupportedUiCallsites
+  .map(item=>({
+    manager:item.manager,
+    method:item.method,
+    file:item.file,
+    line:item.line
+  }))
+  .sort((a,b)=>a.file.localeCompare(b.file)||a.line-b.line);
+const uniqueUiMethods=[...new Map(uiCallsiteSummary.map(item=>[
+  item.manager+'.'+item.method,
+  {manager:item.manager,method:item.method,callsites:uiCallsiteSummary.filter(call=>call.manager===item.manager&&call.method===item.method)}
+])).values()];
+if(process.env.GITHUB_STEP_SUMMARY){
+  const detail=[
+    '',
+    '## Unsupported UI call-site inventory',
+    '',
+    '- Unsupported UI method pairs: '+uniqueUiMethods.length,
+    '- Total UI call-sites: '+uiCallsiteSummary.length,
+    '',
+    ...uniqueUiMethods.slice(0,120).map(item=>
+      '- <code>'+item.manager+'.'+item.method+'</code> — '+item.callsites.map(call=>'<code>'+call.file+':'+call.line+'</code>').join(', ')
+    )
+  ].join('\n');
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,detail+'\n');
+}
 console.log(JSON.stringify({
   sourceFiles:report.sourceFiles,
   managerObjects:report.managerObjects,
   referencedManagerMethodPairs:report.referencedManagerMethodPairs,
   explicitlyAllowlistedPairs:report.explicitlyAllowlistedPairs,
   unportedPairs:report.unportedPairs,
+  unsupportedUiPairs:report.unsupportedUiPairs,
+  unsupportedUiCallsites:uiCallsiteSummary,
   report:out
 },null,2));
