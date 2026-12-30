@@ -64,10 +64,10 @@ if(!javascriptFiles.some(file=>path.basename(file).startsWith('deviceSecurity-')
 
 const joined=activeBundles.map(item=>item.source).join('\n');
 
-const stylesheetMatch=html.match(/<link[^>]+href=["']([^"']+\\.css)["'][^>]*>/i);
+const stylesheetMatch=html.match(/<link[^>]+href=["']([^"']+\.css)["'][^>]*>/i);
 if(!stylesheetMatch) throw new Error('The emitted Web K stylesheet is missing.');
 const stylesheetReference=decodeURIComponent(stylesheetMatch[1].split(/[?#]/)[0]);
-const stylesheetPath=path.resolve(dist,stylesheetReference.replace(/^\\/+/, '').replace(/^hoviyat-88143\\//,''));
+const stylesheetPath=path.resolve(dist,stylesheetReference.replace(/^\/+/, '').replace(/^hoviyat-88143\//,''));
 if(!stylesheetPath.startsWith(dist+path.sep)||!fs.existsSync(stylesheetPath)) {
   throw new Error('The emitted Web K stylesheet could not be resolved: '+stylesheetReference);
 }
@@ -83,9 +83,9 @@ for(const asset of requiredIconFonts) {
   }
 }
 let cssAssetReferencesValidated=0;
-for(const match of stylesheet.matchAll(/url\\(\\s*["']?([^"')]+)["']?\\s*\\)/g)) {
+for(const match of stylesheet.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
   const clean=decodeURIComponent(match[1].split(/[?#]/)[0]);
-  const relative=clean.replace(/^\\/+/, '').replace(/^hoviyat-88143\\//,'');
+  const relative=clean.replace(/^\/+/, '').replace(/^hoviyat-88143\//,'');
   if(!relative.startsWith('assets/')) continue;
   const target=path.resolve(dist,relative);
   if(!target.startsWith(dist+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()) {
