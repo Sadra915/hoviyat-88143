@@ -313,6 +313,7 @@ assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build
 const langPackSource=read('src/lib/langPack.ts');
 assert.ok(langPackSource.includes('HOVIYAT: downloaded translation packs must use our product identity too.'),'downloaded locale packs must pass through the HOVIYAT brand transformer');
 assert.ok(langPackSource.includes('HOVIYAT: downloaded translation packs must use our product identity too.')&&langPackSource.includes('input = input'),'downloaded locale strings must pass through the brand replacement stage');
+assert.ok(langPackSource.includes(".replace(/تلگرام|تليجرام|تلغرام/gi, 'هویت')")&&langPackSource.includes(".replace(/Телеграм/gi, 'HOVIYAT')")&&langPackSource.includes(".replace(/\\\\bTelegram\\\\b/gi, 'HOVIYAT')"),'all downloaded Persian, Arabic and Latin Telegram brand variants must be rebranded before display');
 
 const loginLocale=read('src/langSign.ts');
 const loginValues=loginLocale.split(String.fromCharCode(10)).filter(line=>!line.trimStart().startsWith('//')).map(line=>{
