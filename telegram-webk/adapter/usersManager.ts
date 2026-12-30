@@ -211,6 +211,22 @@ export class HoviyatUsersManager {
     return user;
   }
 
+  async updateMyOnlineStatus(offline:boolean):Promise<void> {
+    if(typeof offline!=='boolean') throw new TypeError('HOVIYAT_INVALID_PRESENCE_STATE');
+    const self=await this.getSelf();
+    const {error}=await this.supabase.rpc('set_my_hoviyat_online_status',{
+      p_online:!offline
+    });
+    if(error) throw error;
+
+    const now=Math.floor(Date.now()/1000);
+    self.status=offline
+      ? {_:'userStatusOffline',was_online:now}
+      : {_:'userStatusOnline',expires:now+statusOnlineSeconds};
+    this.users[Number(self.id)]=self;
+    reconcilePeer(Number(self.id) as any,self as any);
+  }
+
   async getUser(id: unknown): Promise<MTUser.user | undefined> {
     if(id && typeof id === 'object' && (id as any)._ === 'user') return id as MTUser.user;
     if(id && typeof id === 'object' && (id as any)._ === 'inputUserSelf') return this.getSelf();
