@@ -57,6 +57,9 @@ jobs:
           version: "11.16.0"
           run_install: false
 
+      - name: Validate HOVIYAT patch-script syntax
+        run: node --check scripts/patch-telegram-web-k.mjs
+
       - name: Fetch pinned original Telegram Web K source
         run: bash scripts/fetch-telegram-web-k.sh "$RUNNER_TEMP/telegram-web-k"
 
