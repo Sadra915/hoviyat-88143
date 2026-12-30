@@ -14,6 +14,7 @@ import {HoviyatChatInvitesManager} from './chatInvitesManager';
 import {HoviyatProfileManager} from './profileManager';
 import {HoviyatStoriesManager} from './storiesManager';
 import {HoviyatEmojiManager} from './emojiManager';
+import {HoviyatTimeManager} from './timeManager';
 import {HoviyatSeamlessLoginManager} from './seamlessLoginManager';
 import {hasHoviyatPeerFlag,isHoviyatSavedDialog,normalizeHoviyatPeerRestrictions,resolveHoviyatDialogKind} from './peerSemantics';
 
@@ -138,6 +139,7 @@ export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams
 export const HOVIYAT_APP_STORIES_METHODS=['getAllStories','getPinnedStories','getStealthMode'] as const;
 export const HOVIYAT_APP_EMOJI_METHODS=['prepareAndSearchEmojis','getEmojiVariants','saveEmojiVariant','getRecentEmojis','modifyRecentEmoji','pushRecentEmoji','deleteRecentEmoji','getCustomEmojiDocuments','getCachedCustomEmojiDocuments','getCustomEmojiDocument','getCustomEmojis','getEmojiGroups','searchCustomEmoji'] as const;
 export const HOVIYAT_APP_SEAMLESS_LOGIN_METHODS=['getWebAuthorizations','resetWebAuthorization','resetWebAuthorizations','requestUrlAuth','acceptUrlAuth'] as const;
+export const HOVIYAT_TIME_MANAGER_METHODS=['getServerTime','getServerTimeOffset','toServerTime'] as const;
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
@@ -154,6 +156,7 @@ const profileManager=new HoviyatProfileManager(hoviyatSupabase,dialogsManager,us
 const storiesManager=new HoviyatStoriesManager(hoviyatSupabase);
 const emojiManager=new HoviyatEmojiManager();
 const seamlessLoginManager=new HoviyatSeamlessLoginManager(accountManager);
+const timeManager=new HoviyatTimeManager();
 
 let selfPeerIdPromise:Promise<number>|null=null;
 async function getHoviyatSelfPeerId():Promise<number> {
@@ -181,6 +184,7 @@ const methodSets=new Map<string,Set<string>>([
   ['appStoriesManager',new Set<string>(HOVIYAT_APP_STORIES_METHODS)],
   ['appEmojiManager',new Set<string>(HOVIYAT_APP_EMOJI_METHODS)],
   ['appSeamlessLoginManager',new Set<string>(HOVIYAT_APP_SEAMLESS_LOGIN_METHODS)],
+  ['timeManager',new Set<string>(HOVIYAT_TIME_MANAGER_METHODS)],
   ['apiManager',new Set<string>(HOVIYAT_APP_API_METHODS)]
 ]);
 const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
@@ -234,6 +238,11 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     const method=(seamlessLoginManager as any)[methodName];
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
     return await method.apply(seamlessLoginManager,args);
+  }
+  if(managerName==='timeManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(timeManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(timeManager,args);
   }
   if(managerName==='appChatInvitesManager' && methodSets.get(managerName)?.has(methodName)) {
     const method=(chatInvitesManager as any)[methodName];
