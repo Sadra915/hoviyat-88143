@@ -1580,7 +1580,7 @@ const ActiveWebSessions: Component = () => {
   const [tab] = useSuperTab<typeof AppActiveWebSessionsTab>();
   const {Row, confirmationPopup, toastNew} = useHotReloadGuard();
   const [sessions,setSessions] = createSignal<HoviyatAuthorization[]>(
-    Array.isArray(tab.payload)?tab.payload as HoviyatAuthorization[]:[]
+    Array.isArray(tab.payload)?tab.payload as unknown as HoviyatAuthorization[]:[]
   );
   const otherSessions = () => sessions().filter(session=>!session.pFlags?.current);
 
