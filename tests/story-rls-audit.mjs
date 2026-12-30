@@ -9,6 +9,10 @@ const snapshot=fs.readFileSync(
   new URL('../docs/BACKUP_2026-12-30_STORIES_SECURITY_BEFORE.md',import.meta.url),
   'utf8'
 );
+const correctiveMigration=fs.readFileSync(
+  new URL('../supabase/migrations/20261230173000_hoviyat_story_legacy_policy_lockdown.sql',import.meta.url),
+  'utf8'
+);
 
 assert.match(snapshot,/stories_total|stories total 5/i,'pre-change Stories metadata snapshot must be retained');
 assert.match(migration,/create or replace function private\.hoviyat_story_visible/i);
@@ -27,6 +31,8 @@ for(const table of ['story_views','story_likes','story_reactions','story_replies
 }
 
 assert.match(migration,/drop policy if exists stories_select_active_or_owner_admin/i,'legacy permissive SELECT policy must be removed so it cannot OR-bypass privacy');
+assert.match(correctiveMigration,/drop policy if exists stories_select_active_or_owner_admin/i,'corrective Production migration must remove the legacy permissive SELECT policy');
+assert.match(correctiveMigration,/drop policy if exists stories_update_own/i,'corrective Production migration must remove stale client UPDATE policy');
 assert.match(migration,/if public\\.is_admin\\(\\) then[\\s\\S]*?return true/i,'admin story moderation access must be preserved through the visibility helper');
 assert.match(migration,/drop policy if exists stories_update_own/i,'stale story update policy must be removed along with revoked UPDATE privilege');
 console.log('HOVIYAT STORY RLS AUDIT PASS');
