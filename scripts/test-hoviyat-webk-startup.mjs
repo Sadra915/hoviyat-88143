@@ -69,10 +69,10 @@ try {
   if(!/javascript|ecmascript/i.test(entryType)) throw new Error('Vite preview main entry returned non-JavaScript MIME '+entryType+': '+entryUrl.href);
   if(entryText.length<10000) throw new Error('Vite preview main entry is truncated: '+entryText.length+' characters.');
 
-  const stylesheetTag=[...builtHtml.matchAll(/<link\\b[^>]*>/gi)].map(match=>match[0]).find(tag=>
-    /\\brel=["']stylesheet["']/i.test(tag)&&/\\bhref=["'][^"']+\\.css(?:[?#]|$)["']/i.test(tag)
+  const stylesheetTag=[...builtHtml.matchAll(/<link\b[^>]*>/gi)].map(match=>match[0]).find(tag=>
+    /\brel=["']stylesheet["']/i.test(tag)&&/\bhref=["'][^"']+\.css(?:[?#]|$)["']/i.test(tag)
   );
-  const stylesheetPath=stylesheetTag?.match(/\\bhref=["']([^"']+)["']/i)?.[1];
+  const stylesheetPath=stylesheetTag?.match(/\bhref=["']([^"']+)["']/i)?.[1];
   if(!stylesheetPath) throw new Error('Could not locate the Vite main stylesheet.');
   const stylesheetUrl=new URL(stylesheetPath,appUrl);
   const stylesheetResponse=await fetch(stylesheetUrl);
@@ -82,7 +82,7 @@ try {
   }
 
   const preloadSources=[...builtHtml.matchAll(/<link\\b[^>]*>/gi)].map(match=>match[0])
-    .filter(tag=>/\\brel=["']modulepreload["']/i.test(tag))
+    .filter(tag=>/\brel=["']modulepreload["']/i.test(tag))
     .map(tag=>tag.match(/\\bhref=["']([^"']+)["']/i)?.[1])
     .filter(Boolean);
   for(const reference of preloadSources) {
