@@ -334,6 +334,53 @@ try {
 
   console.log('[HOVIYAT] Chromium startup and authenticated profile RPC smoke passed:',JSON.stringify({state,profileProbe}));
 
+  // Exercise the real primary menu -> Settings -> Privacy & Security path.
+  // This is the interaction reported to fail on the user's device.
+  const toolsButton=page.locator('#column-left .sidebar-tools-button.is-visible').first();
+  const fallbackToolsButton=page.locator('#column-left .sidebar-tools-button').first();
+  const toolsTarget=await toolsButton.count()?toolsButton:fallbackToolsButton;
+  await toolsTarget.waitFor({state:'visible',timeout:10000});
+  await toolsTarget.click();
+  const menu=page.locator('.btn-menu.active').last();
+  await menu.waitFor({state:'visible',timeout:10000});
+  const menuItems=menu.locator('.btn-menu-item');
+  const menuCount=await menuItems.count();
+  if(menuCount<2) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-menu-items-missing.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT main menu did not render the Settings action. Found '+menuCount+' menu items.');
+  }
+  // The upstream sidebar always places Settings immediately before the final
+  // "More" submenu; attach-menu bot actions are inserted before Settings.
+  await menuItems.nth(menuCount-2).click();
+  await page.locator('.profile-buttons').waitFor({state:'visible',timeout:15000});
+
+  const privacyRows=page.locator('.profile-buttons .row');
+  const privacyByLabel=privacyRows.filter({hasText:/Privacy|حریم|امنیت/}).first();
+  const privacyTarget=await privacyByLabel.count()?privacyByLabel:privacyRows.nth(2);
+  await privacyTarget.waitFor({state:'visible',timeout:10000});
+  await privacyTarget.click();
+  await page.locator('.privacy-navigation-container').waitFor({state:'visible',timeout:15000});
+  await page.waitForTimeout(1000);
+
+  const settingsManagerErrors=pageErrors.filter(message =>
+    /HoviyatUnsupportedManagerMethodError|HOVIYAT backend method is not ported|HOVIYAT_MANAGER_NETWORK_UNAVAILABLE/i.test(message)
+  );
+  const settingsDiagnostics=await page.evaluate(()=>({
+    managerErrors:window.__hoviyatManagerNetworkErrors||[],
+    privacyNavigationVisible:Boolean(document.querySelector('.privacy-navigation-container')),
+    activeMenu:Boolean(document.querySelector('.btn-menu.active')),
+    securityText:(document.querySelector('.privacy-navigation-container')?.innerText||'').slice(0,1200)
+  }));
+  if(settingsManagerErrors.length||settingsDiagnostics.managerErrors.length) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-settings-manager-failure.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT Settings/Privacy interaction reported an unported manager call. '+JSON.stringify({
+      settingsManagerErrors,
+      settingsDiagnostics
+    }));
+  }
+  console.log('[HOVIYAT] Main menu -> Settings -> Privacy/Security interaction passed:',JSON.stringify(settingsDiagnostics));
+
+
 } finally {
   if(browser) await browser.close();
   server.kill('SIGTERM');
