@@ -394,6 +394,22 @@ describe('HOVIYAT Supabase messages manager',()=>{
     });
   });
 
+  it('fails closed when forwarding media because media storage ownership transfer is not ported',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===-202
+      ? {kind:'group' as const,entityUuid:OTHER_UUID}
+      : peerId===42?{kind:'user' as const,entityUuid:OTHER_UUID}:undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.getHistory({peerId:42,limit:20});
+    const source=manager.getMessageByPeer(42,100)!;
+    (source as any).hoviyat_type='image';
+
+    await expect(manager.forwardMessages({peerId:-202,fromPeerId:42,mids:[100]}))
+      .rejects.toThrow('HOVIYAT_FORWARD_SUPPORTS_TEXT_ONLY');
+    expect(rpc).not.toHaveBeenCalledWith('hoviyat_forward_messages',expect.anything());
+  });
+
   it('decodes original sender provenance into a native Web K forwarded-message header',()=>{
     const {client}=makeBackend();
     const users=new HoviyatUsersManager(client);
