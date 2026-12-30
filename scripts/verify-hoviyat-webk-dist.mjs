@@ -36,6 +36,32 @@ function visitJs(reference) {
 for(const match of entryMatches) visitJs(match[1]);
 if(!activeBundles.length) throw new Error('The active JavaScript entry graph could not be read.');
 
+const javascriptFiles=[];
+function collectJavaScriptFiles(directory) {
+  for(const entry of fs.readdirSync(directory,{withFileTypes:true})) {
+    const full=path.join(directory,entry.name);
+    if(entry.isDirectory()) collectJavaScriptFiles(full);
+    else if(entry.isFile()&&entry.name.endsWith('.js')) javascriptFiles.push(full);
+  }
+}
+collectJavaScriptFiles(dist);
+
+let localModuleReferencesValidated=0;
+for(const sourcePath of javascriptFiles) {
+  const source=fs.readFileSync(sourcePath,'utf8');
+  for(const match of source.matchAll(/(?:import\\s*\\(|(?:from|import)\\s*)["'](\\.\\/[^"']+\\.js)["']/g)) {
+    const target=path.resolve(path.dirname(sourcePath),match[1]);
+    if(!target.startsWith(dist+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()) {
+      throw new Error('A emitted JavaScript module points to a missing local chunk: '+path.relative(dist,sourcePath)+' -> '+match[1]);
+    }
+    localModuleReferencesValidated++;
+  }
+}
+if(!javascriptFiles.some(file=>path.basename(file).startsWith('deviceSecurity-'))) {
+  throw new Error('The device-security lazy chunk is missing from the emitted build.');
+}
+
+
 const joined=activeBundles.map(item=>item.source).join('\n');
 if(joined.includes('/assets/img/hoviyat-logo.svg')) {
   throw new Error('The active UI graph still references a missing public HOVIYAT logo URL.');
@@ -61,6 +87,8 @@ if(!hasHoviyatSvg) {
 
 console.log(JSON.stringify({
   activeJavaScriptChunks:activeBundles.length,
+  emittedJavaScriptFiles:javascriptFiles.length,
+  localModuleReferencesValidated,
   title:'هویت',
   favicon:'embedded',
   serviceAvatar:'bundled orange HOVIYAT SVG',
