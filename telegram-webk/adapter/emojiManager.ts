@@ -6,6 +6,7 @@ import {HOVIYAT_EMOJI_CATALOG} from './emojiCatalog.generated';
 
 type HoviyatEmoji={emoji:string;docId?:string|number};
 type EmojiKind='native'|'custom';
+type EmojiSkinTone=0|1|2|3|4|5;
 type EmojiCatalogEntry={unified:string;short_names?:readonly string[];name?:string;category?:string};
 
 const POPULAR_EMOJI=['😂','😘','❤️','😍','😊','😁','👍','☺️','😔','😄','😭','💋','😒','😳','😜','🙈','😉','😃','😢','😝','😱','😡','😏','😞','😅','😚','🙊','😌','😀','😋','😆','👌','😐','😕'];
@@ -80,7 +81,7 @@ export class HoviyatEmojiManager {
     return variants&&typeof variants==='object'&&!Array.isArray(variants)?{...variants}:{};
   }
 
-  async saveEmojiVariant(emoji:string,tone:number):Promise<void> {
+  async saveEmojiVariant(emoji:string,tone:EmojiSkinTone):Promise<void> {
     const normalized=fixEmoji(String(emoji||''));
     const skinTone=getEmojiSkinToneVariants(normalized);
     if(!skinTone||!Number.isInteger(tone)||tone<0||tone>5) return;
@@ -137,7 +138,7 @@ export class HoviyatEmojiManager {
   // Custom emoji media is intentionally not fabricated. These methods resolve to
   // empty/missing documents until HOVIYAT has a private custom-emoji media catalog.
   getCustomEmojiDocuments(docIds:Array<string|number>):Promise<undefined[]> {
-    return Promise.resolve((docIds||[]).map(()=>undefined));
+    return Promise.resolve((docIds||[]).map((_:string|number):undefined=>undefined));
   }
   getCachedCustomEmojiDocuments(docIds:Array<string|number>):undefined[] {
     return (docIds||[]).map(()=>undefined);
