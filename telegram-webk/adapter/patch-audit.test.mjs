@@ -42,6 +42,11 @@ for(const [name,source] of linkSecuritySources) {
 }
 
 const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
+const apkWorkflow=repoRead('.github/workflows/build-apk.yml');
+const retiredWebkApkWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-apk.yml');
+assert.ok(apkWorkflow.includes('scripts/fetch-telegram-web-k.sh')&&apkWorkflow.includes('pnpm exec vite build')&&apkWorkflow.includes('restore-webk-public-assets.mjs')&&apkWorkflow.includes('cp -a "$RUNNER_TEMP/telegram-web-k/dist/." dist-app/'),'the canonical Android APK workflow must package the original HOVIYAT Web K build, not the legacy PWA dist');
+assert.ok(!/^\\s*push:/m.test(retiredWebkApkWorkflow)&&retiredWebkApkWorkflow.includes('if: ${{ false }}'),'the duplicate Web K Android workflow must stay disabled to prevent two APK variants per push');
+
 const staticPreviewServer=repoRead('scripts/serve-hoviyat-preview.mjs');
 const startupProbe=repoRead('scripts/test-hoviyat-webk-startup.mjs');
 assert.ok(staticPreviewServer.includes('safeFileFor')&&staticPreviewServer.includes('response.writeHead(404')&&staticPreviewServer.includes('decoded.startsWith(base)'),'the Chromium test server must serve the real Pages base path and return true 404s for missing chunks');
