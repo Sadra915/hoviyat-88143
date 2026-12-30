@@ -46,6 +46,7 @@ const staticPreviewServer=repoRead('scripts/serve-hoviyat-preview.mjs');
 const startupProbe=repoRead('scripts/test-hoviyat-webk-startup.mjs');
 assert.ok(staticPreviewServer.includes('safeFileFor')&&staticPreviewServer.includes('response.writeHead(404')&&staticPreviewServer.includes('decoded.startsWith(base)'),'the Chromium test server must serve the real Pages base path and return true 404s for missing chunks');
 assert.ok(startupProbe.includes('serve-hoviyat-preview.mjs')&&startupProbe.includes('modulepreload')&&startupProbe.includes('Main CSS'),'the mobile startup test must use the base-aware static server and validate module preload assets before boot');
+assert.ok(startupProbe.includes('/<link\\b[^>]*>/gi')&&startupProbe.includes('/\\bhref=["\\']([^"\\']+)["\\']/i'),'the module-preload scanner must use valid HTML attribute regexes, not match literal backslashes');
 const retiredJekyllWorkflow=repoRead('.github/workflows/jekyll-gh-pages.yml');
 const retiredStaticWorkflow=repoRead('.github/workflows/static.yml');
 for(const [name,workflow] of [['Jekyll',retiredJekyllWorkflow],['static',retiredStaticWorkflow]]) {
@@ -274,6 +275,7 @@ assert.ok(messages.includes("VITE_HOVIYAT_MODE === 'true') return;"),'Telegram s
 assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be removed');
 assert.ok(aboutAd.includes('function showAboutAdPopup'),'ads explainer must be removed');
 assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYAT');
+assert.ok(!html.includes('{{url}}')&&!html.includes('{{origin}}')&&html.includes('property="og:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('property="twitter:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('rel="canonical" href="https://sadra915.github.io/hoviyat-88143/"'),'canonical, OpenGraph and Twitter metadata must replace the real upstream placeholders with HOVIYAT URLs');
 assert.ok(html.includes('property="og:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('property="twitter:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('rel="canonical" href="https://sadra915.github.io/hoviyat-88143/"'),'canonical, OpenGraph and Twitter metadata must all point to HOVIYAT');
 
 assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange logo asset must be installed');

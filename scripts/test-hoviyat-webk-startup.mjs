@@ -81,9 +81,9 @@ try {
     throw new Error('Preview stylesheet failed: '+stylesheetResponse.status+' '+stylesheetType+' '+stylesheetUrl.href);
   }
 
-  const preloadSources=[...builtHtml.matchAll(/<link\\b[^>]*>/gi)].map(match=>match[0])
+  const preloadSources=[...builtHtml.matchAll(/<link\b[^>]*>/gi)].map(match=>match[0])
     .filter(tag=>/\brel=["']modulepreload["']/i.test(tag))
-    .map(tag=>tag.match(/\\bhref=["']([^"']+)["']/i)?.[1])
+    .map(tag=>tag.match(/\bhref=["']([^"']+)["']/i)?.[1])
     .filter(Boolean);
   for(const reference of preloadSources) {
     const url=new URL(reference,appUrl);
