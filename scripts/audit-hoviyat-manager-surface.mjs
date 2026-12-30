@@ -61,6 +61,7 @@ const managerMethodExports=[
   ['appChatInvitesManager','HOVIYAT_APP_CHAT_INVITE_METHODS'],
   ['appProfileManager','HOVIYAT_APP_PROFILE_METHODS'],
   ['appStoriesManager','HOVIYAT_APP_STORIES_METHODS'],
+  ['appEmojiManager','HOVIYAT_APP_EMOJI_METHODS'],
   ['apiManager','HOVIYAT_APP_API_METHODS']
 ];
 for(const [managerName,exportName] of managerMethodExports) {
