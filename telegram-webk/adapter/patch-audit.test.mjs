@@ -20,6 +20,13 @@ const legacyGroups=repoRead('js/groups.js');
 const legacyChannels=repoRead('js/channels.js');
 const legacyApp=repoRead('js/app.js');
 const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
+const retiredJekyllWorkflow=repoRead('.github/workflows/jekyll-gh-pages.yml');
+const retiredStaticWorkflow=repoRead('.github/workflows/static.yml');
+for(const [name,workflow] of [['Jekyll',retiredJekyllWorkflow],['static',retiredStaticWorkflow]]) {
+  assert.ok(!/^\\s*push:/m.test(workflow),name+' legacy Pages workflow must never deploy on repository pushes');
+  assert.ok(workflow.includes('if: ${{ false }}'),name+' legacy Pages workflow must remain hard-disabled even on manual dispatch');
+}
+
 const pagesSmoke=repoRead('scripts/smoke-test-hoviyat-pages.mjs');
 const restoreWebKAssets=repoRead('scripts/restore-webk-public-assets.mjs');
 assert.ok(restoreWebKAssets.includes('fs.cpSync')&&restoreWebKAssets.includes('fonts/tgico.ttf')&&restoreWebKAssets.includes('fonts/tgico.woff')&&restoreWebKAssets.includes('fonts/tgico.svg'),'the Vite build must restore Telegram Web K public icon-font assets');
