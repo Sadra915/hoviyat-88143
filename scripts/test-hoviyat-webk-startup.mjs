@@ -59,14 +59,29 @@ try {
   const screenshotDir=join(process.cwd(),'artifacts');
   await page.addInitScript(()=>{
     window.__hoviyatManagerNetworkErrors=[];
+    window.__hoviyatBootEvents=[];
     window.addEventListener('hoviyat:manager-network-error',(event)=>{
       window.__hoviyatManagerNetworkErrors.push(event.detail||{});
     });
+    for(const name of ['DOMContentLoaded','load','hoviyat:boot-stage','hoviyat:startup-failure']) {
+      window.addEventListener(name,event=>{
+        window.__hoviyatBootEvents.push({
+          name,detail:event.detail||null,readyState:document.readyState,
+          at:Math.round(performance.now())
+        });
+      });
+    }
   });
   mkdirSync(screenshotDir,{recursive:true});
+  const browserConsole=[];
+  const observedRequests=[];
   page.on('pageerror',error=>pageErrors.push(error.message));
   page.on('console',message=>{
+    browserConsole.push(message.type()+': '+message.text());
     if(message.type()==='error') pageErrors.push(message.text());
+  });
+  page.on('request',request=>{
+    observedRequests.push(request.resourceType()+' '+request.method()+' '+request.url());
   });
   page.on('requestfailed',request=>{
     failedRequests.push(request.method()+' '+request.url()+' '+(request.failure()?.errorText||'request failed'));
@@ -94,6 +109,7 @@ try {
 
   const state=await page.evaluate(()=>({
     stage:window.__hoviyatBootStage||'missing',
+    readyState:document.readyState,
     startupFailure:document.getElementById('hoviyat-startup-failure')?.innerText||'',
     bootstrapFailure:document.getElementById('hoviyat-bootstrap-error')?.innerText||'',
     mainColumnsExists:Boolean(document.getElementById('main-columns')),
@@ -101,12 +117,18 @@ try {
       ? getComputedStyle(document.getElementById('main-columns')).opacity : 'missing',
     pageChatsExists:Boolean(document.getElementById('page-chats')),
     pageChatsDisplay:document.getElementById('page-chats')
-      ? getComputedStyle(document.getElementById('page-chats')).display : 'missing'
+      ? getComputedStyle(document.getElementById('page-chats')).display : 'missing',
+    scripts:[...document.scripts].map(script=>({src:script.src,type:script.type,async:script.async,defer:script.defer})),
+    bootEvents:window.__hoviyatBootEvents||[],
+    resources:performance.getEntriesByType('resource')
+      .filter(entry=>entry.initiatorType==='script'||/\.js(?:[?#]|$)/.test(entry.name))
+      .map(entry=>({name:entry.name,initiatorType:entry.initiatorType,duration:Math.round(entry.duration),transferSize:entry.transferSize}))
+      .slice(-80)
   }));
 
   if(state.stage!=='ui-mounted') {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-failure.png'),fullPage:true}).catch(()=>undefined);
-    throw new Error('HOVIYAT did not mount. '+JSON.stringify(state)+'\nBrowser errors:\n'+pageErrors.join('\n')+'\nFailed requests:\n'+failedRequests.join('\n')+'\nPreview:\n'+serverLogs.slice(-3000));
+    throw new Error('HOVIYAT did not mount. '+JSON.stringify(state)+'\nBrowser errors:\n'+pageErrors.join('\n')+'\nBrowser console:\n'+browserConsole.slice(-120).join('\n')+'\nObserved requests:\n'+observedRequests.slice(-120).join('\n')+'\nFailed requests:\n'+failedRequests.join('\n')+'\nHTTP error responses:\n'+failedResponses.join('\n')+'\nPreview:\n'+serverLogs.slice(-3000));
   }
   if(!state.mainColumnsExists||state.mainColumnsOpacity==='0') {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-hidden-ui.png'),fullPage:true}).catch(()=>undefined);
