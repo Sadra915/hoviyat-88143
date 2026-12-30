@@ -26,6 +26,11 @@ const required=[
   'fonts/tgico.svg',
   'img/hoviyat-icon-192.png',
   'img/hoviyat-icon-512.png',
+  'img/android-chrome-192x192.png',
+  'img/apple-touch-icon.png',
+  'img/logo_512.png',
+  'img/icon_square_512.png',
+  'img/mstile-150x150.png',
   'img/browserconfig.xml'
 ];
 const missing=required.filter(file=>!fs.existsSync(path.join(destination,file))||
