@@ -8,6 +8,7 @@ on:
     paths:
       - "telegram-webk/adapter/**"
       - "tests/manager-method-coverage.mjs"
+      - "index.html"
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/verify-hoviyat-webk-dist.mjs"
