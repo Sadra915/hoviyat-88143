@@ -2,6 +2,7 @@ import {beforeEach,describe,expect,it,vi} from 'vitest';
 
 const mocks=vi.hoisted(()=>({
   rows:[] as any[],
+  rpc:vi.fn(),
   calls:[] as any[],
   callback:vi.fn(),
   onError:vi.fn(),
@@ -10,6 +11,7 @@ const mocks=vi.hoisted(()=>({
 
 vi.mock('./supabaseClient',()=>({
   hoviyatSupabase:{
+    rpc:mocks.rpc,
     from:(table:string)=>{
       mocks.calls.push(['from',table]);
       const chain:any={};
@@ -32,13 +34,39 @@ vi.mock('./supabaseClient',()=>({
 }));
 
 import {
+  findSecretChatPeer,
   newestFirstSecretMessagesToChronological,
   watchSecretMessages
 } from './secretChatManager';
 
+describe('HOVIYAT Secret Chat contact addressing',()=>{
+  beforeEach(()=>mocks.rpc.mockReset());
+
+  it('resolves a HOVIYAT username with or without the leading @',async()=>{
+    const publicKey={kty:'EC',crv:'P-256',x:'test-x',y:'test-y',ext:true};
+    mocks.rpc.mockResolvedValue({
+      data:{peer_id:'00000000-0000-4000-8000-000000000221',peer_secret_pubkey:publicKey,peer_username:'sadra',peer_display_name:'Sadra'},
+      error:null
+    });
+    await expect(findSecretChatPeer('@sadra')).resolves.toEqual({
+      id:'00000000-0000-4000-8000-000000000221',
+      username:'sadra',
+      displayName:'Sadra',
+      publicKey
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith('get_secret_chat_peer_identity_by_username',{p_username:'sadra'});
+  });
+
+  it('rejects a phone number before any identity lookup; Secret Chat is addressed by HOVIYAT username',async()=>{
+    await expect(findSecretChatPeer('+989121234567')).rejects.toThrow('نام کاربری معتبر نیست.');
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe('HOVIYAT Secret Chat history window',()=>{
   beforeEach(()=>{
     mocks.rows=[];
+    mocks.rpc.mockReset();
     mocks.calls.length=0;
     mocks.callback.mockReset();
     mocks.onError.mockReset();
