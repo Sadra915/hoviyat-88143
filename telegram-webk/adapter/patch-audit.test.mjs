@@ -28,6 +28,7 @@ for(const [name,workflow] of [['Jekyll',retiredJekyllWorkflow],['static',retired
 }
 
 const pagesSmoke=repoRead('scripts/smoke-test-hoviyat-pages.mjs');
+assert.ok(pagesSmoke.includes('index-[A-Za-z0-9_-]+\\.js')&&pagesSmoke.includes('tgico.')&&pagesSmoke.includes('stylesheet'),'the live Pages smoke test must fetch the real Web K main entry, stylesheet and icon-font assets, not a sidecar script');
 const restoreWebKAssets=repoRead('scripts/restore-webk-public-assets.mjs');
 assert.ok(restoreWebKAssets.includes('fs.cpSync')&&restoreWebKAssets.includes('fonts/tgico.ttf')&&restoreWebKAssets.includes('fonts/tgico.woff')&&restoreWebKAssets.includes('fonts/tgico.svg'),'the Vite build must restore Telegram Web K public icon-font assets');
 assert.ok(pagesWorkflow.includes('Restore Telegram Web K fonts and static assets')&&pagesWorkflow.indexOf('Restore Telegram Web K fonts and static assets')<pagesWorkflow.indexOf('Verify the emitted HOVIYAT logo'),'the static public assets must be restored before the dist verifier runs');
