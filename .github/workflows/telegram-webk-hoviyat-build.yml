@@ -10,6 +10,7 @@ on:
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/verify-hoviyat-webk-dist.mjs"
+      - "scripts/smoke-test-hoviyat-pages.mjs"
       - ".github/workflows/telegram-webk-hoviyat-build.yml"
       - "supabase/migrations/**"
       - "supabase/migrations/*hoviyat_silent_device_bootstrap*"
