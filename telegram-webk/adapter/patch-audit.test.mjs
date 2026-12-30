@@ -421,6 +421,7 @@ const themeAdapter=read('src/hoviyat/economyManager.ts');
 assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemeParams(input:any)')&&themeAdapter.includes('HOVIYAT_THEME_PARAMS_INVALID'),'native app theme parameter updates must be handled by the HOVIYAT API manager and validated before use');
 const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
 assert.ok(startupPatch.includes("value = value.replace(/telegram/gi, 'HOVIYAT');"),'English UI brand replacement must be case-insensitive');
+assert.ok(startupPatch.includes(String.raw`"        .replace(/\\bTelegram\\b/gi, 'HOVIYAT');"`),'downloaded locale patch must preserve the \b regex boundary in generated TypeScript instead of inserting a backspace character');
 assert.ok(startupPatch.includes(`source = source.replace('href="https://web.telegram.org/"', 'href="https://sadra915.github.io/hoviyat-88143/"');`),'the generated Vite document canonical URL must be rewritten from the upstream domain to HOVIYAT');
 assert.ok(startupPatch.includes("patch('src/lib/lottie/lottieLoader.ts'")&&startupPatch.includes("].join('\\n');")&&!startupPatch.includes("].join('\\\\n');"),'Lottie patch must emit real newlines and never inject literal backslash-n sequences into TypeScript');
 
