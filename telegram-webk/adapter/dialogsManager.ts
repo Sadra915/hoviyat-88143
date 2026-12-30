@@ -8,7 +8,7 @@ import {readHoviyatState} from './stateStore';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
-type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; member_info:Record<string, any>; unread_counts:Record<string,number>; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
+type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
 type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean; signatures_enabled?:boolean; signatures_profiles_enabled?:boolean; paid_messages_enabled?:boolean; paid_messages_stars?:number;}
 
 const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, show_previews:true, silent:false};
@@ -103,7 +103,7 @@ export class HoviyatDialogsManager {
     const channelEntityIds=[...new Set((myChannelMemberships.data||[]).map((row:any)=>String(row.chat_id)))];
     const [groupResult,channelResult]=await Promise.all([
       this.supabase.from('groups')
-        .select('id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,reactions_limit,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
+        .select('id,name,description,photo_url,owner_id,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,reactions_limit,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
         .in('id',groupEntityIds).eq('is_blocked',false)
         .order('last_message_at',{ascending:false}).limit(300),
       this.supabase.from('channels')
@@ -117,7 +117,7 @@ export class HoviyatDialogsManager {
     const chats=(chatResult.data||[]) as ChatRow[];
     const groups=(groupResult.data||[]) as GroupRow[];
     const channels=(channelResult.data||[]) as ChannelRow[];
-    const [userIds,groupIds,channelIds,directoryGroupResult,directoryChannelResult]=await Promise.all([
+    const [userIds,groupIds,channelIds,directoryGroupResult,directoryChannelResult,groupUnreadResult]=await Promise.all([
       this.resolveIds('user',[uid,...chats.flatMap(row=>row.members.filter(member=>member!==uid))]),
       this.resolveIds('group',groups.map(row=>row.id)),
       this.resolveIds('channel',channels.map(row=>row.id)),
@@ -126,8 +126,13 @@ export class HoviyatDialogsManager {
         : Promise.resolve({data:[],error:null}),
       channelEntityIds.length
         ? this.supabase.rpc('hoviyat_get_chat_member_directory',{p_chat_type:'channel',p_chat_ids:channelEntityIds})
+        : Promise.resolve({data:[],error:null}),
+      groups.length
+        ? this.supabase.rpc('hoviyat_get_my_group_unread_counts',{p_chat_ids:groups.map(row=>row.id)})
         : Promise.resolve({data:[],error:null})
     ]);
+    if(groupUnreadResult.error) console.warn('[HOVIYAT] group unread counts unavailable; continuing with zero',groupUnreadResult.error);
+    const groupUnreadById=new Map((groupUnreadResult.data||[]).map((row:any)=>[String(row.chat_id),Number(row.unread_count||0)]));
     if(directoryGroupResult.error) console.warn('[HOVIYAT] group member directory unavailable; participant details will be omitted',directoryGroupResult.error);
     if(directoryChannelResult.error) console.warn('[HOVIYAT] channel member directory unavailable; participant details will be omitted',directoryChannelResult.error);
     const directoryByChat=new Map<string,any[]>();
@@ -211,7 +216,7 @@ export class HoviyatDialogsManager {
       const dialog:Dialog.dialog={
         _:'dialog', pFlags:{}, peer:{_:'peerChat',chat_id:numeric}, peerId:peerId as any,
         top_message:0, read_inbox_max_id:0, read_outbox_max_id:0,
-        unread_count:Number(row.unread_counts?.[uid]||0), unread_mentions_count:0,
+        unread_count:Number(groupUnreadById.get(row.id)||0), unread_mentions_count:0,
         unread_reactions_count:0, unread_poll_votes_count:0, notify_settings:EMPTY_NOTIFY,
         folder_id:0, index_0:dateIndex(row.last_message_at)
       };
