@@ -16,7 +16,7 @@ vi.mock('./supabaseClient',()=>({
       chain.select=(...args:any[])=>{mocks.calls.push(['select',...args]);return chain;};
       chain.eq=(...args:any[])=>{mocks.calls.push(['eq',...args]);return chain;};
       chain.order=(...args:any[])=>{mocks.calls.push(['order',...args]);return chain;};
-      chain.limit=async(...args:any[])=>{mocks.calls.push(['limit',...args]);return {data:mocks.rows,error:null};};
+      chain.limit=async(...args:any[]):Promise<{data:any[];error:null}>=>{mocks.calls.push(['limit',...args]);return {data:mocks.rows,error:null};};
       return chain;
     },
     channel:(name:string)=>{
@@ -27,7 +27,7 @@ vi.mock('./supabaseClient',()=>({
       return channel;
     },
     removeChannel:mocks.removeChannel,
-    auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe:()=>undefined}}})}
+    auth:{onAuthStateChange:():{data:{subscription:{unsubscribe:()=>void}}}=>({data:{subscription:{unsubscribe:():void=>undefined}}})}
   }
 }));
 
