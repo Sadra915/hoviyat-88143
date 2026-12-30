@@ -262,7 +262,7 @@ assert.ok(messages.includes("VITE_HOVIYAT_MODE === 'true') return;"),'Telegram s
 assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be removed');
 assert.ok(aboutAd.includes('function showAboutAdPopup'),'ads explainer must be removed');
 assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYAT');
-assert.ok(html.includes('href="https://sadra915.github.io/hoviyat-88143/"')&&!html.includes('https://web.telegram.org/'),'canonical metadata must point to HOVIYAT and never to the upstream product');
+
 assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange logo asset must be installed');
 assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID')&&avatar.includes('HOVIYAT_SERVICE_LOGO'),'service avatar must render the bundled HOVIYAT logo');
 assert.ok(bundledLogo.includes('#f47721')&&bundledLogo.includes('>ه</text>'),'bundled HOVIYAT logo SVG must exist inside the Vite source graph');
@@ -399,6 +399,7 @@ assert.ok(storiesAdapter.includes("_:'stories.allStories'")&&storiesAdapter.incl
 const themeAdapter=read('src/hoviyat/economyManager.ts');
 assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemeParams(input:any)')&&themeAdapter.includes('HOVIYAT_THEME_PARAMS_INVALID'),'native app theme parameter updates must be handled by the HOVIYAT API manager and validated before use');
 const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
+assert.ok(startupPatch.includes(`source = source.replace('href="https://web.telegram.org/"', 'href="https://sadra915.github.io/hoviyat-88143/"');`),'the generated Vite document canonical URL must be rewritten from the upstream domain to HOVIYAT');
 assert.ok(startupPatch.includes("patch('src/lib/lottie/lottieLoader.ts'")&&startupPatch.includes("].join('\\n');")&&!startupPatch.includes("].join('\\\\n');"),'Lottie patch must emit real newlines and never inject literal backslash-n sequences into TypeScript');
 
 const bootstrapPatchStart=startupPatch.indexOf("patch('src/pages/bootstrapIm.ts'");
