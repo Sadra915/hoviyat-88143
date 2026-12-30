@@ -20,6 +20,9 @@ const legacyGroups=repoRead('js/groups.js');
 const legacyChannels=repoRead('js/channels.js');
 const legacyApp=repoRead('js/app.js');
 const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
+const pagesSmoke=repoRead('scripts/smoke-test-hoviyat-pages.mjs');
+assert.ok(pagesWorkflow.includes('Smoke-test deployed HOVIYAT Telegram Web K site')&&pagesWorkflow.indexOf('Smoke-test deployed HOVIYAT Telegram Web K site')>pagesWorkflow.indexOf('Deploy HOVIYAT development site'),'the live Pages entrypoint must be smoke-tested after deployment');
+assert.ok(pagesSmoke.includes('HOVIYAT_PAGES_SMOKE_TEST_PASS')&&pagesSmoke.includes('GitHub Pages served its default missing-site page')&&pagesSmoke.includes('Vite module entrypoint'),'Pages smoke test must reject 404 and legacy/non-Vite deployments');
 assert.ok(pagesWorkflow.split("if: github.ref == 'refs/heads/main'").length-1>=2,'only main may publish to the production GitHub Pages site; development builds must never overwrite it');
 
 assert.ok(legacyGroups.includes('hoviyat_get_chat_member_directory')&&legacyGroups.includes('hoviyat_chat_memberships'),'legacy group UI must use the authorized membership directory and membership history');
