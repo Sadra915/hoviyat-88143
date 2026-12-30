@@ -16,6 +16,8 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 jobs:
   webk-hoviyat:
@@ -84,13 +86,16 @@ jobs:
           VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
         run: pnpm exec tsc --noEmit
 
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
       - name: Build original Web K UI in HOVIYAT mode
         working-directory: ${{ runner.temp }}/telegram-web-k
         env:
           VITE_HOVIYAT_MODE: "true"
           VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
           VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
-        run: pnpm exec vite build
+        run: pnpm exec vite build --base=/hoviyat-88143/
 
       - name: Verify the emitted HOVIYAT logo, favicon, ads removal and system chat
         working-directory: ${{ runner.temp }}/telegram-web-k
@@ -103,3 +108,12 @@ jobs:
           path: ${{ runner.temp }}/telegram-web-k/dist
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/telegram-web-k/dist
+
+      - name: Deploy HOVIYAT development site
+        id: deployment
+        uses: actions/deploy-pages@v4
