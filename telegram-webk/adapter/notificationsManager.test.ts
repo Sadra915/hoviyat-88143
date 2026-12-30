@@ -50,6 +50,35 @@ describe('HOVIYAT notifications preferences',()=>{
     expect(manager.isPeerLocalMuted({peerId:-7})).toBe(false);
   });
 
+  it('toggles account-persisted mute for a private conversation and can unmute it',async()=>{
+    await expect(manager.togglePeerMute({peerId:42,mute:true})).resolves.toMatchObject({
+      mute_until:0x7FFFFFFF
+    });
+    expect(manager.isPeerLocalMuted({peerId:42})).toBe(true);
+    expect(backend.state.notifySettings.notifyPeer['42'].mute_until).toBe(0x7FFFFFFF);
+
+    await expect(manager.togglePeerMute({peerId:42,mute:false})).resolves.toMatchObject({mute_until:0});
+    expect(manager.isPeerLocalMuted({peerId:42})).toBe(false);
+  });
+
+  it('toggles mute state when the UI omits an explicit mute value',async()=>{
+    await manager.togglePeerMute({peerId:42});
+    expect(manager.isPeerLocalMuted({peerId:42})).toBe(true);
+    await manager.togglePeerMute({peerId:42});
+    expect(manager.isPeerLocalMuted({peerId:42})).toBe(false);
+  });
+
+  it('keeps forum-topic mute separate from the parent conversation',async()=>{
+    await manager.togglePeerMute({peerId:-9,threadId:100,mute:true});
+    expect(manager.isPeerLocalMuted({peerId:-9,threadId:100})).toBe(true);
+    expect(manager.isPeerLocalMuted({peerId:-9})).toBe(false);
+    expect(backend.state.notifySettings.notifyForumTopic['-9_100'].mute_until).toBe(0x7FFFFFFF);
+  });
+
+  it('rejects a missing peer rather than persisting a mute for an unknown dialog',async()=>{
+    await expect(manager.togglePeerMute({peerId:77,mute:true})).rejects.toThrow('HOVIYAT_NOTIFY_PEER_NOT_FOUND');
+  });
+
   it('persists sound-off state and can restore the default sound',async()=>{
     await manager.setPeerSoundOff({peerId:42},true);
     expect(await manager.isPeerSoundOff({peerId:42})).toBe(true);

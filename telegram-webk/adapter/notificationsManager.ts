@@ -228,6 +228,31 @@ export class HoviyatNotificationsManager {
     void this.updateNotifySettings(peer,settings).catch(error=>console.warn('[HOVIYAT] local notification settings update failed:',error));
   }
 
+  async togglePeerMute(options:{peerId:number;mute?:boolean;threadId?:number}):Promise<PeerNotifySettings>{
+    const peerId=Number(options?.peerId);
+    if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_NOTIFY_PEER');
+    const threadId=options.threadId===undefined?undefined:Number(options.threadId);
+    if(threadId!==undefined&&(!Number.isSafeInteger(threadId)||threadId<=0)) {
+      throw new Error('HOVIYAT_INVALID_NOTIFY_TOPIC');
+    }
+    if(!await this.peerExists(peerId)) throw new Error('HOVIYAT_NOTIFY_PEER_NOT_FOUND');
+
+    const chat=peerId<0?this.dialogs.getChat?.(peerId):undefined;
+    if(peerId<0&&!chat) throw new Error('HOVIYAT_NOTIFY_PEER_NOT_FOUND');
+    const inputPeer=peerId>0
+      ? {_:'inputPeerUser',user_id:peerId}
+      : chat?._==='channel'
+        ? {_:'inputPeerChannel',channel_id:Math.abs(peerId)}
+        : {_:'inputPeerChat',chat_id:Math.abs(peerId)};
+    const muted=options.mute===undefined
+      ? !this.isPeerLocalMuted({peerId,respectType:false,threadId})
+      : Boolean(options.mute);
+    const target=threadId===undefined
+      ? {_:'inputNotifyPeer',peer:inputPeer}
+      : {_:'inputNotifyForumTopic',peer:inputPeer,top_msg_id:threadId};
+    return this.editNotifySettings(target,{mute_until:muted?0x7FFFFFFF:0});
+  }
+
   async setPeerSoundOff(options:PeerOptions,off:boolean):Promise<PeerNotifySettings>{
     const peerId=Number(options.peerId);
     const peer=peerId>0

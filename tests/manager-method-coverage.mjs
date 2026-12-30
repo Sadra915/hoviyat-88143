@@ -101,6 +101,10 @@ for(const [managerName,fileName] of Object.entries(dialogModules)){
   const module=read(fileName);
   for(const method of objectMap[managerName]||[]){
     checked++;
+    if(managerName==='appMessagesManager'&&method==='togglePeerMute') {
+      if(!declaresMethod(read('notificationsManager.ts'),method)) missing.push(managerName+'.'+method+' -> notificationsManager.ts');
+      continue;
+    }
     if(!declaresMethod(module,method)) missing.push(managerName+'.'+method+' -> '+fileName);
   }
 }

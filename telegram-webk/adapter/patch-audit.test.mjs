@@ -72,6 +72,8 @@ assert.ok(pagesWorkflow.includes('Restore Telegram Web K fonts and static assets
 assert.ok(pagesWorkflow.includes('Smoke-test deployed HOVIYAT Telegram Web K site')&&pagesWorkflow.indexOf('Smoke-test deployed HOVIYAT Telegram Web K site')>pagesWorkflow.indexOf('Deploy HOVIYAT development site'),'the live Pages entrypoint must be smoke-tested after deployment');
 assert.ok(pagesSmoke.includes('HOVIYAT_PAGES_SMOKE_TEST_PASS')&&pagesSmoke.includes('GitHub Pages served its default missing-site page')&&pagesSmoke.includes('main Vite index-[hash].js entry'),'Pages smoke test must reject 404 and legacy/non-Vite deployments');
 assert.ok(pagesWorkflow.split("if: github.ref == 'refs/heads/main'").length-1>=2,'only main may publish to the production GitHub Pages site; development builds must never overwrite it');
+assert.ok(bridge.includes("'togglePeerMute'")&&bridge.includes("if(methodName==='togglePeerMute') return await notificationsManager.togglePeerMute(args[0] as any)")&&repoRead('telegram-webk/adapter/notificationsManager.ts').includes('async togglePeerMute(options:{peerId:number;mute?:boolean;threadId?:number})'),'the visible mute/unmute menu action must use the persisted HOVIYAT notification preference manager');
+
 
 assert.ok(legacyGroups.includes('hoviyat_get_chat_member_directory')&&legacyGroups.includes('hoviyat_chat_memberships'),'legacy group UI must use the authorized membership directory and membership history');
 assert.ok(legacyChannels.includes('hoviyat_get_chat_member_directory')&&legacyChannels.includes('hoviyat_chat_memberships'),'legacy channel UI must use the authorized membership directory and membership history');

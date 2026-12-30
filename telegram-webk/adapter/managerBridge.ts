@@ -33,7 +33,7 @@ export const HOVIYAT_USER_MANAGER_METHODS=[
 export const HOVIYAT_DIALOG_MANAGER_METHODS={
   dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','isDialogsLoaded','isDialogPinned','getDialogIndex'],
   appMessagesManager:[
-    'fillConversations','getDialogOnly','getHistory','getMessageByPeer','getMessageById',
+    'fillConversations','getDialogOnly','getHistory','getMessageByPeer','getMessageById','togglePeerMute',
     'getConversationPreviews','loadConversationPreviews','sendText','sendMedia','sendFile','sendGrouped','editMessage','deleteMessages',
     'getScheduledMessages','getScheduledHistory','getScheduledMessageByPeer','deleteScheduledMessages','sendScheduledMessages',
     'forwardMessages',
@@ -235,6 +235,7 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
   if(methodSets.get(managerName)?.has(methodName)){
     if(managerName==='dialogsStorage') return await (dialogsManager as any)[methodName](...args);
     if(managerName==='appMessagesManager'){
+      if(methodName==='togglePeerMute') return await notificationsManager.togglePeerMute(args[0] as any);
       const method=(messagesManager as any)[methodName];
       if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
       return await method.apply(messagesManager,args);
