@@ -13,6 +13,7 @@ import {HoviyatChatsManager} from './chatsManager';
 import {HoviyatChatInvitesManager} from './chatInvitesManager';
 import {HoviyatProfileManager} from './profileManager';
 import {HoviyatStoriesManager} from './storiesManager';
+import {HoviyatEmojiManager} from './emojiManager';
 import {hasHoviyatPeerFlag,isHoviyatSavedDialog,normalizeHoviyatPeerRestrictions,resolveHoviyatDialogKind} from './peerSemantics';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
@@ -134,6 +135,7 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
 export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors'] as const;
 
 export const HOVIYAT_APP_STORIES_METHODS=['getAllStories','getPinnedStories','getStealthMode'] as const;
+export const HOVIYAT_APP_EMOJI_METHODS=['prepareAndSearchEmojis','getEmojiVariants','saveEmojiVariant','getRecentEmojis','modifyRecentEmoji','pushRecentEmoji','deleteRecentEmoji','getCustomEmojiDocuments','getCachedCustomEmojiDocuments','getCustomEmojiDocument','getCustomEmojis','getEmojiGroups','searchCustomEmoji'] as const;
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
@@ -148,6 +150,7 @@ const chatsManager=new HoviyatChatsManager(hoviyatSupabase,dialogsManager,usersM
 const chatInvitesManager=new HoviyatChatInvitesManager(hoviyatSupabase,dialogsManager,usersManager);
 const profileManager=new HoviyatProfileManager(hoviyatSupabase,dialogsManager,usersManager,chatsManager,chatInvitesManager);
 const storiesManager=new HoviyatStoriesManager(hoviyatSupabase);
+const emojiManager=new HoviyatEmojiManager();
 
 let selfPeerIdPromise:Promise<number>|null=null;
 async function getHoviyatSelfPeerId():Promise<number> {
@@ -173,6 +176,7 @@ const methodSets=new Map<string,Set<string>>([
   ['appChatInvitesManager',new Set<string>(HOVIYAT_APP_CHAT_INVITE_METHODS)],
   ['appProfileManager',new Set<string>(HOVIYAT_APP_PROFILE_METHODS)],
   ['appStoriesManager',new Set<string>(HOVIYAT_APP_STORIES_METHODS)],
+  ['appEmojiManager',new Set<string>(HOVIYAT_APP_EMOJI_METHODS)],
   ['apiManager',new Set<string>(HOVIYAT_APP_API_METHODS)]
 ]);
 const userMethodSet=new Set<string>(HOVIYAT_USER_MANAGER_METHODS);
@@ -216,6 +220,11 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     const method=(storiesManager as any)[methodName];
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
     return await method.apply(storiesManager,args);
+  }
+  if(managerName==='appEmojiManager' && methodSets.get(managerName)?.has(methodName)) {
+    const method=(emojiManager as any)[methodName];
+    if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
+    return await method.apply(emojiManager,args);
   }
   if(managerName==='appChatInvitesManager' && methodSets.get(managerName)?.has(methodName)) {
     const method=(chatInvitesManager as any)[methodName];
