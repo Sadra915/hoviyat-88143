@@ -16,6 +16,41 @@ for(const entry of fs.readdirSync(adapterRoot, {withFileTypes:true})) {
   }
 }
 
+// Build the complete local emoji search catalog from the pinned upstream Unicode
+// metadata. This keeps native emoji search independent from MTProto keyword RPCs.
+const emojiSourcePath=path.join(sourceRoot,'src/scripts/in/emoji_pretty.json');
+if(!fs.existsSync(emojiSourcePath)) {
+  throw new Error('Pinned Web K Unicode emoji catalog is missing: '+emojiSourcePath);
+}
+const emojiSource=JSON.parse(fs.readFileSync(emojiSourcePath,'utf8'));
+const emojiSeen=new Set();
+const emojiCatalog=[];
+for(const item of emojiSource) {
+  const unified=String(item.unified||'').toUpperCase();
+  if(!/^[0-9A-F]+(?:-[0-9A-F]+)*$/.test(unified)) continue;
+  const short_names=[...new Set([...(Array.isArray(item.short_names)?item.short_names:[]),item.short_name].filter(Boolean).map(String))];
+  if(!short_names.length) continue;
+  if(emojiSeen.has(unified)) continue;
+  emojiSeen.add(unified);
+  emojiCatalog.push({
+    unified,
+    short_names,
+    name:String(item.name||''),
+    category:String(item.category||'')
+  });
+}
+if(emojiCatalog.length<1000) {
+  throw new Error('Pinned Unicode emoji catalog is unexpectedly incomplete: '+emojiCatalog.length);
+}
+const emojiCatalogModule=[
+  'export type HoviyatEmojiCatalogEntry={unified:string;short_names?:readonly string[];name?:string;category?:string};',
+  'export const HOVIYAT_EMOJI_CATALOG:readonly HoviyatEmojiCatalogEntry[]=',
+  JSON.stringify(emojiCatalog)+';',
+  ''
+].join('\\n');
+fs.writeFileSync(path.join(targetAdapter,'emojiCatalog.generated.ts'),emojiCatalogModule,'utf8');
+console.log('[HOVIYAT] Generated local Unicode emoji search catalog:',emojiCatalog.length,'entries');
+
 function patch(relativePath, label, transform) {
   const full = path.join(sourceRoot, relativePath);
   const original = fs.readFileSync(full, 'utf8');
