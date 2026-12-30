@@ -723,7 +723,7 @@ patch('src/lib/langPack.ts', 'rebrand downloaded locale strings at the final dis
     "      input = input",
     "        .replace(/\\[([^\\]]+)\\]\\((?:https?:\\/\\/)?(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)[^)]*\\)/gi, '$1')",
     "        .replace(/https?:\\/\\/(?:telegram\\.org|t\\.me|telegram\\.me|telegram\\.dog)\\S*/gi, '')",
-    "        .replace(/\\bTelegram\\b/gi, 'HOVIYAT');",
+    "        .replace(/\bTelegram\b/gi, 'HOVIYAT');",
     "    }"
   ].join(String.fromCharCode(10)) + String.fromCharCode(10) + marker;
   return source.replace(marker, replacement);
