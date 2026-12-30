@@ -46,24 +46,24 @@ describe('HOVIYAT native emoji adapter',()=>{
   });
 
   it('supports common Persian search terms through local aliases',async()=>{
-    const result=await manager.prepareAndSearchEmojis({q:'خنده'});
-    expect(result.some(item=>item.emoji==='😂')).toBe(true);
+    const result=await manager.prepareAndSearchEmojis({q:'خوشحال'});
+    expect(result.some(item=>item.emoji==='😀')).toBe(true);
   });
 
   it('persists recent emoji additions and removals and emits UI events',async()=>{
     await manager.pushRecentEmoji({emoji:'😀'});
     expect(mocks.state.recentEmoji[0]).toBe('😀');
-    expect(mocks.events.at(-1)?.[0]).toBe('emoji_recent');
+    expect(mocks.events[mocks.events.length-1]?.[0]).toBe('emoji_recent');
 
     await manager.deleteRecentEmoji({emoji:'😀'});
     expect(mocks.state.recentEmoji).not.toContain('😀');
-    expect((mocks.events.at(-1)?.[1] as any).deleted).toBe(true);
+    expect((mocks.events[mocks.events.length-1]?.[1] as any).deleted).toBe(true);
   });
 
   it('persists skin-tone selection and emits the native emoji_variant event',async()=>{
     await manager.saveEmojiVariant('👍',4);
     expect(mocks.state.emojiVariants['👍']).toBe(4);
-    expect(mocks.events.at(-1)).toEqual(['emoji_variant',{
+    expect(mocks.events[mocks.events.length-1]).toEqual(['emoji_variant',{
       baseEmoji:'👍',emoji:'👍🏾',tone:4
     }]);
   });
