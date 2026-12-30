@@ -13,6 +13,7 @@ import {HoviyatChatsManager} from './chatsManager';
 import {HoviyatChatInvitesManager} from './chatInvitesManager';
 import {HoviyatProfileManager} from './profileManager';
 import {HoviyatStoriesManager} from './storiesManager';
+import {hasHoviyatPeerFlag,isHoviyatSavedDialog,normalizeHoviyatPeerRestrictions,resolveHoviyatDialogKind} from './peerSemantics';
 
 export class HoviyatUnsupportedManagerMethodError extends Error {
   readonly code='HOVIYAT_UNSUPPORTED_MANAGER_METHOD';
@@ -147,6 +148,20 @@ const chatsManager=new HoviyatChatsManager(hoviyatSupabase,dialogsManager,usersM
 const chatInvitesManager=new HoviyatChatInvitesManager(hoviyatSupabase,dialogsManager,usersManager);
 const profileManager=new HoviyatProfileManager(hoviyatSupabase,dialogsManager,usersManager,chatsManager,chatInvitesManager);
 const storiesManager=new HoviyatStoriesManager(hoviyatSupabase);
+
+let selfPeerIdPromise:Promise<number>|null=null;
+async function getHoviyatSelfPeerId():Promise<number> {
+  if(!selfPeerIdPromise) {
+    selfPeerIdPromise=usersManager.getSelf().then(user=>Number(user.id)).catch(error=>{
+      selfPeerIdPromise=null;
+      throw error;
+    });
+  }
+  return selfPeerIdPromise;
+}
+hoviyatSupabase.auth.onAuthStateChange(()=>{
+  selfPeerIdPromise=null;
+});
 const methodSets=new Map<string,Set<string>>([
   ...Object.entries(HOVIYAT_DIALOG_MANAGER_METHODS).map(([name,methods])=>[name,new Set<string>(methods)] as [string,Set<string>]),
   ['appPrivacyManager',new Set<string>(HOVIYAT_APP_PRIVACY_METHODS)],
@@ -278,21 +293,34 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
         return String((chat as any)?.title||'');
       }
       if(methodName==='getPeerPhoto') return chat?.photo || (value as any)?.photo;
-      if(methodName==='getPeerRestrictions') return undefined;
+      if(methodName==='getPeerRestrictions') {
+  const peer=id===undefined?undefined:id>0?await usersManager.getUser(id):chat;
+  return normalizeHoviyatPeerRestrictions(peer);
+}
       if(methodName==='isAnyGroup') return Boolean(chat?._==='chat'||(chat?._==='channel'&&(chat as any).pFlags?.megagroup));
       if(methodName==='isBot') return id!==undefined&&id>0 ? usersManager.isBot(id) : false;
       if(methodName==='isBroadcast') return id!==undefined&&id<0&&dialogsManager.isBroadcast(id);
-      if(methodName==='isBroadcastGroup') return chatsManager.isBroadcastGroup(id);
+      if(methodName==='isBroadcastGroup') return hasHoviyatPeerFlag(chat,'gigagroup');
       if(methodName==='isChannel') return id!==undefined&&id<0&&dialogsManager.isChannel(id);
       if(methodName==='isContact') return id!==undefined&&id>0 ? usersManager.isContact(id) : false;
       if(methodName==='isForum') return id!==undefined&&id<0&&dialogsManager.isForum(id);
       if(methodName==='isLikeGroup') return Boolean(chat?._==='chat'||chat?._==='channel');
       if(methodName==='isMegagroup') return id!==undefined&&id<0&&dialogsManager.isMegagroup(id);
-      if(methodName==='isMonoforum') return false;
+      if(methodName==='isMonoforum') return hasHoviyatPeerFlag(chat,'monoforum');
       if(methodName==='isPeerRestricted') return id!==undefined&&id>0 ? usersManager.isBlocked(id) : false;
-      if(methodName==='isSavedDialog') return false;
+      if(methodName==='isSavedDialog') {
+  if(id===undefined||!args[1]) return false;
+  return isHoviyatSavedDialog(id,await getHoviyatSelfPeerId(),args[1]);
+}
       if(methodName==='noForwards') return id!==undefined&&id<0 ? chatsManager.noForwards(id) : false;
-      if(methodName==='getDialogType') return id===undefined?'unknown':id>0?'user':dialogsManager.isChannel(id)?'channel':'group';
+      if(methodName==='getDialogType') {
+  if(id===undefined) return 'unknown';
+  return resolveHoviyatDialogKind(id,await getHoviyatSelfPeerId(),args[1],{
+    isMonoforum:hasHoviyatPeerFlag(chat,'monoforum'),
+    isMegagroup:id<0&&dialogsManager.isMegagroup(id),
+    isChannel:id<0&&dialogsManager.isChannel(id)
+  });
+}
       if(methodName==='canManageDirectMessages') return id!==undefined&&id<0 ? chatsManager.canManageDirectMessages(id) : false;
       if(methodName==='canPinMessage') return id!==undefined&&id<0&&dialogsManager.hasRights(Math.abs(id),'pin_messages');
       if(methodName==='getPeerMigratedTo') return id;
