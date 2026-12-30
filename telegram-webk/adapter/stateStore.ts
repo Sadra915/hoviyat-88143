@@ -14,6 +14,7 @@ const persistedKeys=new Set([
   'hiddenPinnedMessages','closedReplyKeyboards','droppedForceReplies',
   'hideChatJoinRequests','confirmedWebViews','confirmedGames',
   'hiddenSimilarChannels','birthdayContactsDismissedDayKey',
+  'recentEmoji','recentCustomEmoji','emojiVariants',
   'dontShowPaidMessageWarningFor','notifySettings','chatThemes','chatWallpapers'
 ]);
 
