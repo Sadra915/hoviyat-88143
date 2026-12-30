@@ -13,6 +13,18 @@ const attr = (tag, name) => {
   return match?.[2];
 };
 
+const fetchCheckedAsset = async (url, label, minimumBytes = 100) => {
+  const response = await fetch(url, {
+    cache: 'no-store',
+    redirect: 'follow',
+    signal: AbortSignal.timeout(10000)
+  });
+  const body = await response.arrayBuffer();
+  assert.ok(response.ok, label + ' returned HTTP ' + response.status + ': ' + url.href);
+  assert.ok(body.byteLength >= minimumBytes, label + ' is empty or truncated: ' + url.href);
+  return {url: response.url, bytes: body.byteLength};
+};
+
 let lastFailure = 'No HTTP request completed';
 for (let attempt = 1; attempt <= 20; attempt++) {
   try {
@@ -29,30 +41,60 @@ for (let attempt = 1; attempt <= 20; attempt++) {
       lastFailure = 'Pages response is not an HTML document';
     } else if (/There isn't a GitHub Pages site here/i.test(html)) {
       lastFailure = 'GitHub Pages served its default missing-site page';
+    } else if (!html.includes('<title>هویت</title>')) {
+      lastFailure = 'The served HTML is not the HOVIYAT Telegram Web K document';
     } else {
-      const moduleTag = [...html.matchAll(/<script\b[^>]*>/gi)]
-        .map(match => match[0])
-        .find(tag => (attr(tag, 'type') || '').toLowerCase() === 'module' && attr(tag, 'src'));
+      const scriptTags = [...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]);
+      const entryTag = scriptTags.find(tag =>
+        (attr(tag, 'type') || '').toLowerCase() === 'module' &&
+        attr(tag, 'src') &&
+        /^index-[A-Za-z0-9_-]+\.js$/i.test(new URL(attr(tag, 'src'), pageResponse.url).pathname.split('/').pop())
+      );
 
-      if (!moduleTag) {
-        lastFailure = 'Published HTML has no Vite module entrypoint; a legacy or incomplete site may be active';
+      if (!entryTag) {
+        lastFailure = 'The served HTML does not reference the main Vite index-[hash].js entry; a legacy or partial page is active';
       } else {
-        const entryUrl = new URL(attr(moduleTag, 'src'), pageResponse.url);
-        const entryResponse = await fetch(entryUrl, {
-          cache: 'no-store',
-          redirect: 'follow',
-          signal: AbortSignal.timeout(10000)
-        });
-        const entryBody = await entryResponse.text();
+        const entryUrl = new URL(attr(entryTag, 'src'), pageResponse.url);
+        assert.equal(entryUrl.origin, pageUrl.origin, 'Vite entrypoint must stay on the deployed Pages origin');
+        assert.ok(entryUrl.pathname.startsWith(pageUrl.pathname), 'Vite entrypoint must stay inside the repository Pages base path');
+        const entry = await fetchCheckedAsset(entryUrl, 'Telegram Web K main JavaScript entry', 10000);
 
-        if (!entryResponse.ok || !entryBody.trim()) {
-          lastFailure = 'Vite entry bundle failed: HTTP ' + entryResponse.status + ' at ' + entryUrl.href;
+        const linkTags = [...html.matchAll(/<link\b[^>]*>/gi)].map(match => match[0]);
+        const stylesheetTag = linkTags.find(tag =>
+          (attr(tag, 'rel') || '').toLowerCase().split(/\s+/).includes('stylesheet') &&
+          attr(tag, 'href') &&
+          /\.css(?:[?#]|$)/i.test(attr(tag, 'href'))
+        );
+
+        if (!stylesheetTag) {
+          lastFailure = 'The published Telegram Web K stylesheet is missing';
         } else {
-          assert.equal(entryUrl.origin, pageUrl.origin, 'Vite entrypoint must stay on the deployed Pages origin');
-          assert.ok(entryUrl.pathname.startsWith(pageUrl.pathname), 'Vite entrypoint must stay inside the repository Pages base path');
+          const stylesheetUrl = new URL(attr(stylesheetTag, 'href'), pageResponse.url);
+          assert.equal(stylesheetUrl.origin, pageUrl.origin, 'Stylesheet must stay on the deployed Pages origin');
+          const cssResponse = await fetch(stylesheetUrl, {
+            cache: 'no-store',
+            redirect: 'follow',
+            signal: AbortSignal.timeout(10000)
+          });
+          const css = await cssResponse.text();
+          assert.ok(cssResponse.ok, 'Telegram Web K stylesheet returned HTTP ' + cssResponse.status);
+          assert.ok(/font-family:\s*["']?tgico["']?/i.test(css), 'The live stylesheet does not declare the Telegram icon font');
+
+          const iconFonts = [];
+          for (const extension of ['ttf', 'woff', 'svg']) {
+            const match = css.match(new RegExp('url\\(([^)]*tgico\\.' + extension + '[^)]*)\\)', 'i'));
+            assert.ok(match, 'The live stylesheet does not reference tgico.' + extension);
+            const reference = match[1].trim().replace(/^["']|["']$/g, '');
+            const fontUrl = new URL(reference, stylesheetUrl);
+            assert.equal(fontUrl.origin, pageUrl.origin, 'Telegram icon fonts must stay on the deployed Pages origin');
+            iconFonts.push(await fetchCheckedAsset(fontUrl, 'Telegram icon font ' + extension, 1000));
+          }
+
           console.log('HOVIYAT_PAGES_SMOKE_TEST_PASS');
           console.log('Page: ' + pageResponse.url);
-          console.log('Vite entry: ' + entryUrl.pathname);
+          console.log('Main entry: ' + entry.url + ' (' + entry.bytes + ' bytes)');
+          console.log('Stylesheet: ' + stylesheetUrl.pathname + ' (' + css.length + ' characters)');
+          console.log('Telegram icon fonts: ' + JSON.stringify(iconFonts));
           process.exit(0);
         }
       }
