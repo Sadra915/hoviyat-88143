@@ -32,6 +32,14 @@ const legacyVisibleFiles=[
 for(const [name,source] of legacyVisibleFiles) {
   assert.ok(!/(?:تلگرام|\\btelegram\\b)/i.test(source),name+' must not retain competitor branding in UI source/comments');
 }
+const linkSecuritySources=[
+  ['js/security.js',repoRead('js/security.js')],
+  ['dist-app/js/security.js',repoRead('dist-app/js/security.js')]
+];
+for(const [name,source] of linkSecuritySources) {
+  assert.ok(source.includes('TRUSTED_BRAND_DOMAINS')&&source.includes('"telegram.org"')&&source.includes('"telegram.me"')&&source.includes('"telegram.dog"'),name+' must allow official Telegram domains to avoid false phishing positives');
+  assert.ok(source.includes('brand === "telegram" ? "سرویس پیام‌رسان شناخته‌شده" : brand'),name+' must not reveal the competitor brand name in the HOVIYAT warning UI');
+}
 
 const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
 const retiredJekyllWorkflow=repoRead('.github/workflows/jekyll-gh-pages.yml');
