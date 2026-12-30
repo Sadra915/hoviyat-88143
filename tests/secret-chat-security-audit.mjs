@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const secretChat=read('js/secretchat.js');
-const crypto=read('js/secret-crypto.js');
-const app=read('js/app.js');
-const security=read('js/security.js');
+const secretChat=read('archive/legacy-root-pwa/js/secretchat.js');
+const crypto=read('archive/legacy-root-pwa/js/secret-crypto.js');
+const app=read('archive/legacy-root-pwa/js/app.js');
+const security=read('archive/legacy-root-pwa/js/security.js');
 const expiration=read('supabase/migrations/20261229190500_hoviyat_secret_chat_expiration_cron.sql');
 
 assert.ok(secretChat.includes("supabase.rpc(\"publish_secret_public_key\"")&&!secretChat.includes('from("profiles").update({ secret_pubkey'), 'identity public keys must use the one-time server publication RPC and propagate failures');
