@@ -90,7 +90,7 @@ export class HoviyatEmojiManager {
     await dispatchHoviyatStateManager('pushToState',['emojiVariants',variants]);
     rootScope.dispatchEvent('emoji_variant',{
       baseEmoji,
-      emoji:skinTone[tone],
+      emoji:skinTone.variants[tone],
       tone
     });
   }
@@ -101,7 +101,7 @@ export class HoviyatEmojiManager {
     const normalized=kind==='native'?getEmojiSkinToneBase(fixEmoji(emoji.emoji)):fixEmoji(emoji.emoji);
     const recent=await this.getRecentEmojis(kind);
     const key=kind==='custom'?String(emoji.docId):normalized;
-    const next=[key,...recent.filter(item=>item!==key)].slice(0,RECENT_MAX_LENGTH);
+    const next=add?[key,...recent.filter(item=>item!==key)].slice(0,RECENT_MAX_LENGTH):recent.filter(item=>item!==key).slice(0,RECENT_MAX_LENGTH);
     await dispatchHoviyatStateManager('pushToState',[kind==='custom'?'recentCustomEmoji':'recentEmoji',next]);
     rootScope.dispatchEvent('emoji_recent',{emoji:{...emoji,emoji:normalized},deleted:!add});
   }
@@ -118,7 +118,7 @@ export class HoviyatEmojiManager {
     const query=String(options?.q||'').trim();
     const limit=Math.max(1,Math.min(100,Number(options?.limit)||40));
     if(!query) {
-      const [recent,variants]=await Promise.all([this.getRecentEmojis('native'),this.getEmojiVariants()]);
+      const recent=await this.getRecentEmojis('native');
       const values=[...recent,...POPULAR_EMOJI].map(value=>typeof value==='string'?value:'').filter(Boolean);
       return [...new Set(values)].slice(0,limit).map(emoji=>({emoji}));
     }
