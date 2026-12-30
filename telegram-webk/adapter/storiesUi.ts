@@ -73,6 +73,10 @@ export function storyStoragePathFromReference(reference:string):string|null {
   return path;
 }
 
+export function shouldRollbackStoryUpload(uploadedPath:string|null,storyInserted:boolean):boolean {
+  return Boolean(uploadedPath)&&!storyInserted;
+}
+
 export function storyMediaTypeFromMime(mime:string):'image'|'video'|null {
   if(!ALLOWED_MIME.has(String(mime||'').toLowerCase())) return null;
   return mime.toLowerCase().startsWith('image/')?'image':'video';
@@ -194,6 +198,7 @@ async function createStory(file:File|null,captionInput:string,publish:HTMLButton
   const oldText=publish.textContent||'انتشار';
   publish.textContent='در حال انتشار…';
   let uploadedPath:string|null=null;
+  let storyInserted=false;
   try {
     const uid=await currentUserId();
     const id=crypto.randomUUID();
@@ -217,10 +222,11 @@ async function createStory(file:File|null,captionInput:string,publish:HTMLButton
       caption
     });
     if(insertError) throw insertError;
+    storyInserted=true;
     await loadStories();
     renderList();
   } catch(error) {
-    if(uploadedPath) {
+    if(shouldRollbackStoryUpload(uploadedPath,storyInserted)) {
       try { await hoviyatSupabase.storage.from(BUCKET).remove([uploadedPath]); }
       catch(cleanupError) { console.warn('[HOVIYAT] Story upload rollback failed:',cleanupError); }
     }
