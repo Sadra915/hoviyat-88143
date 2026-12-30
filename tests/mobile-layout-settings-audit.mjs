@@ -22,4 +22,6 @@ assert.ok(app.includes('root.dataset.chatWallpaper'),"chat wallpaper must have a
 assert.ok(app.includes('root.dataset.motion'),"motion selection must have a runtime preference");
 assert.match(migration,/add column if not exists theme text not null default 'system'/i,"theme preference must exist in the database");
 assert.match(migration,/theme in \('system','light','dark'\)/i,"theme preference must be constrained to allowed values");
+assert.ok(app.includes('dataset.themePreference||localStorage.getItem("hoviyat_theme")'),"appearance selector must display the saved system/light/dark preference rather than the resolved current color");
+assert.ok(app.includes('systemThemeMedia.addEventListener?.("change",syncSystemTheme)')&&app.includes('dataset.themePreference==="system"'),"system theme must follow OS appearance changes only while system mode is selected");
 console.log("MOBILE-LAYOUT-SETTINGS AUDIT PASS");
