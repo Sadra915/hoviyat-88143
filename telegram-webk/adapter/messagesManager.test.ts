@@ -464,6 +464,14 @@ describe('HOVIYAT Supabase messages manager',()=>{
     ]);
   });
 
+  it('provides the real HOVIYAT default reaction-tag suggestions without fabricating saved custom tags',()=>{
+    const manager=new HoviyatMessagesManager(makeBackend().client,new HoviyatUsersManager(makeBackend().client),makeDialogs());
+    const tags=manager.getTagReactions();
+    expect(tags).toEqual(manager.getTopReactions());
+    expect(tags.length).toBeGreaterThan(0);
+    expect(tags[0]).toMatchObject({_:'reactionEmoji',emoticon:'👍'});
+  });
+
   it('returns an empty saved reaction-tag collection because custom saved tags are not part of HOVIYAT yet',async()=>{
     const {client,rpc}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
