@@ -11,7 +11,8 @@ if(!process.argv[2]||!fs.existsSync(path.join(dist,'index.html'))) {
   throw new Error('Usage: node serve-hoviyat-preview.mjs <dist> <base-path> [port] [host]');
 }
 if(!Number.isInteger(port)||port<1||port>65535) throw new Error('Invalid port.');
-const base='/'+rawBase.split('/').filter(Boolean).join('/')+'/';
+const baseSegments=rawBase.split('/').filter(Boolean);
+const base=baseSegments.length?'/'+baseSegments.join('/')+'/':'/';
 const mime={
   '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8',
   '.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
