@@ -133,7 +133,7 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
 
 export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors'] as const;
 
-export const HOVIYAT_APP_STORIES_METHODS=['getAllStories','getStealthMode'] as const;
+export const HOVIYAT_APP_STORIES_METHODS=['getAllStories','getPinnedStories','getStealthMode'] as const;
 
 const usersManager=new HoviyatUsersManager(hoviyatSupabase);
 const dialogsManager=new HoviyatDialogsManager(hoviyatSupabase,usersManager);
