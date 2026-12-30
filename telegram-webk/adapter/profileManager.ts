@@ -268,6 +268,10 @@ export class HoviyatProfileManager {
     return this.fullProfiles.get(id);
   }
 
+  async getProfile(id:unknown,override=false):Promise<any> {
+    return this.getProfileByPeerId(id,override);
+  }
+
   async getProfileByPeerId(peerId:unknown,override=false):Promise<any> {
     const id=await this.resolveProfilePeerId(peerId);
     // NULL_PEER_ID represents absence. Do not query Supabase with peer ID 0
