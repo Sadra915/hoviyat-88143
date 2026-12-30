@@ -49,7 +49,7 @@ collectJavaScriptFiles(dist);
 let localModuleReferencesValidated=0;
 for(const sourcePath of javascriptFiles) {
   const source=fs.readFileSync(sourcePath,'utf8');
-  for(const match of source.matchAll(/(?:import\\s*\\(|(?:from|import)\\s*)["'](\\.\\/[^"']+\\.js)["']/g)) {
+  for(const match of source.matchAll(/(?:import\s*\(|(?:from|import)\s*)["'](\.\/[^"']+\.js)["']/g)) {
     const target=path.resolve(path.dirname(sourcePath),match[1]);
     if(!target.startsWith(dist+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()) {
       throw new Error('A emitted JavaScript module points to a missing local chunk: '+path.relative(dist,sourcePath)+' -> '+match[1]);
