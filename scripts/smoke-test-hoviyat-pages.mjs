@@ -8,7 +8,7 @@ pageUrl.searchParams.set('_hoviyat_pages_probe', String(Date.now()));
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const attr = (tag, name) => {
-  const match = tag.match(new RegExp('(?:^|\\s)' + name + '=["\\']([^"\\']+)["\\']', 'i'));
+  const match = tag.match(new RegExp(\`\\b\${name}\\s*=\\s*"([^"]+)"\`, 'i'));
   return match?.[1];
 };
 
@@ -24,12 +24,12 @@ for (let attempt = 1; attempt <= 20; attempt++) {
 
     if (!pageResponse.ok) {
       lastFailure = 'Pages returned HTTP ' + pageResponse.status + ' at ' + pageResponse.url;
-    } else if (!/<html[\\s>]/i.test(html)) {
+    } else if (!/<html[\s>]/i.test(html)) {
       lastFailure = 'Pages response is not an HTML document';
     } else if (/There isn't a GitHub Pages site here/i.test(html)) {
       lastFailure = 'GitHub Pages served its default missing-site page';
     } else {
-      const moduleTag = [...html.matchAll(/<script\\b[^>]*>/gi)]
+      const moduleTag = [...html.matchAll(/<script\b[^>]*>/gi)]
         .map(match => match[0])
         .find(tag => (attr(tag, 'type') || '').toLowerCase() === 'module' && attr(tag, 'src'));
 
