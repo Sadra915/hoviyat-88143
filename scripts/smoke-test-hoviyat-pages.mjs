@@ -8,8 +8,9 @@ pageUrl.searchParams.set('_hoviyat_pages_probe', String(Date.now()));
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const attr = (tag, name) => {
-  const match = tag.match(new RegExp(\`\\b\${name}\\s*=\\s*"([^"]+)"\`, 'i'));
-  return match?.[1];
+  const match = [...tag.matchAll(/([A-Za-z_:][A-Za-z0-9_:.-]*)\s*=\s*"([^"]*)"/g)]
+    .find(item => item[1].toLowerCase() === name.toLowerCase());
+  return match?.[2];
 };
 
 let lastFailure = 'No HTTP request completed';
