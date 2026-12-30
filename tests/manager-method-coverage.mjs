@@ -75,6 +75,7 @@ const mappings=[
   ['HOVIYAT_APP_PROFILE_METHODS','profileManager.ts'],
   ['HOVIYAT_APP_STORIES_METHODS','storiesManager.ts'],
   ['HOVIYAT_APP_EMOJI_METHODS','emojiManager.ts'],
+  ['HOVIYAT_APP_SEAMLESS_LOGIN_METHODS','seamlessLoginManager.ts'],
   ['HOVIYAT_APP_CHAT_INVITE_METHODS','chatInvitesManager.ts'],
   ['HOVIYAT_APP_API_METHODS','economyManager.ts']
 ];
