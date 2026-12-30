@@ -35,4 +35,10 @@ assert.match(correctiveMigration,/drop policy if exists stories_select_active_or
 assert.match(correctiveMigration,/drop policy if exists stories_update_own/i,'corrective Production migration must remove stale client UPDATE policy');
 assert.match(migration,/if public\.is_admin\(\) then[\s\S]*?return true/i,'admin story moderation access must be preserved through the visibility helper');
 assert.match(migration,/drop policy if exists stories_update_own/i,'stale story update policy must be removed along with revoked UPDATE privilege');
+
+const deletePolicyMigration=fs.readFileSync(
+  new URL('../supabase/migrations/20261230174500_hoviyat_story_delete_policy_deduplicate.sql',import.meta.url),
+  'utf8'
+);
+assert.match(deletePolicyMigration,/drop policy if exists stories_delete_own on public\.stories/i,'duplicate owner DELETE policy must be removed while the existing owner/admin rule remains');
 console.log('HOVIYAT STORY RLS AUDIT PASS');
