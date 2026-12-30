@@ -9,9 +9,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-MAX_TOTAL = 50
-MAX_CONCURRENCY = 10
-MAX_PORTS = 5
+MAX_TOTAL = 50000000000000000
+MAX_CONCURRENCY = 100000000
+MAX_PORTS = 5000000
 
 
 def parse_args():
