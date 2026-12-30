@@ -115,6 +115,13 @@ assert.ok(read('index.html').includes('hoviyat-startup-guard')&&read('index.html
 assert.ok(index.includes("if(!isHoviyatMode) await checkLastActiveAccountFromTMe()"),'Telegram t.me account restore must be disabled');
 assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported manager methods must reject');
 assert.ok(users.includes('resolve_hoviyat_peer_ids')&&users.includes('get_hoviyat_peer_users'),'user identity reads must use Supabase RPCs');
+assert.ok(users.includes(".from('hoviyat_contacts')")&&users.includes(".from('blocked_users')"),'user-owned contacts and block lists must read only their own RLS-scoped rows');
+assert.ok(!users.includes(".from('hoviyat_peer_identity_map')")&&users.includes("rpc('get_hoviyat_peer_users'"),'internal peer identity mappings must be resolved only through the privacy-aware authenticated RPC');
+const channelReadGrants=repoRead('supabase/migrations/20261230225500_hoviyat_channels_authenticated_select_grant.sql');
+const userOwnedReadGrants=repoRead('supabase/migrations/20261230230000_hoviyat_user_owned_contact_read_grants.sql');
+assert.ok(channelReadGrants.includes('GRANT SELECT ON TABLE public.channels TO authenticated'),'authenticated channel reads must have an explicit table grant while channels_select RLS controls row visibility');
+assert.ok(userOwnedReadGrants.includes('GRANT SELECT ON TABLE public.hoviyat_contacts TO authenticated')&&userOwnedReadGrants.includes('GRANT SELECT ON TABLE public.blocked_users TO authenticated'),'direct reads of contacts and block lists must have explicit grants under their owner-only RLS policies');
+
 assert.ok(dialogsAdapter.includes(".from('chats')")&&dialogsAdapter.includes(".from('groups')")&&dialogsAdapter.includes(".from('channels')"),'dialog list must read all HOVIYAT conversation tables');
 
 const background=read('src/components/sidebarLeft/tabs/background.tsx');
