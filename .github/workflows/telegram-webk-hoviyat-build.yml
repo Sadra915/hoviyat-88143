@@ -12,6 +12,7 @@ on:
       - "scripts/verify-hoviyat-webk-dist.mjs"
       - "scripts/restore-webk-public-assets.mjs"
       - "scripts/test-hoviyat-webk-startup.mjs"
+      - "scripts/audit-hoviyat-manager-surface.mjs"
       - "scripts/smoke-test-hoviyat-pages.mjs"
       - ".github/workflows/telegram-webk-hoviyat-build.yml"
       - ".github/workflows/jekyll-gh-pages.yml"
@@ -57,6 +58,9 @@ jobs:
 
       - name: Apply HOVIYAT Supabase integration patch
         run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Audit the full upstream UI manager-method surface
+        run: node scripts/audit-hoviyat-manager-surface.mjs "$RUNNER_TEMP/telegram-web-k"
 
       - name: Verify the fail-closed dispatch boundary
         run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
@@ -133,6 +137,14 @@ jobs:
           name: hoviyat-webk-startup-diagnostics
           path: artifacts/*.png
           if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload HOVIYAT manager surface audit
+        if: always() && hashFiles('HOVIYAT_MANAGER_SURFACE_AUDIT.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-manager-surface-audit
+          path: HOVIYAT_MANAGER_SURFACE_AUDIT.json
           retention-days: 7
 
       - name: Upload HOVIYAT-mode original UI build
