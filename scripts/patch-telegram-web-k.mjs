@@ -132,6 +132,30 @@ patch('src/lib/apiManagerProxy.ts', 'no Telegram worker/service-worker/crypto-wo
   return source;
 });
 
+patch('src/lib/lottie/lottieLoader.ts', 'use one isolated Lottie worker in HOVIYAT without Telegram worker URL proxy', (source) => {
+  const marker = `  private async registerLottieWorkers() {
+    await apiManagerProxy.registerThreadedWorker({`;
+  if(!source.includes(marker)) throw new Error('Lottie worker registration anchor changed upstream.');
+  const replacement = [
+    `  private async registerLottieWorkers() {`,
+    `    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {`,
+    `      // HOVIYAT has no Telegram MTProto worker. Lottie only needs its isolated renderer,`,
+    `      // so attach one dedicated worker directly and do not request Telegram's shared URL registry.`,
+    `      const worker = new Worker(`,
+    `        new URL('./tlottie.worker.ts', import.meta.url),`,
+    `        {type: 'module'}`,
+    `      );`,
+    `      lottieMessagePort.attachPort(worker);`,
+    `      worker.addEventListener('error', (event) => {`,
+    `        console.error('[HOVIYAT_LOTTIE_WORKER_ERROR]', event.message || event);`,
+    `      });`,
+    `      return;`,
+    `    }`,
+    `    await apiManagerProxy.registerThreadedWorker({`
+  ].join('\\n');
+  return source.replace(marker, replacement);
+});
+
 patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup diagnostics', (source) => {
   const bootStartMarker = "/* false &&  */document.addEventListener('DOMContentLoaded', async() => {\n  const perf = performance.now();";
   if(!source.includes(bootStartMarker)) throw new Error('DOMContentLoaded startup marker missing.');
