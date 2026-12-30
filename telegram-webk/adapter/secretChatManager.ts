@@ -122,9 +122,19 @@ async function publicKeyJwk(uid:string):Promise<JsonWebKey> {
   return crypto.subtle.exportKey('jwk',record.publicKey);
 }
 async function deriveSharedSecret(peerPublicKey:JsonWebKey,uid:string,peerId:string):Promise<Uint8Array> {
-  const cacheKey=uid+':'+peerId;
+  // A peer can rotate its public identity key. Never reuse a shared secret
+  // derived from an older public key for the same account/peer pair.
+  const peerKeyFingerprint=[peerPublicKey.kty,peerPublicKey.crv,peerPublicKey.x,peerPublicKey.y].join(':');
+  const cachePrefix=uid+':'+peerId+':';
+  const cacheKey=cachePrefix+peerKeyFingerprint;
   const cached=sharedSecretCache.get(cacheKey);
   if(cached) return cached;
+  for(const [key,value] of sharedSecretCache.entries()) {
+    if(key.startsWith(cachePrefix)&&key!==cacheKey) {
+      value.fill(0);
+      sharedSecretCache.delete(key);
+    }
+  }
   const record=await localKeyPair(uid);
   const remote=await crypto.subtle.importKey('jwk',peerPublicKey,{name:'ECDH',namedCurve:'P-256'},false,[]);
   const secret=new Uint8Array(await crypto.subtle.deriveBits({name:'ECDH',public:remote},record.privateKey,256));
