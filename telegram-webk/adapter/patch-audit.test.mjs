@@ -110,6 +110,9 @@ const settings=read('src/components/sidebarLeft/tabs/settings.tsx');
 const webAppUi=read('src/components/webApp.tsx');
 assert.equal(settings.split("<Row.Title>{i18n('HOVIYAT.MiniApps')}</Row.Title>").length-1,1,'native Settings must contain exactly one HOVIYAT Mini App row');
 assert.equal(settings.split("<Row.Title>{i18n('HOVIYAT.NewsCenter')}</Row.Title>").length-1,1,'native Settings must contain exactly one HOVIYAT News Center row');
+assert.equal(settings.split("<Row.Title>استوری‌های هویت</Row.Title>").length-1,1,'native Settings must contain exactly one HOVIYAT Stories center row');
+assert.ok(settings.includes('openHoviyatStoriesCenter')&&settings.includes("import {openHoviyatStoriesCenter} from '../../../hoviyat/storiesUi';"),'Stories center must be imported and accessible from native Settings');
+
 
 assert.ok(settings.includes('makeSubTabConfig')&&settings.includes('onDevicesClick')&&settings.includes('openHoviyatMiniApps')&&settings.includes('HOVIYAT.MiniApps'),'keep the HOVIYAT Mini App launcher in the native Web K Settings page');
 assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App interface must remain intact');
