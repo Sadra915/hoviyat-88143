@@ -1534,6 +1534,12 @@ for(const file of [
   'public/assets/img/logo.svg',
   'public/assets/img/hoviyat-logo.svg',
   'public/assets/img/logo_512.svg',
+  'public/assets/img/logo_filled.svg',
+  'public/assets/img/logo_padded.svg',
+  'public/assets/img/logo_plain.svg',
+  'public/assets/img/safari-pinned-tab.svg',
+  'public/assets/img/masked.svg',
+  'public/assets/img/masked copy.svg',
   'src/hoviyat/assets/hoviyat-logo.svg'
 ]) {
   const full = path.join(sourceRoot,file);
@@ -1557,6 +1563,40 @@ for(const item of hoviyatIconSources){
   }
   fs.mkdirSync(path.dirname(target),{recursive:true});
   fs.copyFileSync(source,target);
+}
+// Replace common upstream logo raster filenames as well. Some browsers,
+// shortcut flows and UI modules request these names directly rather than
+// discovering the Web Manifest.
+const hoviyatRasterAssets=[
+  ['icon-192.png','favicon-16x16.png'],
+  ['icon-192.png','favicon-32x32.png'],
+  ['icon-192.png','favicon-194x194.png'],
+  ['icon-192.png','android-chrome-36x36.png'],
+  ['icon-192.png','android-chrome-48x48.png'],
+  ['icon-192.png','android-chrome-72x72.png'],
+  ['icon-192.png','android-chrome-96x96.png'],
+  ['icon-192.png','android-chrome-144x144.png'],
+  ['icon-192.png','android-chrome-192x192.png'],
+  ['icon-512.png','android-chrome-256x256.png'],
+  ['icon-512.png','android-chrome-384x384.png'],
+  ['icon-512.png','android-chrome-512x512.png'],
+  ['icon-192.png','apple-touch-icon.png'],
+  ['icon-192.png','apple-touch-icon-precomposed.png'],
+  ['icon-192.png','icon_square_192.png'],
+  ['icon-512.png','icon_square_384.png'],
+  ['icon-512.png','icon_square_512.png'],
+  ['icon-512.png','logo_512.png'],
+  ['icon-512.png','logo_filled_rounded.png'],
+  ['icon-192.png','mstile-70x70.png'],
+  ['icon-192.png','mstile-144x144.png'],
+  ['icon-192.png','mstile-150x150.png'],
+  ['icon-512.png','mstile-310x150.png'],
+  ['icon-512.png','mstile-310x310.png']
+];
+for(const [sourceName,targetName] of hoviyatRasterAssets){
+  const from=path.join(legacyIconRoot,sourceName);
+  const to=path.join(sourceRoot,'public/assets/img',targetName);
+  fs.copyFileSync(from,to);
 }
 function rewriteHoviyatManifest(relativePath,apple=false){
   const full=path.join(sourceRoot,relativePath);
@@ -1605,6 +1645,14 @@ const logoDataUrl = 'data:image/svg+xml,' + encodeURIComponent(hoviyatLogo);
 const indexPath = path.join(sourceRoot,'index.html');
 let brandedIndex = fs.readFileSync(indexPath,'utf8');
 brandedIndex = brandedIndex.replaceAll('href="assets/img/hoviyat-logo.svg"', 'href="' + logoDataUrl + '"');
+brandedIndex=brandedIndex.replaceAll('assets/img/android-chrome-192x192.png?v=jw3mK7G9Ry','assets/img/hoviyat-icon-192.png');
+brandedIndex=brandedIndex.replace(/<link rel="apple-touch-icon"[^>]*>/i,'<link rel="apple-touch-icon" sizes="180x180" href="assets/img/hoviyat-icon-192.png">');
+const telegramLogoPath=/<path id="logo"[^>]*\/>/;
+if(!telegramLogoPath.test(brandedIndex)) throw new Error('The upstream inline SVG logo was not found for HOVIYAT replacement.');
+brandedIndex=brandedIndex.replace(telegramLogoPath,'<g id="logo"><circle cx="80" cy="80" r="80" fill="#f47721"/><text x="80" y="118" text-anchor="middle" font-family="Vazirmatn,Tahoma,Arial,sans-serif" font-size="112" font-weight="900" fill="#fff">ه</text></g>');
+if(brandedIndex.includes('assets/img/android-chrome-192x192.png')||telegramLogoPath.test(brandedIndex)){
+  throw new Error('A legacy Telegram logo asset remains in the HOVIYAT HTML document.');
+}
 brandedIndex = brandedIndex.replace(/<meta name="msapplication-TileImage"[^>]*>/i, '<meta name="msapplication-TileImage" content="assets/img/hoviyat-icon-512.png">');
 brandedIndex = brandedIndex.replace(/<meta name="msapplication-config"[^>]*>/i, '<meta name="msapplication-config" content="assets/img/browserconfig.xml">');
 fs.writeFileSync(indexPath,brandedIndex,'utf8');
