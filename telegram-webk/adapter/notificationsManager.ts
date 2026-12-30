@@ -3,7 +3,7 @@ import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 import rootScope from '@lib/rootScope';
 
 type NotifyBucket='notifyPeer'|'notifyForumTopic'|'notifyUsers'|'notifyChats'|'notifyBroadcasts'|'notifyCommunity';
-type PeerOptions={peerId:number;threadId?:number};
+type PeerOptions={peerId:number;threadId?:number;respectType?:boolean};
 
 const DEFAULT_SETTINGS:any={
   _:'peerNotifySettings',
@@ -105,9 +105,9 @@ export class HoviyatNotificationsManager {
     return settings as PeerNotifySettings;
   }
 
-  isPeerLocalMuted(options:PeerOptions):boolean{return this.isMuted(this.localSettings(options,true));}
+  isPeerLocalMuted(options:PeerOptions):boolean{return this.isMuted(this.localSettings(options,options.respectType??true));}
   isPeerLocalSoundOff(options:PeerOptions):boolean {
-    const local=this.localSettings(options,options.threadId===undefined);
+    const local=this.localSettings(options,options.respectType??(options.threadId===undefined));
     const sound=(local as any).other_sound||(local as any).sound;
     return sound?._==='notificationSoundNone'||sound==='none';
   }
