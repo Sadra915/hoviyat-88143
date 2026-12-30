@@ -68,6 +68,33 @@ describe('HOVIYAT privacy and auto-delete manager',()=>{
     expect(from).toHaveBeenCalledWith('hoviyat_privacy_preferences');
   });
 
+  it('loads the forward-attribution privacy default from the persisted permission column',async()=>{
+    const {client}=makeClient();
+    const manager=new HoviyatPrivacyManager(client);
+    await expect(manager.getPrivacy('inputPrivacyKeyForwards')).resolves.toEqual([
+      {_:'inputPrivacyValueAllowAll'}
+    ]);
+  });
+
+  it('persists forward link visibility as everyone, contacts or nobody',async()=>{
+    const {client,getRow}=makeClient();
+    const manager=new HoviyatPrivacyManager(client);
+    await manager.setPrivacy('inputPrivacyKeyForwards',[{_:'inputPrivacyValueDisallowAll'}]);
+    expect(getRow().forward_permission).toBe('nobody');
+    await manager.setPrivacy('inputPrivacyKeyForwards',[{_:'inputPrivacyValueAllowContacts'}]);
+    expect(getRow().forward_permission).toBe('contacts');
+    await manager.setPrivacy('inputPrivacyKeyForwards',[{_:'inputPrivacyValueAllowAll'}]);
+    expect(getRow().forward_permission).toBe('everyone');
+  });
+
+  it('fails closed for unsupported custom exceptions in forward-link privacy',async()=>{
+    const {client}=makeClient();
+    const manager=new HoviyatPrivacyManager(client);
+    await expect(manager.setPrivacy('inputPrivacyKeyForwards',[{
+      _:'inputPrivacyValueAllowUsers',users:[42]
+    }])).rejects.toThrow('HOVIYAT_FORWARD_PRIVACY_EXCEPTIONS_NOT_SUPPORTED');
+  });
+
   it('persists global privacy settings per Supabase UUID',async()=>{
     const {client,getRow}=makeClient();
     const manager=new HoviyatPrivacyManager(client);
