@@ -82,6 +82,49 @@ for(const asset of requiredIconFonts) {
     throw new Error('Telegram icon font is missing from Vite dist: '+asset);
   }
 }
+if(!html.includes('assets/img/hoviyat-icon-192.png')) {
+  throw new Error('Social/Apple icon references in index.html do not use the HOVIYAT icon asset.');
+}
+if(html.includes('https://telegram.org/')||html.includes('https://web.telegram.org/')) {
+  throw new Error('The active HTML document still links to an upstream Telegram destination.');
+}
+if(html.includes('<path id="logo"')) {
+  throw new Error('The upstream Telegram plane SVG remains in the active HTML sprite.');
+}
+const rasterBrandFiles=[
+  'assets/img/hoviyat-icon-192.png',
+  'assets/img/hoviyat-icon-512.png',
+  'assets/img/android-chrome-192x192.png',
+  'assets/img/apple-touch-icon.png',
+  'assets/img/logo_512.png',
+  'assets/img/logo_filled_rounded.png',
+  'assets/img/icon_square_512.png',
+  'assets/img/mstile-150x150.png'
+];
+for(const relative of rasterBrandFiles){
+  const full=path.join(dist,relative);
+  if(!fs.existsSync(full)||fs.statSync(full).size<1000) {
+    throw new Error('A required HOVIYAT raster identity asset is missing or truncated: '+relative);
+  }
+  const signature=fs.readFileSync(full).subarray(0,8);
+  if(signature.toString('hex')!=='89504e470d0a1a0a') {
+    throw new Error('A HOVIYAT raster identity asset is not a valid PNG: '+relative);
+  }
+}
+for(const relative of [
+  'assets/img/logo.svg',
+  'assets/img/logo_filled.svg',
+  'assets/img/logo_padded.svg',
+  'assets/img/logo_plain.svg',
+  'assets/img/safari-pinned-tab.svg'
+]){
+  const full=path.join(dist,relative);
+  if(!fs.existsSync(full)) throw new Error('A required HOVIYAT SVG identity asset is missing: '+relative);
+  const svg=fs.readFileSync(full,'utf8');
+  if(!svg.includes('aria-label="هویت"')||!svg.includes('#f47721')) {
+    throw new Error('A Web K alternate SVG identity asset still has upstream branding: '+relative);
+  }
+}
 const requiredHoviyatManifests=['site.webmanifest','site_apple.webmanifest'];
 for(const name of requiredHoviyatManifests){
   const manifestPath=path.join(dist,name);
@@ -157,6 +200,8 @@ console.log(JSON.stringify({
   serviceAvatar:'bundled orange HOVIYAT SVG',
   iconFonts:requiredIconFonts,
   installManifests:requiredHoviyatManifests,
+  rasterIdentityAssets:rasterBrandFiles,
+  svgIdentityAssets: ['logo.svg','logo_filled.svg','logo_padded.svg','logo_plain.svg','safari-pinned-tab.svg'],
   browserTile:'HOVIYAT icon',
   cssAssetReferencesValidated,
   sponsoredAds:'removed from active entry graph',
