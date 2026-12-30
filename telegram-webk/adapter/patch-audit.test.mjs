@@ -23,7 +23,7 @@ const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml'
 const retiredJekyllWorkflow=repoRead('.github/workflows/jekyll-gh-pages.yml');
 const retiredStaticWorkflow=repoRead('.github/workflows/static.yml');
 for(const [name,workflow] of [['Jekyll',retiredJekyllWorkflow],['static',retiredStaticWorkflow]]) {
-  assert.ok(!/^\\s*push:/m.test(workflow),name+' legacy Pages workflow must never deploy on repository pushes');
+  assert.ok(!/^\s*push:/m.test(workflow),name+' legacy Pages workflow must never deploy on repository pushes');
   assert.ok(workflow.includes('if: ${{ false }}'),name+' legacy Pages workflow must remain hard-disabled even on manual dispatch');
 }
 
