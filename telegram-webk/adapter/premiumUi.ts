@@ -59,7 +59,7 @@ export async function openHoviyatPremium():Promise<void>{
     const planList=(Array.isArray(plansResult.data)?plansResult.data:[]) as Plan[];
     const premiumUntil=economy?.premium_until;
     balance.textContent='موجودی: '+Number(economy?.stars_balance||0).toLocaleString('fa-IR')+' استارز · '+(economy?.premium_active?'پرمیوم فعال تا '+new Date(premiumUntil).toLocaleDateString('fa-IR'):'حساب عادی');
-    status.textContent='قابلیت‌های پرمیوم هویت در همین پیام‌رسان فعال می‌شوند. خرید از Premium Bot تلگرام به‌صورت خودکار اشتراک هویت را تأیید نمی‌کند.';
+    status.textContent='قابلیت‌های پرمیوم هویت در همین پیام‌رسان فعال می‌شوند. خرید از سرویس‌های پرداخت بیرونی به‌صورت خودکار اشتراک هویت را تأیید نمی‌کند.';
     for(const plan of planList){
       const card=node('article','hv-premium-plan');
       const h=node('h3');h.textContent=plan.title;
