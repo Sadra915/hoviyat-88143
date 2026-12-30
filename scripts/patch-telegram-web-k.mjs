@@ -411,7 +411,7 @@ patch('src/components/connectionStatus.ts', 'skip Telegram MTProto DC status loo
     `      return;`,
     `    }`,
     `    const managers = bindManagersToSession(this.managers);`
-  ].join('\\n');
+  ].join('\n');
   return source.replace(marker, replacement);
 });
 
