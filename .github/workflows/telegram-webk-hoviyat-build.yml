@@ -10,6 +10,7 @@ on:
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/verify-hoviyat-webk-dist.mjs"
+      - "scripts/restore-webk-public-assets.mjs"
       - "scripts/smoke-test-hoviyat-pages.mjs"
       - ".github/workflows/telegram-webk-hoviyat-build.yml"
       - "supabase/migrations/**"
@@ -106,6 +107,10 @@ jobs:
           VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
           VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
         run: pnpm exec vite build --base=/hoviyat-88143/
+
+      - name: Restore Telegram Web K fonts and static assets
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: node "$GITHUB_WORKSPACE/scripts/restore-webk-public-assets.mjs" public/assets dist/assets
 
       - name: Verify the emitted HOVIYAT logo, favicon, ads removal and system chat
         working-directory: ${{ runner.temp }}/telegram-web-k
