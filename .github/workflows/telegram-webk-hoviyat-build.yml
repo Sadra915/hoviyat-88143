@@ -7,6 +7,7 @@ on:
     branches: [main, hoviyat-economy-notifications]
     paths:
       - "telegram-webk/adapter/**"
+      - "tests/manager-method-coverage.mjs"
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/verify-hoviyat-webk-dist.mjs"
@@ -64,6 +65,9 @@ jobs:
 
       - name: Verify the fail-closed dispatch boundary
         run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify every declared HOVIYAT manager method has an implementation
+        run: node tests/manager-method-coverage.mjs
 
       - name: Verify Story privacy RLS migration contract
         run: node tests/story-rls-audit.mjs

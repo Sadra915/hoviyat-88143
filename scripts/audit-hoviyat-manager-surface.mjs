@@ -75,15 +75,24 @@ add('appStateManager',stateMethods);
 add('rootScope',['getPremium']);
 
 const pairs=new Map();
+const callsites=new Map();
 const files=walk(path.join(sourceRoot,'src'));
 const reference=/\b(?:rootScope\s*\.\s*)?managers\s*(?:\?\.)?\s*\.\s*([A-Za-z_$][\w$]*)\s*(?:\?\.)?\s*\.\s*([A-Za-z_$][\w$]*)/g;
 for(const file of files) {
   const content=fs.readFileSync(file,'utf8');
+  const relative=path.relative(sourceRoot,file).split(path.sep).join('/');
   for(const match of content.matchAll(reference)) {
     const manager=match[1],method=match[2];
     if(!managerSet.has(manager)) continue;
     if(!pairs.has(manager)) pairs.set(manager,new Set());
     pairs.get(manager).add(method);
+    const key=manager+'.'+method;
+    if(!callsites.has(key)) callsites.set(key,[]);
+    callsites.get(key).push({
+      file:relative,
+      line:content.slice(0,match.index).split('\n').length,
+      uiSurface:/^src\/(?:components|pages)\//.test(relative)
+    });
   }
 }
 const rows=[];
@@ -91,7 +100,13 @@ for(const [manager,methods] of [...pairs.entries()].sort(([a],[b])=>a.localeComp
   const allow=allowed.get(manager)||new Set();
   for(const method of [...methods].sort()) rows.push({manager,method,supported:allow.has(method)});
 }
-const unsupported=rows.filter(row=>!row.supported);
+const unsupported=rows.filter(row=>!row.supported).map(row=>({
+  ...row,
+  callsites:callsites.get(row.manager+'.'+row.method)||[]
+}));
+const unsupportedUiCallsites=unsupported.flatMap(row=>row.callsites
+  .filter(location=>location.uiSurface)
+  .map(location=>({manager:row.manager,method:row.method,...location})));
 const report={
   source:'TelegramOrg/Telegram-web-k',
   sourceCommit:'9d427e76a688569596e495ab43873bf05513c45e',
@@ -100,9 +115,11 @@ const report={
   referencedManagerMethodPairs:rows.length,
   explicitlyAllowlistedPairs:rows.length-unsupported.length,
   unportedPairs:unsupported.length,
+  unsupportedUiPairs:unsupported.filter(row=>row.callsites.some(location=>location.uiSurface)).length,
+  unsupportedUiCallsites,
   methodsByManager:Object.fromEntries([...pairs.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([manager,methods])=>[manager,[...methods].sort()])),
   unsupportedPairs:unsupported,
-  note:'Regex-based static inventory. Some references may be hidden in HOVIYAT mode; review each callsite before implementing or classifying it as intentionally unavailable.'
+  note:'Regex-based static inventory. UI callsites are references in components/pages; review callsite reachability and HOVIYAT visibility before implementing or classifying each method as intentionally unavailable.'
 };
 const out=path.resolve(process.cwd(),'HOVIYAT_MANAGER_SURFACE_AUDIT.json');
 fs.writeFileSync(out,JSON.stringify(report,null,2)+'\n');
@@ -114,6 +131,7 @@ if(process.env.GITHUB_STEP_SUMMARY) {
     '- UI references: '+rows.length,
     '- Explicitly allowlisted: '+report.explicitlyAllowlistedPairs,
     '- Not yet allowlisted: '+report.unportedPairs,
+    '- Unsupported pairs referenced by component/page files: '+report.unsupportedUiPairs,
     '',
     'This is a static inventory, not an assertion that every referenced upstream method is suitable for HOVIYAT.'
   ].join('\n');

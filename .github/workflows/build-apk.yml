@@ -14,6 +14,7 @@ on:
       - "scripts/restore-webk-public-assets.mjs"
       - "telegram-webk/adapter/patch-audit.test.mjs"
       - "tests/secret-chat-security-audit.mjs"
+      - "tests/manager-method-coverage.mjs"
       - "tests/story-rls-audit.mjs"
       - "docs/BACKUP_2026-12-30_STORIES_SECURITY_BEFORE.md"
       - "scripts/verify-hoviyat-webk-dist.mjs"
@@ -74,6 +75,9 @@ jobs:
 
       - name: Verify isolation and HOVIYAT branding
         run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify every declared HOVIYAT manager method has an implementation
+        run: node tests/manager-method-coverage.mjs
 
       - name: Verify Secret Chat public-key validation contract
         run: node tests/secret-chat-security-audit.mjs
