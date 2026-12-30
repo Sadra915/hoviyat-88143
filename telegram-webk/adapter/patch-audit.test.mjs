@@ -16,25 +16,25 @@ const users=read('src/hoviyat/usersManager.ts');
 const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
 
 const repoRead = file => fs.readFileSync(path.resolve(process.cwd(),file),'utf8');
-const legacyGroups=repoRead('js/groups.js');
-const legacyChannels=repoRead('js/channels.js');
-const legacyApp=repoRead('js/app.js');
+const legacyGroups=repoRead('archive/legacy-root-pwa/js/groups.js');
+const legacyChannels=repoRead('archive/legacy-root-pwa/js/channels.js');
+const legacyApp=repoRead('archive/legacy-root-pwa/js/app.js');
 const legacyPremiumUi=repoRead('telegram-webk/adapter/premiumUi.ts');
 for(const [name,source] of [['legacy app visible copy',legacyApp],['Premium panel visible copy',legacyPremiumUi]]) {
   assert.ok(!/(?:تلگرام|\\btelegram\\b|premium bot)/i.test(source),name+' must not expose Telegram or Premium Bot branding to HOVIYAT users');
 }
 const legacyVisibleFiles=[
-  ['js/ui.js',repoRead('js/ui.js')],
-  ['css/style.css',repoRead('css/style.css')],
-  ['dist-app/js/ui.js',repoRead('dist-app/js/ui.js')],
-  ['dist-app/css/style.css',repoRead('dist-app/css/style.css')]
+  ['js/ui.js',repoRead('archive/legacy-root-pwa/js/ui.js')],
+  ['css/style.css',repoRead('archive/legacy-root-pwa/css/style.css')],
+  ['dist-app/js/ui.js',repoRead('archive/legacy-root-pwa/dist-app/js/ui.js')],
+  ['dist-app/css/style.css',repoRead('archive/legacy-root-pwa/dist-app/css/style.css')]
 ];
 for(const [name,source] of legacyVisibleFiles) {
   assert.ok(!/(?:تلگرام|\\btelegram\\b)/i.test(source),name+' must not retain competitor branding in UI source/comments');
 }
 const linkSecuritySources=[
-  ['js/security.js',repoRead('js/security.js')],
-  ['dist-app/js/security.js',repoRead('dist-app/js/security.js')]
+  ['js/security.js',repoRead('archive/legacy-root-pwa/js/security.js')],
+  ['dist-app/js/security.js',repoRead('archive/legacy-root-pwa/dist-app/js/security.js')]
 ];
 for(const [name,source] of linkSecuritySources) {
   assert.ok(source.includes('TRUSTED_BRAND_DOMAINS')&&source.includes('"telegram.org"')&&source.includes('"telegram.me"')&&source.includes('"telegram.dog"'),name+' must allow official Telegram domains to avoid false phishing positives');
