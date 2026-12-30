@@ -145,7 +145,7 @@ patch('src/lib/lottie/lottieLoader.ts', 'use one isolated Lottie worker in HOVIY
     `        new URL('./tlottie.worker.ts', import.meta.url),`,
     `        {type: 'module'}`,
     `      );`,
-    `      lottieMessagePort.attachPort(worker);`,
+    `      lottieMessagePort.attachPort(worker as unknown as MessageEventSource);`,
     `      worker.addEventListener('error', (event) => {`,
     `        console.error('[HOVIYAT_LOTTIE_WORKER_ERROR]', event.message || event);`,
     `      });`,
