@@ -1596,7 +1596,7 @@ async function renderSettingsDetail(key){
       </section>
       <section class="economy-account-card">
         <h3>💎 خرید اشتراک هویت پرمیوم</h3>
-        <p class="settings-info">اشتراک مستقیماً از سرویس هویت خریداری می‌شود؛ هیچ ربات یا درگاه تلگرامی در این مسیر وجود ندارد.</p>
+        <p class="settings-info">اشتراک مستقیماً از سرویس هویت خریداری می‌شود؛ هیچ ربات یا درگاه پرداخت شخص ثالثی در این مسیر وجود ندارد.</p>
         <form id="member-premium-buy-form" class="economy-member-form">
           <label>طرح اشتراک<select name="plan_key" id="member-premium-plan" required><option value="">در حال دریافت طرح‌ها…</option></select></label>
           <button class="btn-primary full" type="submit">خرید اشتراک با Stars</button>
