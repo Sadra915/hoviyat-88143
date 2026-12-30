@@ -1356,6 +1356,25 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'add the official HOVIYAT 
   return source;
 });
 
+patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the HOVIYAT Stories center in original Web K Settings', (source) => {
+  const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
+  if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
+  if(!source.includes("import {openHoviyatStoriesCenter}")) {
+    source = source.replace(importMarker, importMarker + "\\nimport {openHoviyatStoriesCenter} from '../../../hoviyat/storiesUi';");
+  }
+  if(source.includes("Row.Title>{i18n('HOVIYAT.StoriesCenter')}")) return source;
+  const rowAnchor = "          <Row clickable={onDevicesClick}>";
+  if(!source.includes(rowAnchor)) throw new Error('Settings device row anchor changed upstream.');
+  source = source.replace(rowAnchor, [
+    "          <Row clickable={() => { void openHoviyatStoriesCenter().catch(error => console.error('[HOVIYAT] Stories:', error)); }}>",
+    "            <Row.Icon icon=\"image\" />",
+    "            <Row.Title>استوری‌های هویت</Row.Title>",
+    "          </Row>",
+    rowAnchor
+  ].join('\\n'));
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the HOVIYAT Secret Chat center in original Web K Settings', (source) => {
   const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
   if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
