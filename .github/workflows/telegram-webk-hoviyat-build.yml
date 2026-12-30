@@ -10,7 +10,7 @@ on:
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/verify-hoviyat-webk-dist.mjs"
       - ".github/workflows/telegram-webk-hoviyat-build.yml"
-      - "supabase/migrations/*hoviyat_webk*"
+      - "supabase/migrations/**"
       - "supabase/migrations/*hoviyat_silent_device_bootstrap*"
       - "supabase/functions/hoviyat-device-auth/index.ts"
 
@@ -44,6 +44,9 @@ jobs:
 
       - name: Verify the fail-closed dispatch boundary
         run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify Story privacy RLS migration contract
+        run: node tests/story-rls-audit.mjs
 
       - name: Verify Supabase silent device bootstrap and clean up probe account
         env:
