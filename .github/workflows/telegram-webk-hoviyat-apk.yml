@@ -69,6 +69,9 @@ jobs:
       - name: Verify isolation and HOVIYAT branding
         run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
 
+      - name: Verify Secret Chat public-key validation contract
+        run: node tests/secret-chat-security-audit.mjs
+
       - name: Install original Web K dependencies
         working-directory: ${{ runner.temp }}/telegram-web-k
         run: pnpm install --no-frozen-lockfile
