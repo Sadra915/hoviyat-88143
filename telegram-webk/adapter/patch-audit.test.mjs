@@ -19,6 +19,20 @@ const repoRead = file => fs.readFileSync(path.resolve(process.cwd(),file),'utf8'
 const legacyGroups=repoRead('js/groups.js');
 const legacyChannels=repoRead('js/channels.js');
 const legacyApp=repoRead('js/app.js');
+const legacyPremiumUi=repoRead('telegram-webk/adapter/premiumUi.ts');
+for(const [name,source] of [['legacy app visible copy',legacyApp],['Premium panel visible copy',legacyPremiumUi]]) {
+  assert.ok(!/(?:تلگرام|\\btelegram\\b|premium bot)/i.test(source),name+' must not expose Telegram or Premium Bot branding to HOVIYAT users');
+}
+const legacyVisibleFiles=[
+  ['js/ui.js',repoRead('js/ui.js')],
+  ['css/style.css',repoRead('css/style.css')],
+  ['dist-app/js/ui.js',repoRead('dist-app/js/ui.js')],
+  ['dist-app/css/style.css',repoRead('dist-app/css/style.css')]
+];
+for(const [name,source] of legacyVisibleFiles) {
+  assert.ok(!/(?:تلگرام|\\btelegram\\b)/i.test(source),name+' must not retain competitor branding in UI source/comments');
+}
+
 const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
 const retiredJekyllWorkflow=repoRead('.github/workflows/jekyll-gh-pages.yml');
 const retiredStaticWorkflow=repoRead('.github/workflows/static.yml');
@@ -293,7 +307,7 @@ const localeValues=locale.split(String.fromCharCode(10)).filter(line=>!line.trim
   const close=line.lastIndexOf(quote);
   return close>colon+2 ? line.slice(colon+3,close) : '';
 });
-assert.ok(!localeValues.some(value=>value.includes('Telegram')||value.includes('telegram.org')||value.includes('t.me/')),'active English UI values must not mention Telegram or its URLs');
+assert.ok(!localeValues.some(value=>/telegram/i.test(value)||value.includes('t.me/')),'active English UI values must not mention Telegram or its URLs');
 assert.ok(locale.includes('Bot automation is not available in this HOVIYAT build yet.'),'Telegram-only bot automation must not be presented as an active HOVIYAT feature');
 
 const langPackSource=read('src/lib/langPack.ts');
@@ -309,7 +323,7 @@ const loginValues=loginLocale.split(String.fromCharCode(10)).filter(line=>!line.
   const close=line.lastIndexOf(quote);
   return close>colon+2 ? line.slice(colon+3,close) : '';
 });
-assert.ok(!loginValues.some(value=>value.includes('Telegram')||value.includes('telegram')),'the dedicated login/recovery text must be rebranded to HOVIYAT');
+assert.ok(!loginValues.some(value=>/telegram/i.test(value)),'the dedicated login/recovery text must be rebranded to HOVIYAT');
 assert.ok(loginLocale.includes("'Login.Title': 'Sign in to HOVIYAT'"),'login title must use HOVIYAT');
 assert.ok(loginLocale.includes('message in HOVIYAT'),'in-app login code copy must use HOVIYAT');
 
