@@ -276,6 +276,10 @@ export function watchMySecretChats(callback:(items:SecretChatListItem[])=>void,o
   return ()=>unsubscriber();
 }
 
+export function newestFirstSecretMessagesToChronological<T>(rows:readonly T[]):T[] {
+  return [...rows].reverse();
+}
+
 export function watchSecretMessages(secretChatId:string,sharedSecret:Uint8Array,callback:(messages:SecretMessage[])=>void,onError:(error:unknown)=>void=()=>undefined):()=>void {
   let stopped=false;
   let running=false;
@@ -289,10 +293,13 @@ export function watchSecretMessages(secretChatId:string,sharedSecret:Uint8Array,
         pending=false;
         const {data,error}=await hoviyatSupabase.from('secret_chat_messages')
           .select('id,sender_id,ciphertext,iv,crypto_version,salt,created_at')
-          .eq('secret_chat_id',secretChatId).order('created_at',{ascending:true}).limit(500);
+          .eq('secret_chat_id',secretChatId)
+          // Read the newest window, not the oldest 500 rows in long-lived chats.
+          // The ID tiebreaker keeps page membership deterministic for equal timestamps.
+          .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(500);
         if(error) throw error;
         const messages:SecretMessage[]=[];
-        for(const row of data||[]) {
+        for(const row of newestFirstSecretMessagesToChronological(data||[])) {
           try {
             const body=await decryptMessage(sharedSecret,row,secretChatId);
             messages.push({id:String(row.id),senderId:String(row.sender_id),body,createdAt:String(row.created_at)});
