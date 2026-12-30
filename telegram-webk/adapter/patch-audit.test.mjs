@@ -22,7 +22,7 @@ const legacyApp=repoRead('js/app.js');
 const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
 const pagesSmoke=repoRead('scripts/smoke-test-hoviyat-pages.mjs');
 const restoreWebKAssets=repoRead('scripts/restore-webk-public-assets.mjs');
-assert.ok(restoreWebKAssets.includes('public/assets')&&restoreWebKAssets.includes('fonts/tgico.ttf')&&restoreWebKAssets.includes('fonts/tgico.woff')&&restoreWebKAssets.includes('fonts/tgico.svg'),'the Vite build must restore Telegram Web K public icon-font assets');
+assert.ok(restoreWebKAssets.includes('fs.cpSync')&&restoreWebKAssets.includes('fonts/tgico.ttf')&&restoreWebKAssets.includes('fonts/tgico.woff')&&restoreWebKAssets.includes('fonts/tgico.svg'),'the Vite build must restore Telegram Web K public icon-font assets');
 assert.ok(pagesWorkflow.includes('Restore Telegram Web K fonts and static assets')&&pagesWorkflow.indexOf('Restore Telegram Web K fonts and static assets')<pagesWorkflow.indexOf('Verify the emitted HOVIYAT logo'),'the static public assets must be restored before the dist verifier runs');
 assert.ok(pagesWorkflow.includes('Smoke-test deployed HOVIYAT Telegram Web K site')&&pagesWorkflow.indexOf('Smoke-test deployed HOVIYAT Telegram Web K site')>pagesWorkflow.indexOf('Deploy HOVIYAT development site'),'the live Pages entrypoint must be smoke-tested after deployment');
 assert.ok(pagesSmoke.includes('HOVIYAT_PAGES_SMOKE_TEST_PASS')&&pagesSmoke.includes('GitHub Pages served its default missing-site page')&&pagesSmoke.includes('Vite module entrypoint'),'Pages smoke test must reject 404 and legacy/non-Vite deployments');
