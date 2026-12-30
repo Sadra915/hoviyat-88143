@@ -33,6 +33,6 @@ for(const table of ['story_views','story_likes','story_reactions','story_replies
 assert.match(migration,/drop policy if exists stories_select_active_or_owner_admin/i,'legacy permissive SELECT policy must be removed so it cannot OR-bypass privacy');
 assert.match(correctiveMigration,/drop policy if exists stories_select_active_or_owner_admin/i,'corrective Production migration must remove the legacy permissive SELECT policy');
 assert.match(correctiveMigration,/drop policy if exists stories_update_own/i,'corrective Production migration must remove stale client UPDATE policy');
-assert.match(migration,/if public\\.is_admin\\(\\) then[\\s\\S]*?return true/i,'admin story moderation access must be preserved through the visibility helper');
+assert.match(migration,/if public\.is_admin\(\) then[\s\S]*?return true/i,'admin story moderation access must be preserved through the visibility helper');
 assert.match(migration,/drop policy if exists stories_update_own/i,'stale story update policy must be removed along with revoked UPDATE privilege');
 console.log('HOVIYAT STORY RLS AUDIT PASS');
