@@ -82,6 +82,35 @@ for(const asset of requiredIconFonts) {
     throw new Error('Telegram icon font is missing from Vite dist: '+asset);
   }
 }
+const requiredHoviyatManifests=['site.webmanifest','site_apple.webmanifest'];
+for(const name of requiredHoviyatManifests){
+  const manifestPath=path.join(dist,name);
+  if(!fs.existsSync(manifestPath)) throw new Error('HOVIYAT install manifest is missing from dist: '+name);
+  const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
+  if(manifest.name!=='هویت'||manifest.short_name!=='هویت') {
+    throw new Error(name+' still has a non-HOVIYAT installed-app name.');
+  }
+  if(/telegram|t\.me|telegram\.me/i.test(JSON.stringify(manifest))) {
+    throw new Error(name+' still contains Telegram branding or Telegram origins.');
+  }
+  if(!Array.isArray(manifest.icons)||manifest.icons.length<2) {
+    throw new Error(name+' must contain the HOVIYAT installed-app icons.');
+  }
+  for(const icon of manifest.icons){
+    const relative=decodeURIComponent(String(icon.src||'').split(/[?#]/)[0]).replace(/^\/+/,'');
+    const target=path.resolve(dist,relative);
+    if(!target.startsWith(dist+path.sep)||!fs.existsSync(target)||fs.statSync(target).size<1000) {
+      throw new Error(name+' references a missing HOVIYAT app icon: '+String(icon.src));
+    }
+  }
+}
+const browserConfigPath=path.join(dist,'assets/img/browserconfig.xml');
+if(!fs.existsSync(browserConfigPath)) throw new Error('HOVIYAT browser tile configuration is missing.');
+const browserConfig=fs.readFileSync(browserConfigPath,'utf8');
+if(/telegram|t\.me|telegram\.me/i.test(browserConfig)||!browserConfig.includes('hoviyat-icon-512.png')) {
+  throw new Error('Windows browser tile configuration still references legacy branding.');
+}
+
 let cssAssetReferencesValidated=0;
 for(const match of stylesheet.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
   const clean=decodeURIComponent(match[1].split(/[?#]/)[0]);
@@ -127,6 +156,8 @@ console.log(JSON.stringify({
   favicon:'embedded',
   serviceAvatar:'bundled orange HOVIYAT SVG',
   iconFonts:requiredIconFonts,
+  installManifests:requiredHoviyatManifests,
+  browserTile:'HOVIYAT icon',
   cssAssetReferencesValidated,
   sponsoredAds:'removed from active entry graph',
   systemLoginMessages:'connected through Supabase'
