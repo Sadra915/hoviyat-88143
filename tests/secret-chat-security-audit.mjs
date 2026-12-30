@@ -33,4 +33,9 @@ assert.ok(publicKeyValidation.includes("!~ '^[A-Za-z0-9_-]{43}
 ")&&publicKeyValidation.includes('pg_column_size(p_pubkey)>2048'),'Secret Chat JWK coordinates and serialized size must be bounded');
 assert.ok(publicKeyValidation.includes("key_name NOT IN ('kty','crv','x','y','ext','key_ops','alg','use')"),'Secret Chat public-key publication must reject unrecognized JWK fields');
 assert.ok(publicKeyValidation.includes('REVOKE ALL ON FUNCTION public.publish_secret_public_key(jsonb) FROM PUBLIC, anon, authenticated')&&publicKeyValidation.includes('GRANT EXECUTE ON FUNCTION public.publish_secret_public_key(jsonb) TO authenticated'),'Secret Chat key publication must be authenticated-only');
+
+const requiredPublicKeyFieldsMigration=read('supabase/migrations/20261230135200_hoviyat_secret_chat_public_key_required_fields.sql');
+assert.ok(requiredPublicKeyFieldsMigration.includes("p_pubkey ?& ARRAY['kty','crv','x','y']::text[]"),'public JWK publication must explicitly require all four mandatory fields');
+assert.ok(requiredPublicKeyFieldsMigration.includes("p_pubkey->>'kty' IS DISTINCT FROM 'EC'")&&requiredPublicKeyFieldsMigration.includes("p_pubkey->>'crv' IS DISTINCT FROM 'P-256'"),'missing or null JWK type/curve fields must fail closed under SQL three-valued logic');
+assert.ok(requiredPublicKeyFieldsMigration.includes("p_pubkey ? 'd'"),'the corrected publication function must continue to reject private JWK material');
 console.log('HOVIYAT SECRET CHAT SECURITY AUDIT PASS');
