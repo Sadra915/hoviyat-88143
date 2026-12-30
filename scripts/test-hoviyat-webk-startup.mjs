@@ -334,13 +334,55 @@ try {
 
   console.log('[HOVIYAT] Chromium startup and authenticated profile RPC smoke passed:',JSON.stringify({state,profileProbe}));
 
+  const postMountOverlayProbe=await page.evaluate(()=>({
+    startupFailurePanel:(()=>{
+      const element=document.getElementById('hoviyat-startup-failure');
+      if(!element) return null;
+      const rect=element.getBoundingClientRect();
+      return {
+        text:(element.innerText||'').slice(0,1000),
+        pointerEvents:getComputedStyle(element).pointerEvents,
+        display:getComputedStyle(element).display,
+        zIndex:getComputedStyle(element).zIndex,
+        width:Math.round(rect.width),
+        height:Math.round(rect.height)
+      };
+    })(),
+    runtimeErrors:window.__hoviyatRuntimeErrors||[]
+  }));
+  console.log('[HOVIYAT] Post-mount diagnostic overlay probe:',JSON.stringify(postMountOverlayProbe));
+  if(postMountOverlayProbe.startupFailurePanel) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-postmount-blocking-overlay.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('A startup failure overlay remained mounted after ui-mounted. '+JSON.stringify(postMountOverlayProbe));
+  }
+
   // Exercise the real primary menu -> Settings -> Privacy & Security path.
   // This is the interaction reported to fail on the user's device.
   const toolsButton=page.locator('#column-left .sidebar-tools-button.is-visible').first();
   const fallbackToolsButton=page.locator('#column-left .sidebar-tools-button').first();
   const toolsTarget=await toolsButton.count()?toolsButton:fallbackToolsButton;
   await toolsTarget.waitFor({state:'visible',timeout:10000});
-  await toolsTarget.click();
+  try {
+    await toolsTarget.click({timeout:8000});
+  } catch(error) {
+    const hitProbe=await page.evaluate(()=>{
+      const element=document.querySelector('#column-left .sidebar-tools-button.is-visible');
+      if(!element) return {button:'missing'};
+      const rect=element.getBoundingClientRect();
+      const x=Math.max(0,Math.min(innerWidth-1,rect.left+rect.width/2));
+      const y=Math.max(0,Math.min(innerHeight-1,rect.top+rect.height/2));
+      const top=document.elementFromPoint(x,y);
+      return {
+        buttonClass:element.className,
+        buttonRect:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},
+        buttonPointerEvents:getComputedStyle(element).pointerEvents,
+        hitTarget:top?.outerHTML?.slice(0,1200)||'none',
+        runtimeErrors:window.__hoviyatRuntimeErrors||[]
+      };
+    });
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-menu-click-intercepted.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT main menu click was intercepted. '+JSON.stringify(hitProbe)+'\\n'+(error?.message||String(error)));
+  }
   const menu=page.locator('.btn-menu.active').last();
   await menu.waitFor({state:'visible',timeout:10000});
   const menuItems=menu.locator('.btn-menu-item');
@@ -367,11 +409,16 @@ try {
   );
   const settingsDiagnostics=await page.evaluate(()=>({
     managerErrors:window.__hoviyatManagerNetworkErrors||[],
+    runtimeErrors:window.__hoviyatRuntimeErrors||[],
+    startupFailurePanel:Boolean(document.getElementById('hoviyat-startup-failure')),
     privacyNavigationVisible:Boolean(document.querySelector('.privacy-navigation-container')),
     activeMenu:Boolean(document.querySelector('.btn-menu.active')),
     securityText:(document.querySelector('.privacy-navigation-container')?.innerText||'').slice(0,1200)
   }));
-  if(settingsManagerErrors.length||settingsDiagnostics.managerErrors.length) {
+  const runtimeManagerErrors=settingsDiagnostics.runtimeErrors.filter(error=>
+    /HoviyatUnsupportedManagerMethodError|HOVIYAT backend method is not ported|HOVIYAT_MANAGER_NETWORK_UNAVAILABLE/i.test(String(error?.detail||error))
+  );
+  if(settingsManagerErrors.length||settingsDiagnostics.managerErrors.length||runtimeManagerErrors.length) {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-settings-manager-failure.png'),fullPage:true}).catch(()=>undefined);
     throw new Error('HOVIYAT Settings/Privacy interaction reported an unported manager call. '+JSON.stringify({
       settingsManagerErrors,
