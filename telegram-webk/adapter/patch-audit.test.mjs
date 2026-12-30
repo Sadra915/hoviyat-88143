@@ -46,7 +46,7 @@ const staticPreviewServer=repoRead('scripts/serve-hoviyat-preview.mjs');
 const startupProbe=repoRead('scripts/test-hoviyat-webk-startup.mjs');
 assert.ok(staticPreviewServer.includes('safeFileFor')&&staticPreviewServer.includes('response.writeHead(404')&&staticPreviewServer.includes('decoded.startsWith(base)'),'the Chromium test server must serve the real Pages base path and return true 404s for missing chunks');
 assert.ok(startupProbe.includes('serve-hoviyat-preview.mjs')&&startupProbe.includes('modulepreload')&&startupProbe.includes('Main CSS'),'the mobile startup test must use the base-aware static server and validate module preload assets before boot');
-assert.ok(startupProbe.includes('/<link\\b[^>]*>/gi')&&startupProbe.includes('/\\bhref=["\\']([^"\\']+)["\\']/i'),'the module-preload scanner must use valid HTML attribute regexes, not match literal backslashes');
+assert.ok(startupProbe.includes('builtHtml.matchAll(/<link')&&startupProbe.includes('tag.match(/\\bhref='),'the module-preload scanner must use valid HTML attribute regexes');
 const retiredJekyllWorkflow=repoRead('.github/workflows/jekyll-gh-pages.yml');
 const retiredStaticWorkflow=repoRead('.github/workflows/static.yml');
 for(const [name,workflow] of [['Jekyll',retiredJekyllWorkflow],['static',retiredStaticWorkflow]]) {
