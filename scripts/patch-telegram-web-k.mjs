@@ -1541,6 +1541,63 @@ for(const file of [
   fs.writeFileSync(full,hoviyatLogo,'utf8');
 }
 
+// Replace every installable Web K identity surface too: browser tabs, Android/iOS
+// installed-app manifests, and legacy Windows tiles. The old root PWA icon files
+// were preserved in the repository archive and are HOVIYAT-owned assets.
+const legacyIconRoot=path.resolve('archive/legacy-root-pwa/assets/icons');
+const hoviyatIconSources=[
+  {source:'icon-192.png',target:'hoviyat-icon-192.png'},
+  {source:'icon-512.png',target:'hoviyat-icon-512.png'}
+];
+for(const item of hoviyatIconSources){
+  const source=path.join(legacyIconRoot,item.source);
+  const target=path.join(sourceRoot,'public/assets/img',item.target);
+  if(!fs.existsSync(source)||fs.statSync(source).size<1000){
+    throw new Error('Archived HOVIYAT icon source is missing or invalid: '+source);
+  }
+  fs.mkdirSync(path.dirname(target),{recursive:true});
+  fs.copyFileSync(source,target);
+}
+function rewriteHoviyatManifest(relativePath,apple=false){
+  const full=path.join(sourceRoot,relativePath);
+  if(!fs.existsSync(full)) throw new Error('Required Web K manifest is missing: '+relativePath);
+  const manifest=JSON.parse(fs.readFileSync(full,'utf8'));
+  manifest.name='هویت';
+  manifest.short_name='هویت';
+  manifest.id='./';
+  manifest.start_url='./';
+  manifest.scope='./';
+  manifest.description='پیام‌رسان هویت؛ گفت‌وگو، گروه‌ها و کانال‌ها';
+  manifest.theme_color='#f47721';
+  manifest.background_color='#171827';
+  delete manifest.scope_extensions;
+  delete manifest.gcm_sender_id;
+  manifest.icons=apple?[
+    {src:'assets/img/hoviyat-icon-192.png',sizes:'192x192',type:'image/png'},
+    {src:'assets/img/hoviyat-icon-512.png',sizes:'512x512',type:'image/png'}
+  ]:[
+    {src:'assets/img/hoviyat-icon-192.png',sizes:'192x192',type:'image/png'},
+    {src:'assets/img/hoviyat-icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}
+  ];
+  const output=JSON.stringify(manifest,null,2)+'\n';
+  if(/telegram|t\.me|telegram\.me/i.test(output)){
+    throw new Error('Legacy Telegram branding/origin remains in '+relativePath);
+  }
+  fs.writeFileSync(full,output,'utf8');
+}
+rewriteHoviyatManifest('public/site.webmanifest');
+rewriteHoviyatManifest('public/site_apple.webmanifest',true);
+
+const browserConfigPath=path.join(sourceRoot,'public/browserconfig.xml');
+if(!fs.existsSync(browserConfigPath)) throw new Error('Web K browserconfig.xml is missing.');
+let browserConfig=fs.readFileSync(browserConfigPath,'utf8');
+browserConfig=browserConfig.replace(/src="[^"]+"/g,'src="assets/img/hoviyat-icon-512.png"')
+  .replace(/<TileColor>[^<]*<\/TileColor>/,'<TileColor>#f47721</TileColor>');
+if(/telegram|t\.me|telegram\.me/i.test(browserConfig)){
+  throw new Error('Legacy Telegram origin remains in browserconfig.xml');
+}
+fs.writeFileSync(browserConfigPath,browserConfig,'utf8');
+
 // Vite's Web K production configuration disables publicDir copying. Use a bundled URL for
 // the avatar image and an inline data URL for browser/Apple favicons so no external logo path is broken.
 const logoDataUrl = 'data:image/svg+xml,' + encodeURIComponent(hoviyatLogo);
