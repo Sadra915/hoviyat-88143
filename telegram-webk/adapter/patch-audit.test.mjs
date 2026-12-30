@@ -83,7 +83,7 @@ assert.ok(hoviyatConnectionGuard>=0&&telegramDcLookup>hoviyatConnectionGuard,'HO
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
 assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
 assert.ok(read('index.html').includes('navigator.serviceWorker.getRegistrations')&&read('index.html').includes("caches.delete('cachedAssets')")&&read('index.html').includes('hv-sw-reset'),'HOVIYAT must unregister its scoped legacy Telegram service worker and clear the stale asset cache');
-assert.ok(index.includes('__hoviyatCacheResetPromise')&&index.includes('await (window as any).__hoviyatCacheResetPromise'),'HOVIYAT app startup must wait for legacy cache cleanup before mounting');
+assert.ok(index.includes('__hoviyatCacheResetPromise')&&index.includes('await Promise.race')&&index.includes('1800'),'HOVIYAT startup must bound legacy cache cleanup wait so it can never remain stuck at html-ready');
 assert.ok(index.includes('HOVIYAT_FONT_LOAD_SKIPPED')&&index.includes('Promise.race')&&index.includes('elem.style.opacity = \'\';'),'font loading must fail open and never leave the signed-in UI at opacity zero');
 const authGateSource=read('src/hoviyat/authGate.ts');
 assert.ok(authGateSource.includes('hoviyatWithTimeout')&&authGateSource.includes('HOVIYAT_STARTUP_TIMEOUT'),'HOVIYAT auth bootstrap must fail visibly when Supabase initialization hangs');
