@@ -36,6 +36,7 @@ const PRIVACY_PERMISSION_COLUMNS:Record<string,string>={
   inputPrivacyKeyChatInvite:'chat_invite_permission',
   inputPrivacyKeyNoPaidMessages:'message_permission',
   inputPrivacyKeyStories:'story_visibility',
+  inputPrivacyKeyForwards:'forward_permission',
   inputPrivacyKeyStory:'story_visibility',
   inputPrivacyKeyAbout:'profile_visibility'
 };
@@ -144,6 +145,12 @@ export class HoviyatPrivacyManager {
     const row=await this.row();
     const rules=row.privacy_rules?.[inputKey];
     if(Array.isArray(rules)&&rules.length) return rules.map(asUiRule).filter(Boolean);
+    if(inputKey==='inputPrivacyKeyForwards') {
+      const visibility=row.forward_permission==='nobody'?'inputPrivacyValueDisallowAll'
+        :row.forward_permission==='contacts'?'inputPrivacyValueAllowContacts'
+        :'inputPrivacyValueAllowAll';
+      return [{_:visibility}];
+    }
     const fallback=(inputKey==='inputPrivacyKeyPhoneNumber'||inputKey==='inputPrivacyKeyPhoneCall'||inputKey==='inputPrivacyKeyProfilePhoto')
       ? 'privacyValueAllowContacts'
       : 'privacyValueAllowContacts';
@@ -156,6 +163,9 @@ export class HoviyatPrivacyManager {
     }
     if(!Array.isArray(rules)||rules.length<1||rules.length>20) throw new Error('HOVIYAT_INVALID_PRIVACY_RULES');
     const stored=rules.map(toStoredRule);
+    if(inputKey==='inputPrivacyKeyForwards'&&stored.some(rule=>
+      !['privacyValueAllowAll','privacyValueAllowContacts','privacyValueDisallowAll'].includes(rule._)
+    )) throw new Error('HOVIYAT_FORWARD_PRIVACY_EXCEPTIONS_NOT_SUPPORTED');
     const row=await this.row();
     const next={...(row.privacy_rules||{}),[inputKey]:stored};
     if(!safeJsonSize(next)) throw new Error('HOVIYAT_PRIVACY_RULES_TOO_LARGE');
