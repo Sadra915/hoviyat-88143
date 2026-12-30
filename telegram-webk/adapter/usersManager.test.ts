@@ -5,7 +5,7 @@ import {HoviyatUsersManager} from '../hoviyat/usersManager';
 const SELF_UUID = '00000000-0000-4000-8000-000000000001';
 const OTHER_UUID = '00000000-0000-4000-8000-000000000002';
 
-function makeClient() {
+function makeClient(presenceFailure = false) {
   const rpc = vi.fn(async (name: string, args: any): Promise<any> => {
     if(name === 'search_profile_by_username') {
       return {data:[{
@@ -18,7 +18,7 @@ function makeClient() {
         entity_uuid:id, peer_id:id === SELF_UUID ? 17 : 42
       })), error:null};
     }
-    if(name === 'set_my_hoviyat_online_status') return {data:[{online:args.p_online,last_seen_at:new Date().toISOString()}],error:null};
+    if(name === 'set_my_hoviyat_online_status') return presenceFailure ? {data:null,error:{message:'presence unavailable'}} : {data:[{online:args.p_online,last_seen_at:new Date().toISOString()}],error:null};
     if(name === 'get_hoviyat_peer_users') {
       return {data:(args.p_peer_ids as number[]).filter((id:number)=>id===17||id===42).map((id:number)=>({
         peer_id:id,
@@ -76,6 +76,13 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
     await manager.updateMyOnlineStatus(true);
     expect(rpc).toHaveBeenLastCalledWith('set_my_hoviyat_online_status',{p_online:false});
     expect((await manager.getUser(17))?.status?._).toBe('userStatusOffline');
+  });
+
+  it('does not block the messenger when optional presence persistence is unavailable', async () => {
+    const {client}=makeClient(true);
+    const manager=new HoviyatUsersManager(client);
+    await expect(manager.updateMyOnlineStatus(false)).resolves.toBeUndefined();
+    expect((await manager.getUser(17))?.status?._).not.toBe('userStatusOnline');
   });
 
   it('resolves an exact username through the server-authorized HOVIYAT RPCs', async () => {
