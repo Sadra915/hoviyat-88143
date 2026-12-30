@@ -1,75 +1,117 @@
 #!/usr/bin/env python3
-# advanced_loadtest.py — تست بار پیشرفته با شیب افزایش، چند مسیر، آمار کامل
-# نصب: pip install aiohttp
-import asyncio, aiohttp, time, statistics, sys
+"""Bounded TCP connectivity/session diagnostic for owned or authorized hosts only."""
+import argparse
+import asyncio
+import csv
+import json
+import socket
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 
-# ================= تنظیمات =================
-TARGET   = "https://vasl.social"
-PATHS    = ["/", "/api/v1/users/search?q=test", "/api/v1/rooms"]
+MAX_TOTAL = 50
+MAX_CONCURRENCY = 10
+MAX_PORTS = 5
 
-RAMP_START = 100000     # RPS شروع
-RAMP_END   = 200000000   # RPS نهایی (نقطهٔ شکست رو پیدا میکنیم)
-RAMP_STEP  = 250# هر مرحله چند RPS اضافه شود
-STEP_TIME  = 10     # هر مرحله چند ثانیه
-TIMEOUT    = 800
-MAX_OPEN   = 50000000000    # حداکثر اتصال همزمان (سقف ایمنی — بدون این یعنی حمله)
-# ===========================================
 
-latencies, codes = [], {}
-errors = 0
-start_total = time.time()
+def parse_args():
+    p = argparse.ArgumentParser(description="Bounded TCP session diagnostic")
+    p.add_argument("--host", required=True, help="Hostname or IP only; no URL or path")
+    p.add_argument("--ports", default="443")
+    p.add_argument("--total", type=int, default=20)
+    p.add_argument("--concurrency", type=int, default=5)
+    p.add_argument("--hold", type=float, default=1.0)
+    p.add_argument("--timeout", type=float, default=3.0)
+    p.add_argument("--confirm-authorized", action="store_true")
+    p.add_argument("--json-report", default="tcp-session-report.json")
+    p.add_argument("--csv-report", default="tcp-session-report.csv")
+    return p.parse_args()
 
-async def worker(session, sem, path, stop_at):
-    global errors
-    while time.time() < stop_at:
+
+def validate(a):
+    host = a.host.strip()
+    if not a.confirm_authorized:
+        raise ValueError("Explicit authorization confirmation is required.")
+    if not host or "://" in host or "/" in host or any(c.isspace() for c in host):
+        raise ValueError("Provide a hostname or IP address only, without URL/path.")
+    try:
+        ports = [int(x.strip()) for x in a.ports.split(",")]
+    except ValueError:
+        raise ValueError("Ports must be comma-separated integers.") from None
+    if not ports or len(ports) > MAX_PORTS or len(set(ports)) != len(ports):
+        raise ValueError(f"Provide 1..{MAX_PORTS} unique ports.")
+    if any(not 1 <= x <= 65535 for x in ports):
+        raise ValueError("Ports must be in range 1..65535.")
+    if not 1 <= a.total <= MAX_TOTAL:
+        raise ValueError(f"Total attempts must be 1..{MAX_TOTAL}.")
+    if not 1 <= a.concurrency <= MAX_CONCURRENCY:
+        raise ValueError(f"Concurrency must be 1..{MAX_CONCURRENCY}.")
+    if not 0.5 <= a.hold <= 5:
+        raise ValueError("Hold must be 0.5..5 seconds.")
+    if not 0.5 <= a.timeout <= 5:
+        raise ValueError("Timeout must be 0.5..5 seconds.")
+    a.host = host
+    a.ports = ports
+
+
+async def run(a):
+    sem = asyncio.Semaphore(a.concurrency)
+    rows = []
+    started = time.perf_counter()
+
+    async def probe(index):
+        port = a.ports[(index - 1) % len(a.ports)]
+        row = {"id": index, "host": a.host, "port": port,
+               "connected": False, "latency_ms": None, "error": None}
         async with sem:
-            if time.time() >= stop_at: break
             t0 = time.perf_counter()
+            writer = None
             try:
-                async with session.get(TARGET + path) as r:
-                    await r.read()
-                    dt = (time.perf_counter() - t0) * 1000
-                    latencies.append(dt)
-                    codes[r.status] = codes.get(r.status, 0) + 1
-            except Exception:
-                errors += 1
+                reader, writer = await asyncio.wait_for(
+                    asyncio.open_connection(a.host, port), timeout=a.timeout
+                )
+                row["connected"] = True
+                row["latency_ms"] = round((time.perf_counter() - t0) * 1000, 2)
+                await asyncio.sleep(a.hold)
+                writer.close()
+                await writer.wait_closed()
+            except Exception as exc:
+                row["latency_ms"] = round((time.perf_counter() - t0) * 1000, 2)
+                row["error"] = f"{type(exc).__name__}: {exc}"
+                if writer is not None:
+                    writer.close()
+            rows.append(row)
+            print(f"[{index}/{a.total}] {a.host}:{port} connected={row['connected']} "
+                  f"latency={row['latency_ms']}ms error={row['error'] or '-'}", flush=True)
 
-async def run_step(rps, path):
-    global latencies, codes, errors
-    sem = asyncio.Semaphore(MAX_OPEN)
-    stop_at = time.time() + STEP_TIME
-    interval = 1.0 / rps
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=TIMEOUT),
-            headers={"User-Agent": "loadtest"}) as s:
-        tasks = []
-        async def spawner():
-            next_t = time.time()
-            while time.time() < stop_at:
-                tasks.append(asyncio.create_task(worker(s, sem, path, stop_at)))
-                next_t += interval
-                await asyncio.sleep(max(0, next_t - time.time()))
-        await asyncio.gather(spawner(), *tasks[:0])
-        for t in tasks: await t
+    await asyncio.gather(*(probe(i) for i in range(1, a.total + 1)))
+    elapsed = round(time.perf_counter() - started, 2)
+    rows.sort(key=lambda x: x["id"])
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "host": a.host, "ports": a.ports, "requested": a.total,
+        "completed": len(rows), "connected": sum(r["connected"] for r in rows),
+        "failed": sum(not r["connected"] for r in rows),
+        "elapsed_seconds": elapsed, "results": rows,
+    }
+    Path(a.json_report).write_text(json.dumps(report, indent=2), encoding="utf-8")
+    with open(a.csv_report, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["id", "host", "port", "connected", "latency_ms", "error"])
+        writer.writeheader()
+        writer.writerows(rows)
+    print(json.dumps({k: v for k, v in report.items() if k != "results"}, indent=2))
+    return 0
 
-for path in PATHS:
-    print(f"\n===== {path} =====")
-    for rps in range(RAMP_START, RAMP_END + 1, RAMP_STEP):
-        latencies.clear(); codes.clear(); errors = 0
-        t0 = time.time()
-        asyncio.run(run_step(rps, path))
-        dur = time.time() - t0
-        actual = len(latencies) / dur
-        if latencies:
-            lat = sorted(latencies)
-            p50 = lat[int(len(lat)*0.5)]
-            p95 = lat[int(len(lat)*0.95)]
-            p99 = lat[int(len(lat)*0.99)]
-            avg = statistics.mean(lat)
-            print(f"target={rps:4} RPS | actual={actual:6.1f} | avg={avg:7.1f}ms "
-                  f"p50={p50:7.1f} p95={p95:7.1f} p99={p99:7.1f} | err={errors:4} | {codes}")
-        else:
-            print(f"target={rps:4} RPS | بدون پاسخ موفق | err={errors} | {codes}")
-            print("[!] نقطهٔ شکست احتمالی — توقف")
-            break
 
-print(f"\nمجموع: {time.time()-start_total:.0f}s")
+def main():
+    args = parse_args()
+    try:
+        validate(args)
+        return asyncio.run(run(args))
+    except (ValueError, OSError) as exc:
+        print(f"Configuration error: {exc}")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
