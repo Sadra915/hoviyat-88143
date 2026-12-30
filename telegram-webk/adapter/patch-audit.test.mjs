@@ -74,7 +74,7 @@ const lottieHoviyatStart=lottieLoader.indexOf("if(import.meta.env.VITE_HOVIYAT_M
 const lottieUpstreamStart=lottieLoader.indexOf('await apiManagerProxy.registerThreadedWorker({',lottieHoviyatStart);
 assert.ok(lottieHoviyatStart>=0&&lottieUpstreamStart>lottieHoviyatStart,'HOVIYAT must register its own isolated Lottie renderer before the upstream shared-worker path');
 const lottieHoviyatBranch=lottieLoader.slice(lottieHoviyatStart,lottieUpstreamStart);
-assert.ok(lottieHoviyatBranch.includes("new URL('./tlottie.worker.ts', import.meta.url)")&&lottieHoviyatBranch.includes('lottieMessagePort.attachPort(worker)'),'HOVIYAT Lottie must attach one dedicated renderer worker directly');
+assert.ok(lottieHoviyatBranch.includes("new URL('./tlottie.worker.ts', import.meta.url)")&&lottieHoviyatBranch.includes('lottieMessagePort.attachPort(worker as unknown as MessageEventSource)'),'HOVIYAT Lottie must attach one dedicated renderer worker directly');
 assert.ok(!lottieHoviyatBranch.includes('apiManagerProxy.invoke')&&!lottieHoviyatBranch.includes('apiManagerProxy.registerThreadedWorker'),'HOVIYAT Lottie must not call the disabled Telegram worker proxy');
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
 assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
