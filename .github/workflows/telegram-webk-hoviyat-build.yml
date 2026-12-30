@@ -48,6 +48,9 @@ jobs:
       - name: Verify Story privacy RLS migration contract
         run: node tests/story-rls-audit.mjs
 
+      - name: Verify Secret Chat public-key validation contract
+        run: node tests/secret-chat-security-audit.mjs
+
       - name: Verify Supabase silent device bootstrap and clean up probe account
         env:
           SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
