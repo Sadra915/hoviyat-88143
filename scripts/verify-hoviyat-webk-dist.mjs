@@ -16,16 +16,21 @@ if(!entryMatches.length) throw new Error('No JavaScript entry was found in the V
 
 const visited=new Set();
 const activeBundles=[];
+function resolveAsset(reference) {
+  const clean=decodeURIComponent(reference.split('?')[0]);
+  // Vite may emit root-absolute URLs when built with a GitHub Pages base path.
+  const relative=clean.replace(/^\/+/, '').replace(/^hoviyat-88143\//, '');
+  return path.resolve(dist,relative);
+}
 function visitJs(reference) {
-  const clean=reference.split('?')[0].replace(/^\.\//,'');
-  const full=path.resolve(dist,clean);
+  const full=resolveAsset(reference);
   if(!full.startsWith(dist+path.sep)||!fs.existsSync(full)||visited.has(full)) return;
   visited.add(full);
   const source=fs.readFileSync(full,'utf8');
   activeBundles.push({file:path.basename(full),source});
-  // Follow static and dynamic relative imports/preload dependency arrays emitted by Vite.
+  // Follow relative chunks emitted by Vite.
   for(const match of source.matchAll(/["'`](\.\/[A-Za-z0-9_@.+-]+\.js)["'`]/g)) {
-    visitJs(match[1]);
+    visitJs(path.posix.join(path.posix.dirname(reference),match[1]));
   }
 }
 for(const match of entryMatches) visitJs(match[1]);
