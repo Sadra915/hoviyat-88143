@@ -24,19 +24,24 @@ let browser;
 try {
   const origin='http://127.0.0.1:4173';
   const builtHtml=readFileSync(join(workDir,'dist','index.html'),'utf8');
-  const moduleTag=[...builtHtml.matchAll(/<script\b[^>]*>/gi)]
-    .map(match=>match[0])
-    .find(tag=>/\btype=["']module["']/i.test(tag));
-  const moduleSource=moduleTag?.match(/\bsrc=["']([^"']+)["']/i)?.[1];
-  if(!moduleSource) throw new Error('Could not locate the built Vite module entrypoint.');
+  const moduleTags=[...builtHtml.matchAll(/<script\b[^>]*>/gi)].map(match=>match[0]);
+  const moduleSources=moduleTags
+    .filter(tag=>/\btype=["']module["']/i.test(tag))
+    .map(tag=>tag.match(/\bsrc=["']([^"']+)["']/i)?.[1])
+    .filter(Boolean);
+  // The first module may be a sidecar such as push-notifications.js. Use the actual
+  // Vite index-[hash].js app bundle to derive the configured Pages base path.
+  const moduleSource=moduleSources.find(src=>/\/index-[A-Za-z0-9_-]+\.js(?:[?#]|$)/i.test(src));
+  if(!moduleSource) throw new Error('Could not locate the main Vite index-[hash].js application entrypoint.');
   const entryPath=new URL(moduleSource,origin).pathname;
-  const basePath=entryPath.slice(0,entryPath.lastIndexOf('/')+1)||'/';
+  const entryName=entryPath.split('/').pop()||'';
+  const basePath=entryPath.slice(0,entryPath.length-entryName.length)||'/';
   const appUrl=new URL(basePath,origin).href;
   const deadline=Date.now()+30000;
   let ready=false;
   while(Date.now()<deadline) {
     try {
-      const response=await fetch(origin);
+      const response=await fetch(appUrl);
       if(response.ok) {ready=true;break;}
     } catch {}
     await new Promise(resolve=>setTimeout(resolve,300));
@@ -47,6 +52,10 @@ try {
   const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1});
   const pageErrors=[];
   const failedRequests=[];
+  const failedResponses=[];
+  page.on('response',response=>{
+    if(response.status()>=400) failedResponses.push(response.status()+' '+response.url());
+  });
   const screenshotDir=join(process.cwd(),'artifacts');
   await page.addInitScript(()=>{
     window.__hoviyatManagerNetworkErrors=[];
@@ -80,7 +89,7 @@ try {
       bodyText:(document.body?.innerText||'').slice(0,2400)
     })).catch(()=>({evaluation:'failed'}));
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-timeout.png'),fullPage:true}).catch(()=>undefined);
-    throw new Error('HOVIYAT startup never emitted a mount or failure event. '+JSON.stringify(snapshot)+'\\nWait error: '+error.message+'\\nBrowser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n')+'\\nPreview:\\n'+serverLogs.slice(-3000));
+    throw new Error('HOVIYAT startup never emitted a mount or failure event. '+JSON.stringify(snapshot)+'\\nWait error: '+error.message+'\\nBrowser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n')+'\\nHTTP error responses:\\n'+failedResponses.join('\\n')+'\\nHTTP error responses:\\n'+failedResponses.join('\\n')+'\\nPreview:\\n'+serverLogs.slice(-3000));
   }
 
   const state=await page.evaluate(()=>({
@@ -120,7 +129,7 @@ try {
     throw new Error('HOVIYAT Manager Bridge reported post-mount backend errors. '+JSON.stringify({
       criticalErrors,
       managerNetworkErrors:managerDiagnostics.managerNetworkErrors
-    })+'\\nAll browser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n'));
+    })+'\\nAll browser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n')+'\\nHTTP error responses:\\n'+failedResponses.join('\\n'));
   }
 
   const profileProbe=await page.evaluate(async({url,publishableKey})=>{
