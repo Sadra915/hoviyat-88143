@@ -3,6 +3,7 @@ import {setSensitiveSurfaceProtection} from './deviceSecurity';
 import {hoviyatSupabase} from './supabaseClient';
 import {
   checkSecretChatPeerTrust,
+  clearSecretChatKeyCache,
   deleteSecretChat,
   findSecretChatPeer,
   getMySecretChatUserId,
@@ -105,7 +106,11 @@ function makeMessageRow(message:SecretMessage,myUid:string):HTMLElement {
 
 function stopActiveChat():void {
   activeChat?.stopMessages?.();
+  // The cache returns this same Uint8Array instance. Zero it before releasing
+  // the overlay so the in-memory shared secret does not linger after close.
+  activeChat?.sharedSecret.fill(0);
   activeChat=null;
+  clearSecretChatKeyCache();
 }
 async function closeCenter():Promise<void> {
   if(stopChatList){stopChatList();stopChatList=null;}
