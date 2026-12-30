@@ -114,7 +114,7 @@ export class HoviyatEmojiManager {
     return this.modifyRecentEmoji(emoji,false);
   }
 
-  async prepareAndSearchEmojis(options:{q?:string;limit?:number;minChars?:number;addCustom?:boolean}):Promise<HoviyatEmoji[]> {
+  async prepareAndSearchEmojis(options:{q?:string;limit?:number;minChars?:number;addCustom?:boolean}={}):Promise<HoviyatEmoji[]> {
     const query=String(options?.q||'').trim();
     const limit=Math.max(1,Math.min(100,Number(options?.limit)||40));
     if(!query) {
@@ -122,11 +122,14 @@ export class HoviyatEmojiManager {
       const values=[...recent,...POPULAR_EMOJI].map(value=>typeof value==='string'?value:'').filter(Boolean);
       return [...new Set(values)].slice(0,limit).map(emoji=>({emoji}));
     }
+    const catalog=this.catalogIndex();
+    const direct=catalog.find(entry=>entry.glyph===query);
+    if(direct) return [{emoji:direct.glyph}];
     const terms=searchTerms(query);
     if(!terms.length||terms.join('').length<Math.max(1,Number(options?.minChars)||2)) return [];
-    const results=this.catalogIndex().filter(entry=>{
+    const results=catalog.filter(entry=>{
       const haystack=entry.searchText;
-      return terms.every(term=>haystack.includes(term))||terms.some(term=>haystack.includes(term));
+      return terms.some(term=>haystack.includes(term));
     }).slice(0,Math.min(limit,40));
     return results.map(entry=>({emoji:entry.glyph}));
   }
