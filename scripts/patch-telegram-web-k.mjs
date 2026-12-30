@@ -932,7 +932,7 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   }
 
   for(const [label,anchor,replacement] of [
-    ['saved payment/shipping data','<Section name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">','<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}} name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">'],
+    ['saved payment/shipping data','<Section name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">','<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === \'true\'}} name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">'],
     ['Telegram cloud drafts','<Section name="FilterChats">','<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}} name="FilterChats">']
   ]) {
     if(!source.includes(anchor)) throw new Error('Unsupported settings section anchor changed: '+label);
