@@ -47,7 +47,7 @@ const emojiCatalogModule=[
   'export const HOVIYAT_EMOJI_CATALOG:readonly HoviyatEmojiCatalogEntry[]=',
   JSON.stringify(emojiCatalog)+';',
   ''
-].join('\\n');
+].join('\n');
 fs.writeFileSync(path.join(targetAdapter,'emojiCatalog.generated.ts'),emojiCatalogModule,'utf8');
 console.log('[HOVIYAT] Generated local Unicode emoji search catalog:',emojiCatalog.length,'entries');
 
