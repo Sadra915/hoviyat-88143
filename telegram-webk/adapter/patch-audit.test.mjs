@@ -475,4 +475,10 @@ assert.ok(miniAppHistoryMigration.includes('SET status=')&&miniAppHistoryMigrati
 assert.ok(!miniAppUi.includes('SUPABASE_SERVICE_ROLE_KEY')&&!miniAppUi.includes('service_role'),'the frontend Mini App launcher must never embed service-role credentials');
 assert.ok(webAppUi.includes('web_app_close')&&webAppUi.includes('sendWebViewData'),'the upstream Telegram Web App user interface must remain enabled');
 
+
+const peerSemantics=read('src/hoviyat/peerSemantics.ts');
+const peerBridge=read('src/hoviyat/managerBridge.ts');
+assert.ok(peerSemantics.includes('resolveHoviyatDialogKind')&&peerSemantics.includes('normalizeHoviyatPeerRestrictions')&&peerSemantics.includes('isHoviyatSavedDialog'),'peer semantics helper must implement Web K dialog kinds, restrictions and Saved Messages');
+assert.ok(peerBridge.includes('getHoviyatSelfPeerId')&&peerBridge.includes('hasHoviyatPeerFlag')&&peerBridge.includes('normalizeHoviyatPeerRestrictions'),'peer manager bridge must call the semantics helper and cache the authenticated self peer ID');
+assert.ok(!peerBridge.includes("if(methodName==='isSavedDialog') return false;")&&!peerBridge.includes("if(methodName==='isMonoforum') return false;")&&!peerBridge.includes("if(methodName==='getPeerRestrictions') return undefined;"),'known Peer manager hardcoded stubs must not return after the HOVIYAT semantics port');
 console.log('HOVIYAT Web K + Admin source patch audit PASS');
