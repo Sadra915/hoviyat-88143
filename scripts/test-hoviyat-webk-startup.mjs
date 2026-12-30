@@ -244,6 +244,22 @@ try {
     })+'\\nAll browser errors:\\n'+pageErrors.join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n')+'\\nHTTP error responses:\\n'+failedResponses.join('\\n'));
   }
 
+  const iconFontProbe=await page.evaluate(async()=>{
+    const loaded=await document.fonts.load('16px tgico');
+    const icon=document.querySelector('.tgico');
+    return {
+      loadedFaces:loaded.length,
+      fontReady:document.fonts.check('16px tgico'),
+      iconPresent:Boolean(icon),
+      iconFont:icon?getComputedStyle(icon).fontFamily:'missing'
+    };
+  });
+  if(iconFontProbe.loadedFaces<1||!iconFontProbe.fontReady||!iconFontProbe.iconPresent
+    ||!iconFontProbe.iconFont.toLowerCase().includes('tgico')) {
+    throw new Error('The active Web K UI did not load or apply its icon font: '+JSON.stringify(iconFontProbe));
+  }
+  console.log('[HOVIYAT] Browser icon-font rendering probe passed:',JSON.stringify(iconFontProbe));
+
   const profileProbe=await page.evaluate(async({url,publishableKey})=>{
     const ref=new URL(url).hostname.split('.')[0];
     const storageKey='sb-'+ref+'-auth-token';
