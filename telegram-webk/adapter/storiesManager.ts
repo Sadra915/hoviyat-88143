@@ -48,6 +48,15 @@ export class HoviyatStoriesManager {
     };
   }
 
+  /**
+   * Telegram's pinned-story surface is optional in HOVIYAT. Until pinned story
+   * media is fully ported, expose the canonical empty collection rather than
+   * allowing an unported manager call to abort chat/bootstrap flows.
+   */
+  async getPinnedStories(_peerId:number,_limit:number,_offsetId=0):Promise<{count:number;stories:any[];pinnedToTop:Map<number,number>}> {
+    return {count:0,stories:[],pinnedToTop:new Map<number,number>()};
+  }
+
   async getStealthMode():Promise<StoryFeed['stealth_mode']> {
     return {...this.stealthMode};
   }
