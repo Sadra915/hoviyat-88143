@@ -18,6 +18,7 @@ function makeClient() {
         entity_uuid:id, peer_id:id === SELF_UUID ? 17 : 42
       })), error:null};
     }
+    if(name === 'set_my_hoviyat_online_status') return {data:[{online:args.p_online,last_seen_at:new Date().toISOString()}],error:null};
     if(name === 'get_hoviyat_peer_users') {
       return {data:(args.p_peer_ids as number[]).filter((id:number)=>id===17||id===42).map((id:number)=>({
         peer_id:id,
@@ -63,6 +64,18 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
     expect(self.id).toBe(17);
     expect(self.pFlags.self).toBe(true);
     expect(self._).toBe('user');
+  });
+
+  it('updates only the signed-in user presence through the HOVIYAT RPC', async () => {
+    const {client,rpc}=makeClient();
+    const manager=new HoviyatUsersManager(client);
+    await manager.updateMyOnlineStatus(false);
+    expect(rpc).toHaveBeenCalledWith('set_my_hoviyat_online_status',{p_online:true});
+    expect((await manager.getUser(17))?.status?._).toBe('userStatusOnline');
+
+    await manager.updateMyOnlineStatus(true);
+    expect(rpc).toHaveBeenLastCalledWith('set_my_hoviyat_online_status',{p_online:false});
+    expect((await manager.getUser(17))?.status?._).toBe('userStatusOffline');
   });
 
   it('resolves an exact username through the server-authorized HOVIYAT RPCs', async () => {
