@@ -983,7 +983,7 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   source=source.replace(accountSection,`<Section name="DeleteAccountTitle" caption="DeleteAccountHelp" classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}}>`);
 
   for(const [label,call] of [
-    ['web authorizations',"if(!isHoviyatMode) promises.push(updateActiveWebsites(p.webAuthorizations));"],
+    ['HOVIYAT device authorizations',"promises.push(updateActiveWebsites(isHoviyatMode ? undefined : p.webAuthorizations));"],
     ['passkeys',"if(!isHoviyatMode) updatePasskeys();"],
     ['Telegram two-step password state',"if(!isHoviyatMode) tab.managers.passwordManager.getState().then(applyPasswordState);"]
   ]) {
