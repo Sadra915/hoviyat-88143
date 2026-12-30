@@ -565,7 +565,14 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
   source = source.replaceAll('{{title}}', 'هویت');
   source = source.replaceAll('{{description}}', 'پیام‌رسان هویت؛ گفت‌وگو، گروه‌ها و کانال‌ها');
   source = source.replaceAll('https://telegram.org/apps', '/');
+  // Replace all canonical/social origin variants, not only the rel=canonical link.
+  // The upstream OpenGraph and Twitter URL tags otherwise continue advertising Telegram.
+  source = source.replaceAll('https://web.telegram.org/k/', 'https://sadra915.github.io/hoviyat-88143/');
+  source = source.replaceAll('https://web.telegram.org/', 'https://sadra915.github.io/hoviyat-88143/');
   source = source.replace('href="https://web.telegram.org/"', 'href="https://sadra915.github.io/hoviyat-88143/"');
+  if(source.includes('https://web.telegram.org/')) {
+    throw new Error('Upstream canonical/social metadata remained in the HOVIYAT document.');
+  }
   source = source.replaceAll('Get the Telegram app', 'بازگشت به هویت');
   source = source.replace('Please update your browser, or use the Telegram app.', 'لطفاً مرورگر را به‌روز کنید یا از نسخهٔ جدید هویت استفاده کنید.');
   source = source.replace('needs JavaScript. Please turn it on, or use the Telegram app.', 'برای اجرای هویت، JavaScript را فعال کنید.');
