@@ -63,6 +63,40 @@ if(!javascriptFiles.some(file=>path.basename(file).startsWith('deviceSecurity-')
 
 
 const joined=activeBundles.map(item=>item.source).join('\n');
+
+const stylesheetMatch=html.match(/<link[^>]+href=["']([^"']+\\.css)["'][^>]*>/i);
+if(!stylesheetMatch) throw new Error('The emitted Web K stylesheet is missing.');
+const stylesheetReference=decodeURIComponent(stylesheetMatch[1].split(/[?#]/)[0]);
+const stylesheetPath=path.resolve(dist,stylesheetReference.replace(/^\\/+/, '').replace(/^hoviyat-88143\\//,''));
+if(!stylesheetPath.startsWith(dist+path.sep)||!fs.existsSync(stylesheetPath)) {
+  throw new Error('The emitted Web K stylesheet could not be resolved: '+stylesheetReference);
+}
+const stylesheet=fs.readFileSync(stylesheetPath,'utf8');
+const requiredIconFonts=[
+  'assets/fonts/tgico.ttf',
+  'assets/fonts/tgico.woff',
+  'assets/fonts/tgico.svg'
+];
+for(const asset of requiredIconFonts) {
+  if(!fs.existsSync(path.join(dist,asset))||fs.statSync(path.join(dist,asset)).size===0) {
+    throw new Error('Telegram icon font is missing from Vite dist: '+asset);
+  }
+}
+let cssAssetReferencesValidated=0;
+for(const match of stylesheet.matchAll(/url\\(\\s*["']?([^"')]+)["']?\\s*\\)/g)) {
+  const clean=decodeURIComponent(match[1].split(/[?#]/)[0]);
+  const relative=clean.replace(/^\\/+/, '').replace(/^hoviyat-88143\\//,'');
+  if(!relative.startsWith('assets/')) continue;
+  const target=path.resolve(dist,relative);
+  if(!target.startsWith(dist+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()) {
+    throw new Error('Web K stylesheet references a missing public asset: '+relative);
+  }
+  cssAssetReferencesValidated++;
+}
+if(cssAssetReferencesValidated<3) {
+  throw new Error('Too few local Web K static assets were validated; public assets may not have been restored.');
+}
+
 if(joined.includes('/assets/img/hoviyat-logo.svg')) {
   throw new Error('The active UI graph still references a missing public HOVIYAT logo URL.');
 }
@@ -92,6 +126,8 @@ console.log(JSON.stringify({
   title:'هویت',
   favicon:'embedded',
   serviceAvatar:'bundled orange HOVIYAT SVG',
+  iconFonts:requiredIconFonts,
+  cssAssetReferencesValidated,
   sponsoredAds:'removed from active entry graph',
   systemLoginMessages:'connected through Supabase'
 },null,2));
