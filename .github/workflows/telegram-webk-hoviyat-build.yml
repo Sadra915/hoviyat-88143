@@ -1,5 +1,6 @@
 name: HOVIYAT Original Web K Supabase Build
 
+# A workflow-file update on the development branch also triggers this build via push.
 on:
   workflow_dispatch:
   push:
