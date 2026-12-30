@@ -27,7 +27,7 @@ export const HOVIYAT_USER_MANAGER_METHODS=[
   'getSelf','getUser','getUsers','getApiUsers','resolveUsername','resolveUserByUsername',
   'hasUser','isContact','isRegularUser','isNonContactUser','isBot','getUserStatus',
   'getUserStatusForSort','isUserOnlineVisible','getUserSearchText','getContacts',
-  'getContactsPeerIds','syncPhoneContacts','getBlocked','toggleBlock','getUserString','getUserId','getHoviyatUserUuid'
+  'getContactsPeerIds','syncPhoneContacts','getBlocked','toggleBlock','updateMyOnlineStatus','getUserString','getUserId','getHoviyatUserUuid'
 ] as const;
 
 export const HOVIYAT_DIALOG_MANAGER_METHODS={
