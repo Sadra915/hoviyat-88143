@@ -119,6 +119,9 @@ assert.ok(users.includes(".from('hoviyat_contacts')")&&users.includes(".from('bl
 assert.ok(!users.includes(".from('hoviyat_peer_identity_map')")&&users.includes("rpc('get_hoviyat_peer_users'"),'internal peer identity mappings must be resolved only through the privacy-aware authenticated RPC');
 const channelReadGrants=repoRead('supabase/migrations/20261230225500_hoviyat_channels_authenticated_select_grant.sql');
 const userOwnedReadGrants=repoRead('supabase/migrations/20261230230000_hoviyat_user_owned_contact_read_grants.sql');
+const userOwnedColumnGrants=repoRead('supabase/migrations/20261230232000_hoviyat_contacts_blocks_column_grants.sql');
+assert.ok(userOwnedColumnGrants.includes('REVOKE SELECT ON TABLE public.hoviyat_contacts FROM authenticated')&&userOwnedColumnGrants.includes('GRANT SELECT (owner_id, contact_id)')&&userOwnedColumnGrants.includes('GRANT SELECT (blocker_id, blocked_id, created_at, is_blocked, block_my_stories_from)'),'contacts and block-list reads must be column-scoped rather than table-wide');
+
 assert.ok(channelReadGrants.includes('GRANT SELECT ON TABLE public.channels TO authenticated'),'authenticated channel reads must have an explicit table grant while channels_select RLS controls row visibility');
 assert.ok(userOwnedReadGrants.includes('GRANT SELECT ON TABLE public.hoviyat_contacts TO authenticated')&&userOwnedReadGrants.includes('GRANT SELECT ON TABLE public.blocked_users TO authenticated'),'direct reads of contacts and block lists must have explicit grants under their owner-only RLS policies');
 const safeChatMetadataMigration=repoRead('supabase/migrations/20261230231000_hoviyat_chat_metadata_column_grants.sql');
