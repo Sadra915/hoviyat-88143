@@ -30,7 +30,8 @@ let stopRealtime:(()=>void)|null=null;
 let stories:StoryRow[]=[];
 let currentGroup:StoryRow[]=[];
 let currentIndex=0;
-let loading=false;
+let priorBodyOverflow='';
+let styleNode:HTMLStyleElement|null=null;
 
 const styles=`
 .hoviyat-stories-overlay{position:fixed;inset:0;z-index:2147483645;background:rgba(7,10,16,.82);backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl;color:#f5f7fb;font-family:inherit}
@@ -171,8 +172,8 @@ function renderList():void {
   for(const group of groups) {
     const latest=group.items[group.items.length-1];
     const card=makeButton('','hoviyat-story-card');
-    const avatar=element('span','hoviyat-story-avatar',(latest.author_display_name||latest.author_name||latest.author_username||'ه').trim().slice(0,1)||'ه');
-    const label=element('strong','',latest.author_display_name||latest.author_name||latest.author_username||'کاربر');
+    const avatar=element('span','hoviyat-story-avatar',(latest.author_name||latest.author_name||latest.author_username||'ه').trim().slice(0,1)||'ه');
+    const label=element('strong','',latest.author_name||latest.author_name||latest.author_username||'کاربر');
     const meta=element('small','hoviyat-stories-muted',group.userId===ownerUid?'استوری‌های من':group.items.length+' استوری');
     const time=element('small','hoviyat-stories-muted',formatDate(latest.created_at));
     card.append(avatar,label,meta,time);
@@ -258,7 +259,7 @@ async function renderViewer():Promise<void> {
   viewer.dataset.storiesViewer='true';
   const stage=element('div','hoviyat-story-stage');
   const head=element('header','hoviyat-story-viewer-head');
-  const name=element('strong','',story.author_display_name||story.author_name||story.author_username||'کاربر');
+  const name=element('strong','',story.author_name||story.author_name||story.author_username||'کاربر');
   const time=element('small','hoviyat-stories-muted',formatDate(story.created_at));
   const close=makeButton('×');
   close.setAttribute('aria-label','بستن استوری');
@@ -318,7 +319,7 @@ async function renderViewer():Promise<void> {
   if(!isMine) {
     actions.append(like,reply,send);
     const {data:existing,error}=await hoviyatSupabase.from('story_reactions')
-      .select('id').eq('story_id',story.id).eq('user_id',ownerUid).maybeSingle();
+      .select('user_id').eq('story_id',story.id).eq('user_id',ownerUid).maybeSingle();
     if(!error&&existing) like.textContent='❤️ لایک شد';
     like.addEventListener('click',async()=>{
       like.disabled=true;
@@ -386,6 +387,9 @@ async function closeCenter():Promise<void> {
   await closeViewer();
   root?.remove();
   root=null;
+  styleNode?.remove();
+  styleNode=null;
+  document.body.style.overflow=priorBodyOverflow;
   ownerUid=null;
 }
 export async function openHoviyatStoriesCenter():Promise<void> {
@@ -408,11 +412,12 @@ export async function openHoviyatStoriesCenter():Promise<void> {
   list.dataset.storiesList='true';
   dialog.append(header,list);
   overlay.append(dialog);
-  const style=element('style');
-  style.textContent=styles;
-  document.head.append(style);
+  styleNode=element('style');
+  styleNode.textContent=styles;
+  document.head.append(styleNode);
   document.body.append(overlay);
   root=overlay;
+  priorBodyOverflow=document.body.style.overflow;
   document.body.style.overflow='hidden';
   overlay.addEventListener('keydown',event=>{
     if(event.key==='Escape') {event.preventDefault();void closeCenter();}
