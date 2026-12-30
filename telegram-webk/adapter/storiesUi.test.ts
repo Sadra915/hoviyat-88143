@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {storyMediaTypeFromMime,storyStoragePathFromReference} from './storiesUi';
+import {shouldRollbackStoryUpload,storyMediaTypeFromMime,storyStoragePathFromReference} from './storiesUi';
 
 describe('HOVIYAT Web K Stories media contract',()=>{
   it('accepts only private story-media storage references with an owner path',()=>{
@@ -8,6 +8,12 @@ describe('HOVIYAT Web K Stories media contract',()=>{
     expect(storyStoragePathFromReference('https://example.com/story.webp')).toBeNull();
     expect(storyStoragePathFromReference('storage://story-media/../secret.webp')).toBeNull();
     expect(storyStoragePathFromReference('storage://story-media/')).toBeNull();
+  });
+
+  it('rolls back uploaded media only when the story row insert failed',()=>{
+    expect(shouldRollbackStoryUpload('owner/story.jpg',false)).toBe(true);
+    expect(shouldRollbackStoryUpload('owner/story.jpg',true)).toBe(false);
+    expect(shouldRollbackStoryUpload(null,false)).toBe(false);
   });
 
   it('accepts only MIME types allowed by the private Storage bucket',()=>{
