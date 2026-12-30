@@ -8,9 +8,9 @@ pageUrl.searchParams.set('_hoviyat_pages_probe', String(Date.now()));
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const attr = (tag, name) => {
-  const match = [...tag.matchAll(/([A-Za-z_:][A-Za-z0-9_:.-]*)\s*=\s*"([^"]*)"/g)]
+  const match = [...tag.matchAll(/([A-Za-z_:][A-Za-z0-9_:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)]
     .find(item => item[1].toLowerCase() === name.toLowerCase());
-  return match?.[2];
+  return match?.[2] ?? match?.[3] ?? match?.[4];
 };
 
 const fetchCheckedAsset = async (url, label, minimumBytes = 100) => {
@@ -57,46 +57,72 @@ for (let attempt = 1; attempt <= 20; attempt++) {
         const entryUrl = new URL(attr(entryTag, 'src'), pageResponse.url);
         assert.equal(entryUrl.origin, pageUrl.origin, 'Vite entrypoint must stay on the deployed Pages origin');
         assert.ok(entryUrl.pathname.startsWith(pageUrl.pathname), 'Vite entrypoint must stay inside the repository Pages base path');
-        const entry = await fetchCheckedAsset(entryUrl, 'Telegram Web K main JavaScript entry', 10000);
+        const entry = await fetchCheckedAsset(entryUrl, 'HOVIYAT main JavaScript entry', 10000);
+        const entryResponse = await fetch(entryUrl, {
+          cache: 'no-store',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(10000)
+        });
+        assert.ok(entryResponse.ok, 'Main JavaScript re-fetch failed with HTTP '+entryResponse.status);
+        const entrySource = await entryResponse.text();
 
         const linkTags = [...html.matchAll(/<link\b[^>]*>/gi)].map(match => match[0]);
-        const stylesheetTag = linkTags.find(tag =>
-          (attr(tag, 'rel') || '').toLowerCase().split(/\s+/).includes('stylesheet') &&
-          attr(tag, 'href') &&
-          /\.css(?:[?#]|$)/i.test(attr(tag, 'href'))
-        );
-
-        if (!stylesheetTag) {
-          lastFailure = 'The published Telegram Web K stylesheet is missing';
-        } else {
-          const stylesheetUrl = new URL(attr(stylesheetTag, 'href'), pageResponse.url);
-          assert.equal(stylesheetUrl.origin, pageUrl.origin, 'Stylesheet must stay on the deployed Pages origin');
-          const cssResponse = await fetch(stylesheetUrl, {
-            cache: 'no-store',
-            redirect: 'follow',
-            signal: AbortSignal.timeout(10000)
-          });
-          const css = await cssResponse.text();
-          assert.ok(cssResponse.ok, 'Telegram Web K stylesheet returned HTTP ' + cssResponse.status);
-          assert.ok(/font-family:\s*["']?tgico["']?/i.test(css), 'The live stylesheet does not declare the Telegram icon font');
-
-          const iconFonts = [];
-          for (const extension of ['ttf', 'woff', 'svg']) {
-            const match = css.match(new RegExp('url\\(([^)]*tgico\\.' + extension + '[^)]*)\\)', 'i'));
-            assert.ok(match, 'The live stylesheet does not reference tgico.' + extension);
-            const reference = match[1].trim().replace(/^["']|["']$/g, '');
-            const fontUrl = new URL(reference, stylesheetUrl);
-            assert.equal(fontUrl.origin, pageUrl.origin, 'Telegram icon fonts must stay on the deployed Pages origin');
-            iconFonts.push(await fetchCheckedAsset(fontUrl, 'Telegram icon font ' + extension, 1000));
+        const cssFromHtml = linkTags
+          .map(tag => attr(tag, 'href'))
+          .filter(value => value && /\.css(?:[?#]|$)/i.test(value));
+        const cssFromEntry = [...entrySource.matchAll(/["']([^"']+\.css(?:\?[^"']*)?)["']/gi)]
+          .map(match => match[1]);
+        const cssReferences = [...new Set([...cssFromHtml, ...cssFromEntry])];
+        let stylesheetUrl = null;
+        let css = '';
+        let lastCssFailure = 'No CSS reference was found in the Vite HTML or entry bundle.';
+        for (const reference of cssReferences) {
+          try {
+            const candidateUrl = new URL(reference, pageResponse.url);
+            if (candidateUrl.origin !== pageUrl.origin || !candidateUrl.pathname.startsWith(pageUrl.pathname)) continue;
+            const candidateResponse = await fetch(candidateUrl, {
+              cache: 'no-store',
+              redirect: 'follow',
+              signal: AbortSignal.timeout(10000)
+            });
+            const candidateCss = await candidateResponse.text();
+            if (!candidateResponse.ok || !/text\/css/i.test(candidateResponse.headers.get('content-type') || '')) {
+              lastCssFailure = 'CSS candidate failed: '+candidateResponse.status+' '+candidateUrl.href;
+              continue;
+            }
+            if (!/font-family\s*:\s*["']?tgico["']?/i.test(candidateCss)) {
+              lastCssFailure = 'CSS candidate has no tgico icon-font declaration: '+candidateUrl.href;
+              continue;
+            }
+            stylesheetUrl = candidateUrl;
+            css = candidateCss;
+            break;
+          } catch (error) {
+            lastCssFailure = error instanceof Error ? error.message : String(error);
           }
-
-          console.log('HOVIYAT_PAGES_SMOKE_TEST_PASS');
-          console.log('Page: ' + pageResponse.url);
-          console.log('Main entry: ' + entry.url + ' (' + entry.bytes + ' bytes)');
-          console.log('Stylesheet: ' + stylesheetUrl.pathname + ' (' + css.length + ' characters)');
-          console.log('Telegram icon fonts: ' + JSON.stringify(iconFonts));
-          process.exit(0);
         }
+        assert.ok(stylesheetUrl, 'Published Web K CSS could not be verified. '+lastCssFailure);
+        const keyframes = [...css.matchAll(/@keyframes\b/gi)].length;
+        const animationRules = [...css.matchAll(/animation(?:-name)?\s*:/gi)].length;
+        assert.ok(keyframes > 0 && animationRules >= 5, 'Published CSS animation rules are missing or incomplete: '+JSON.stringify({keyframes,animationRules}));
+
+        const iconFonts = [];
+        for (const extension of ['ttf', 'woff', 'svg']) {
+          const match = css.match(new RegExp('url\\(([^)]*tgico\\.' + extension + '[^)]*)\\)', 'i'));
+          assert.ok(match, 'The published stylesheet does not reference tgico.' + extension);
+          const reference = match[1].trim().replace(/^["']|["']$/g, '');
+          const fontUrl = new URL(reference, stylesheetUrl);
+          assert.equal(fontUrl.origin, pageUrl.origin, 'Icon fonts must stay on the HOVIYAT Pages origin');
+          iconFonts.push(await fetchCheckedAsset(fontUrl, 'HOVIYAT icon font ' + extension, 1000));
+        }
+
+        console.log('HOVIYAT_PAGES_SMOKE_TEST_PASS');
+        console.log('Page: ' + pageResponse.url);
+        console.log('Main entry: ' + entry.url + ' (' + entry.bytes + ' bytes)');
+        console.log('Stylesheet: ' + stylesheetUrl.pathname + ' (' + css.length + ' characters)');
+        console.log('CSS motion: ' + keyframes + ' keyframes / ' + animationRules + ' animation declarations');
+        console.log('Icon fonts: ' + JSON.stringify(iconFonts));
+        process.exit(0);
       }
     }
   } catch (error) {
