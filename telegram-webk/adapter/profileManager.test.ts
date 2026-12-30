@@ -77,6 +77,15 @@ describe('HOVIYAT native profile manager bridge',()=>{
     });
   });
 
+  it('supports the upstream getProfile method through the same privacy-aware HOVIYAT RPC',async()=>{
+    const {manager,rpc}=makeBackend();
+    const profile=await manager.getProfile(42);
+
+    expect(profile._).toBe('userFull');
+    expect(profile.id).toBe(42);
+    expect(rpc).toHaveBeenCalledWith('get_hoviyat_user_profile_full',{p_peer_id:42});
+  });
+
   it('parses Web K native PeerId strings for user and chat profiles',async()=>{
     const userBackend=makeBackend();
     const userProfile=await userBackend.manager.getProfileByPeerId('u42');
