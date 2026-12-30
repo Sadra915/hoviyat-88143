@@ -1,63 +1,29 @@
-# ساخت APK از هویت — اپ پیام رسان
+# ساخت APK هویت
 
-## قبل از شروع — چیزی که باید بدونی
+## مسیر رسمی ساخت
 
-من نمی‌تونم از همین‌جا (sandbox من) یه فایل APK واقعی بسازم — نه Android SDK دارم،
-نه Gradle، نه دسترسی شبکه برای نصب ابزارها. چیزی که آماده کردم، **پروژه و تنظیمات**
-هست؛ خود ساختن APK باید روی یک کامپیوتر واقعی (یا یک سرویس CI رایگان) انجام بشه.
+نسخهٔ فعلی هویت از رابط اصلی Web K با آداپتر اختصاصی Supabase ساخته می‌شود. فایل‌های PWA قدیمی در مسیر archive/legacy-root-pwa/ نگهداری می‌شوند و دیگر منبع ساخت APK یا وب‌سایت نیستند.
 
-**نکته‌ی مهم درباره‌ی Termux:** اگه داری از گوشی/Termux کار می‌کنی، ساختن APK با
-Gradle معمولاً روی Termux قابل‌اعتماد نیست (نه SDK کامل اندروید داره، نه منابع کافی).
-دو راه واقعی داری:
-1. یه کامپیوتر (ویندوز/مک/لینوکس) با Android Studio نصب‌شده.
-2. GitHub Actions (رایگان) — یه workflow می‌ساز�� که خودش APK رو در ابر می‌سازه و به‌عنوان
-   artifact بهت می‌ده، بدون این‌که خودت Android Studio نصب کنی.
+1. وارد تب Actions مخزن شوید.
+2. گردش‌کار Build Hoviyat Android APK را انتخاب کنید.
+3. شاخهٔ main را انتخاب و Run workflow را اجرا کنید.
+4. پس از پایان موفق، از بخش Artifacts فایل hoviyat-original-webk-android-debug را دریافت کنید.
 
-## مراحل (روی کامپیوتر با Android Studio نصب‌شده)
+[باز کردن گردش‌کار ساخت APK](.github/workflows/build-apk.yml)
 
-### ۱) پیش‌نیازها
-- Node.js (نسخه ۱۸ به بالا)
-- Android Studio (شامل Android SDK)
-- JDK 17 (معمولاً همراه Android Studio نصب می‌شه)
+## نوع خروجی و امضا
 
-### ۲) نصب ابزارها
-```bash
-cd hoviyat-88143-main      # پوشه‌ی پروژه
-npm install
-```
+این گردش‌کار APK نوع Debug تولید می‌کند. این فایل برای آزمایش است؛ نسخهٔ انتشار عمومیِ امضاشده با کلید Release محسوب نمی‌شود. کلید Debug را برای انتشار عمومی استفاده نکنید.
 
-### ۳) ساخت اپ اصلی
-```bash
-npm run app:add-android     # فقط بار اول — پروژه‌ی اندروید رو می‌سازه
-npm run app:open            # Android Studio رو با پروژه باز می‌کنه
-```
-تو Android Studio: **Build → Generate Signed Bundle / APK** → APK رو انتخاب کن →
-یه keystore جدید بساز (یا اگه از قبل داری، همونو استفاده کن) → Build.
+## عیب‌یابی ساخت
 
-### هروقت کد را تغییر دادی
-دیگه لازم نیست `add-android` رو دوباره بزنی (فقط بار اول لازمه). برای هر تغییر بعدی:
-```bash
-npm run app:sync      # برای اپ اصلی
-```
-بعد دوباره از Android Studio Build بگیر.
+در صفحهٔ اجرای GitHub Actions، اولین مرحلهٔ قرمز را باز کنید. اگر مرحلهٔ آزمون Chromium شکست بخورد، artifact با نام hoviyat-webk-startup-diagnostics در صورت تولید اسکرین‌شات، جزئیات خطا را نگه می‌دارد.
 
-## آیکون و اسم اپ
+## مشخصات پوستهٔ اندروید
 
-`build-dist.mjs` یه `manifest.json` جدا برای PWA می‌سازه، ولی
-**آیکون واقعی APK** رو باید با ابزار رسمی Capacitor بسازی (چون اندروید به فرمت/سایزهای
-خاص خودش نیاز داره، نه فقط یه PNG ساده):
-```bash
-npm install @capacitor/assets --save-dev
-npx capacitor-assets generate --android --iconBackgroundColor '#F0651E'
-```
-این کار رو برای پروژه اندروید (بعد از `add-android`) انجام بده تا آیکون‌های
-درست تو `android/app/src/main/res/` قرار بگیره.
-
-## اطلاعات اپ
-
-| | اپ پیام رسان |
+| مشخصه | مقدار |
 |---|---|
-| appId | `ir.hoviyat.app` |
-| اسم روی گوشی | هویت |
-| صفحه‌ی ورودی | `index.html` |
-| آیکون | `assets/icons/` |
+| شناسهٔ برنامه | ir.hoviyat.app |
+| نام نمایشی | هویت |
+| مسیر ورودی | خروجی Vite از Web K |
+| بک‌اند | Supabase هویت |
