@@ -397,6 +397,15 @@ export async function redeemRecoveryCode(code) {
 const URL_RE = /\bhttps?:\/\/[^\s<>"']+/gi;
 const SHORTENERS = new Set(["bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "ow.ly", "cutt.ly"]);
 const KNOWN_BRANDS = ["hoviyat", "instagram", "telegram", "whatsapp", "google", "paypal", "apple", "microsoft", "bank", "بانک", "sana", "شاپرک"];
+const TRUSTED_BRAND_DOMAINS = {
+  telegram: ["telegram.org", "t.me", "telegram.me", "telegram.dog"],
+  instagram: ["instagram.com"],
+  whatsapp: ["whatsapp.com"],
+  google: ["google.com", "google.co.uk"],
+  paypal: ["paypal.com"],
+  apple: ["apple.com"],
+  microsoft: ["microsoft.com"]
+};
 
 /** بررسی سطحیِ قانون‌محور یک لینک — نه یک سرویس واقعی تشخیص فیشینگ، فقط
  * چند نشانه‌ی رایج را پرچم می‌زند تا کاربر قبل از باز کردن دوباره فکر کند. */
@@ -410,8 +419,11 @@ export function assessLink(url) {
   const hyphenCount = (host.match(/-/g) || []).length;
   if (hyphenCount >= 3) reasons.push("دامنه با خط‌تیره‌های زیاد (رایج در فیشینگ)");
   for (const brand of KNOWN_BRANDS) {
-    if (host.includes(brand) && !host.endsWith(`${brand}.com`) && !host.endsWith(`.${brand}.com`)) {
-      reasons.push(`شبیه نام «${brand}» اما دامنه اصلی آن نیست`);
+    const trustedDomains = TRUSTED_BRAND_DOMAINS[brand] || [`${brand}.com`];
+    const isTrustedBrandDomain = trustedDomains.some(domain => host === domain || host.endsWith(`.${domain}`));
+    if (host.includes(brand) && !isTrustedBrandDomain) {
+      const displayBrand = brand === "telegram" ? "سرویس پیام‌رسان شناخته‌شده" : brand;
+      reasons.push(`شبیه نام «${displayBrand}» اما دامنه اصلی آن نیست`);
       break;
     }
   }
