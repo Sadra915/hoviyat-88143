@@ -390,7 +390,11 @@ export class HoviyatMessagesManager {
     // the real empty set keeps the native picker consistent with the server model.
     return [];
   }
-  getTagReactions():any[] {\n    // The pinned Web K picker uses this default catalogue alongside saved tags.\n    // HOVIYAT has no persisted per-user custom tags yet, but it does have a real emoji catalogue.\n    return this.getTopReactions();\n  }
+  getTagReactions():any[] {
+    // The pinned Web K picker uses this default catalogue alongside saved tags.
+    // HOVIYAT has no persisted per-user custom tags yet, but it does have a real emoji catalogue.
+    return this.getTopReactions();
+  }
   getQuickReaction():any { return {_:'reactionEmoji',emoticon:'👍'}; }
   getReactionCached(reaction:string):any {
     return this.getAvailableReactions().find(item=>item.reaction===reaction);
