@@ -23,6 +23,15 @@ server.stderr.on('data',chunk=>{serverLogs+=String(chunk);});
 let browser;
 try {
   const origin='http://127.0.0.1:4173';
+  const builtHtml=readFileSync(join(workDir,'dist','index.html'),'utf8');
+  const moduleTag=[...builtHtml.matchAll(/<script\b[^>]*>/gi)]
+    .map(match=>match[0])
+    .find(tag=>/\btype=["']module["']/i.test(tag));
+  const moduleSource=moduleTag?.match(/\bsrc=["']([^"']+)["']/i)?.[1];
+  if(!moduleSource) throw new Error('Could not locate the built Vite module entrypoint.');
+  const entryPath=new URL(moduleSource,origin).pathname;
+  const basePath=entryPath.slice(0,entryPath.lastIndexOf('/')+1)||'/';
+  const appUrl=new URL(basePath,origin).href;
   const deadline=Date.now()+30000;
   let ready=false;
   while(Date.now()<deadline) {
@@ -53,7 +62,8 @@ try {
   page.on('requestfailed',request=>{
     failedRequests.push(request.method()+' '+request.url()+' '+(request.failure()?.errorText||'request failed'));
   });
-  await page.goto(origin,{waitUntil:'domcontentloaded',timeout:30000});
+  console.log('[HOVIYAT] Chromium startup preview URL:',appUrl);
+  await page.goto(appUrl,{waitUntil:'domcontentloaded',timeout:30000});
   try {
     await page.waitForFunction(()=>{
       return window.__hoviyatBootStage==='ui-mounted'
@@ -87,7 +97,7 @@ try {
 
   if(state.stage!=='ui-mounted') {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-failure.png'),fullPage:true}).catch(()=>undefined);
-    throw new Error('HOVIYAT did not mount. '+JSON.stringify(state)+'\nBrowser errors:\n'+pageErrors.join('\n')+'\nPreview:\n'+serverLogs.slice(-3000));
+    throw new Error('HOVIYAT did not mount. '+JSON.stringify(state)+'\nBrowser errors:\n'+pageErrors.join('\n')+'\nFailed requests:\n'+failedRequests.join('\n')+'\nPreview:\n'+serverLogs.slice(-3000));
   }
   if(!state.mainColumnsExists||state.mainColumnsOpacity==='0') {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-hidden-ui.png'),fullPage:true}).catch(()=>undefined);
