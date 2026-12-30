@@ -1,7 +1,7 @@
 import {createRequire} from 'node:module';
 import {spawn} from 'node:child_process';
-import {join} from 'node:path';
-import {mkdirSync,readFileSync} from 'node:fs';
+import {join,relative} from 'node:path';
+import {mkdirSync,readdirSync,readFileSync} from 'node:fs';
 
 const workDir=process.argv[2];
 if(!workDir) throw new Error('Usage: node test-hoviyat-webk-startup.mjs <webk-workdir>');
@@ -69,17 +69,59 @@ try {
   if(!/javascript|ecmascript/i.test(entryType)) throw new Error('Vite preview main entry returned non-JavaScript MIME '+entryType+': '+entryUrl.href);
   if(entryText.length<10000) throw new Error('Vite preview main entry is truncated: '+entryText.length+' characters.');
 
-  const stylesheetTag=[...builtHtml.matchAll(/<link\b[^>]*>/gi)].map(match=>match[0]).find(tag=>
-    /\brel=["']stylesheet["']/i.test(tag)&&/\bhref=["'][^"']+\.css(?:[?#]|$)["']/i.test(tag)
-  );
-  const stylesheetPath=stylesheetTag?.match(/\bhref=["']([^"']+)["']/i)?.[1];
-  if(!stylesheetPath) throw new Error('Could not locate the Vite main stylesheet.');
-  const stylesheetUrl=new URL(stylesheetPath,appUrl);
+  // Vite may express extracted CSS through a stylesheet link, a preload link,
+  // or an emitted CSS file referenced by its module graph. Find the actual
+  // Web K stylesheet by its tgico font-face instead of assuming one HTML layout.
+  const cssFiles=[];
+  function collectCss(directory){
+    for(const entry of readdirSync(directory,{withFileTypes:true})){
+      const full=join(directory,entry.name);
+      if(entry.isDirectory()) collectCss(full);
+      else if(entry.isFile()&&entry.name.toLowerCase().endsWith('.css')) cssFiles.push(full);
+    }
+  }
+  collectCss(join(workDir,'dist'));
+  const stylesheetFile=cssFiles.find(file=>{
+    const css=readFileSync(file,'utf8');
+    return /font-family\s*:\s*["']?tgico["']?/i.test(css)&&/@keyframes\b/i.test(css);
+  })||cssFiles.find(file=>/font-family\s*:\s*["']?tgico["']?/i.test(readFileSync(file,'utf8')));
+  if(!stylesheetFile) throw new Error('No emitted Web K CSS file containing the tgico icon-font declaration was found.');
+  const cssRelative=relative(join(workDir,'dist'),stylesheetFile).split(/[\\/]/g).join('/');
+  const stylesheetUrl=new URL(basePath+cssRelative,origin);
   const stylesheetResponse=await fetch(stylesheetUrl);
   const stylesheetType=stylesheetResponse.headers.get('content-type')||'';
+  const stylesheet=await stylesheetResponse.text();
   if(!stylesheetResponse.ok||!stylesheetType.includes('text/css')) {
     throw new Error('Preview stylesheet failed: '+stylesheetResponse.status+' '+stylesheetType+' '+stylesheetUrl.href);
   }
+  if(!/font-family\s*:\s*["']?tgico["']?/i.test(stylesheet)) {
+    throw new Error('Served Web K CSS does not declare the tgico icon font.');
+  }
+  const keyframeCount=[...stylesheet.matchAll(/@keyframes\b/gi)].length;
+  const animationRuleCount=[...stylesheet.matchAll(/animation(?:-name)?\s*:/gi)].length;
+  if(keyframeCount<1||animationRuleCount<5) {
+    throw new Error('Web K CSS animation rules appear incomplete: '+JSON.stringify({keyframeCount,animationRuleCount}));
+  }
+
+  const iconFonts=[];
+  for(const extension of ['ttf','woff','svg']){
+    const match=stylesheet.match(new RegExp('url\\(([^)]*tgico\\.'+extension+'[^)]*)\\)','i'));
+    if(!match) throw new Error('The Web K stylesheet does not reference tgico.'+extension);
+    const reference=match[1].trim().replace(/^["']|["']$/g,'');
+    const fontUrl=new URL(reference,stylesheetUrl);
+    const response=await fetch(fontUrl);
+    const bytes=await response.arrayBuffer();
+    if(!response.ok||bytes.byteLength<1000) {
+      throw new Error('Web K icon font failed: '+extension+' HTTP '+response.status+' ('+bytes.byteLength+' bytes) '+fontUrl.href);
+    }
+    iconFonts.push({extension,url:fontUrl.href,bytes:bytes.byteLength});
+  }
+  console.log('[HOVIYAT] Main CSS, '+keyframeCount+' keyframes, '+animationRuleCount+' animation declarations and icon-font files verified.');
+  console.log('[HOVIYAT] Preview base and main JS/CSS assets verified:',JSON.stringify({
+    appUrl,entryUrl:entryUrl.href,entryType,entryCharacters:entryText.length,
+    stylesheetUrl:stylesheetUrl.href,stylesheetCharacters:stylesheet.length,
+    iconFonts
+  }));
 
   const preloadSources=[...builtHtml.matchAll(/<link\b[^>]*>/gi)].map(match=>match[0])
     .filter(tag=>/\brel=["']modulepreload["']/i.test(tag))
