@@ -12,14 +12,8 @@ const supabaseUrl=supabaseClientSource.match(/VITE_SUPABASE_URL\s*\|\|\s*'([^']+
 const supabaseKey=supabaseClientSource.match(/VITE_SUPABASE_PUBLISHABLE_KEY\s*\|\|\s*'([^']+)'/)?.[1];
 if(!supabaseUrl||!supabaseKey) throw new Error('Could not resolve the public Supabase URL/key used by HOVIYAT.');
 
-const server=spawn('pnpm',['exec','vite','preview','--host','127.0.0.1','--port','4173','--strictPort'],{
-  cwd:workDir,
-  stdio:['ignore','pipe','pipe']
-});
+let server;
 let serverLogs='';
-server.stdout.on('data',chunk=>{serverLogs+=String(chunk);});
-server.stderr.on('data',chunk=>{serverLogs+=String(chunk);});
-
 let browser;
 try {
   const origin='http://127.0.0.1:4173';
@@ -37,16 +31,38 @@ try {
   const entryName=entryPath.split('/').pop()||'';
   const basePath=entryPath.slice(0,entryPath.length-entryName.length)||'/';
   const appUrl=new URL(basePath,origin).href;
+
+  // Vite preview defaults to serving from "/". This repository is built for
+  // GitHub Pages at "/hoviyat-88143/", so preview must use the exact same base.
+  server=spawn('pnpm',['exec','vite','preview','--host','127.0.0.1','--port','4173','--strictPort','--base',basePath],{
+    cwd:workDir,
+    stdio:['ignore','pipe','pipe']
+  });
+  server.stdout.on('data',chunk=>{serverLogs+=String(chunk);});
+  server.stderr.on('data',chunk=>{serverLogs+=String(chunk);});
   const deadline=Date.now()+30000;
   let ready=false;
   while(Date.now()<deadline) {
     try {
       const response=await fetch(appUrl);
-      if(response.ok) {ready=true;break;}
+      if(response.ok) {
+        const html=await response.text();
+        if(html.includes(moduleSource)) {ready=true;break;}
+        throw new Error('Vite preview HTML does not reference the built main entrypoint.');
+      }
     } catch {}
     await new Promise(resolve=>setTimeout(resolve,300));
   }
-  if(!ready) throw new Error('Vite preview did not start. '+serverLogs.slice(-5000));
+  if(!ready) throw new Error('Vite preview did not serve '+appUrl+'. '+serverLogs.slice(-5000));
+
+  const entryUrl=new URL(moduleSource,origin);
+  const entryResponse=await fetch(entryUrl);
+  const entryType=entryResponse.headers.get('content-type')||'';
+  const entryText=await entryResponse.text();
+  if(!entryResponse.ok) throw new Error('Vite preview main entry returned HTTP '+entryResponse.status+': '+entryUrl.href);
+  if(!/javascript|ecmascript/i.test(entryType)) throw new Error('Vite preview main entry returned non-JavaScript MIME '+entryType+': '+entryUrl.href);
+  if(entryText.length<10000) throw new Error('Vite preview main entry is truncated: '+entryText.length+' characters.');
+  console.log('[HOVIYAT] Preview base and main JS entry verified:',JSON.stringify({appUrl,entryUrl:entryUrl.href,entryType,entryCharacters:entryText.length}));
 
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1});
