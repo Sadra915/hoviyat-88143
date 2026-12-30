@@ -326,13 +326,15 @@ export async function deleteSecretChat(secretChatId:string):Promise<void> {
   if(error) throw error;
 }
 export function clearSecretChatKeyCache():void {
+  // Best-effort zeroization before dropping references to cached ECDH material.
+  for(const secret of sharedSecretCache.values()) secret.fill(0);
   sharedSecretCache.clear();
   cacheAccountId=null;
 }
 hoviyatSupabase.auth.onAuthStateChange((_event,session)=>{
   const uid=session?.user?.id||null;
   if(uid!==cacheAccountId) {
-    sharedSecretCache.clear();
+    clearSecretChatKeyCache();
     cacheAccountId=uid;
   }
 });
