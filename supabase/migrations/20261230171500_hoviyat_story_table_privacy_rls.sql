@@ -34,6 +34,12 @@ begin
     return true;
   end if;
 
+  -- Preserve the existing moderation capability without keeping the old
+  -- broad permissive SELECT policy that bypassed story-owner privacy.
+  if public.is_admin() then
+    return true;
+  end if;
+
   -- Either account's active block prevents access. The story owner may also
   -- hide only their stories from a person without blocking messages entirely.
   if exists (
@@ -80,6 +86,11 @@ revoke all on function private.hoviyat_story_visible(uuid,uuid) from public,anon
 grant execute on function private.hoviyat_story_visible(uuid,uuid) to authenticated;
 
 alter table public.stories enable row level security;
+
+-- Remove the previous permissive policy: permissive SELECT policies combine
+-- with OR, so leaving it would bypass the new visibility helper below.
+drop policy if exists stories_select_active_or_owner_admin on public.stories;
+drop policy if exists stories_update_own on public.stories;
 
 drop policy if exists stories_select_visible on public.stories;
 create policy stories_select_visible
