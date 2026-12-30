@@ -412,16 +412,9 @@ export class HoviyatUsersManager {
   async toggleBlock(peerId:unknown,block:boolean,blockMyStoriesFrom?:boolean):Promise<void> {
     const numeric=asPeerId(peerId);
     if(!numeric||numeric===SERVICE_PEER_ID) throw new Error('HOVIYAT_INVALID_BLOCK_TARGET');
-    const {data:identity,error:identityError}=await this.supabase
-      .from('hoviyat_peer_identity_map')
-      .select('entity_uuid')
-      .eq('entity_type','user')
-      .eq('peer_id',numeric)
-      .maybeSingle();
-    if(identityError) throw identityError;
-    if(!identity?.entity_uuid) throw new Error('HOVIYAT_BLOCK_TARGET_NOT_FOUND');
+    const targetUserUuid=await this.getHoviyatUserUuid(numeric);
     const {data,error}=await this.supabase.rpc('set_my_user_block',{
-      p_target_user:identity.entity_uuid,
+      p_target_user:targetUserUuid,
       p_blocked:Boolean(block),
       p_block_my_stories_from:blockMyStoriesFrom===undefined?null:true
     });
@@ -445,15 +438,13 @@ export class HoviyatUsersManager {
     if(!peerId) throw new Error('HOVIYAT_INVALID_USER_PEER');
     const self=await this.getSelf();
     if(Number(self.id)===peerId) return this.currentUserUuid();
-    const {data,error}=await this.supabase
-      .from('hoviyat_peer_identity_map')
-      .select('entity_uuid')
-      .eq('entity_type','user')
-      .eq('peer_id',peerId)
-      .maybeSingle();
+    const {data,error}=await this.supabase.rpc('get_hoviyat_peer_users',{
+      p_peer_ids:[peerId]
+    });
     if(error) throw error;
-    if(!data?.entity_uuid) throw new Error('HOVIYAT_USER_IDENTITY_NOT_FOUND');
-    return String(data.entity_uuid);
+    const identity=(data||[]).find((row:any)=>Number(row.peer_id)===peerId) as HoviyatPeerUserRow|undefined;
+    if(!identity?.entity_uuid) throw new Error('HOVIYAT_USER_IDENTITY_NOT_FOUND');
+    return String(identity.entity_uuid);
   }
 
   getUserString(id: unknown): string {
