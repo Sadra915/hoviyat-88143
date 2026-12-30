@@ -932,8 +932,8 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
   }
 
   for(const [label,anchor,replacement] of [
-    ['saved payment/shipping data','<Section name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">','<Section classList={{hide: isHoviyatMode}} name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">'],
-    ['Telegram cloud drafts','<Section name="FilterChats">','<Section classList={{hide: isHoviyatMode}} name="FilterChats">']
+    ['saved payment/shipping data','<Section name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">','<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}} name="PrivacyPayments" caption="PrivacyPaymentsClearInfo">'],
+    ['Telegram cloud drafts','<Section name="FilterChats">','<Section classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}} name="FilterChats">']
   ]) {
     if(!source.includes(anchor)) throw new Error('Unsupported settings section anchor changed: '+label);
     source=source.replace(anchor,replacement);
@@ -958,7 +958,7 @@ patch('src/components/sidebarLeft/tabs/privacyAndSecurity.tsx', 'hide unsupporte
 
   const twoFactorRow = "              <Row clickable={() => {\n                if(twoFactorFrozen()) return;";
   if(!source.includes(twoFactorRow)) throw new Error('Two-factor row anchor changed upstream.');
-  source = source.replace(twoFactorRow, "              <Row classList={{hide: isHoviyatMode}} clickable={() => {\n                if(twoFactorFrozen()) return;");
+  source = source.replace(twoFactorRow, "              <Row classList={{hide: import.meta.env.VITE_HOVIYAT_MODE === 'true'}} clickable={() => {\n                if(twoFactorFrozen()) return;");
 
   const callRow = "        addRow('inputPrivacyKeyPhoneCall', i18n('WhoCanCallMe'), () => {";
   if(!source.includes(callRow)) throw new Error('Call privacy row anchor changed upstream.');
