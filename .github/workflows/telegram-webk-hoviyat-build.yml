@@ -1,10 +1,10 @@
 name: HOVIYAT Original Web K Supabase Build
 
-# A workflow-file update on the development branch also triggers this build via push.
+# Manual runs are available from the default branch. Select hoviyat-economy-notifications when launching.
 on:
   workflow_dispatch:
   push:
-    branches: [hoviyat-economy-notifications]
+    branches: [main, hoviyat-economy-notifications]
     paths:
       - "telegram-webk/adapter/**"
       - "scripts/fetch-telegram-web-k.sh"
