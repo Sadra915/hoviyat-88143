@@ -162,7 +162,11 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
   source = source.replace(bootStartMarker, [
     "/* false &&  */document.addEventListener('DOMContentLoaded', async() => {",
     "  if(import.meta.env.VITE_HOVIYAT_MODE === 'true' && (window as any).__hoviyatCacheResetPromise) {",
-    "    if(await (window as any).__hoviyatCacheResetPromise) return;",
+    "    const cacheResetCompleted = await Promise.race([",
+    "      (window as any).__hoviyatCacheResetPromise,",
+    "      new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 1800))",
+    "    ]);",
+    "    if(cacheResetCompleted) return;",
     "  }",
     "  const perf = performance.now();",
     "  const markHoviyatStage = (stage: string) => {",
@@ -388,6 +392,29 @@ patch('src/lib/calls/rtmpCallsController.ts', 'disable upstream RTMP event worke
   return source.slice(0,insertAt) + guard + source.slice(insertAt);
 });
 
+patch('src/components/connectionStatus.ts', 'skip Telegram MTProto DC status lookup in HOVIYAT mode', (source) => {
+  const marker = `  private setConnectionStatus = (overrideStatus?: ConnectionStatus) => {
+    const managers = bindManagersToSession(this.managers);`;
+  if(!source.includes(marker)) throw new Error('Connection status method anchor changed upstream.');
+  const replacement = [
+    `  private setConnectionStatus = (overrideStatus?: ConnectionStatus) => {`,
+    `    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {`,
+    `      // HOVIYAT uses Supabase, not Telegram DC/MTProto connection state.`,
+    `      if(this.setFirstConnectionTimeout) {`,
+    `        clearTimeout(this.setFirstConnectionTimeout);`,
+    `        this.setFirstConnectionTimeout = 0;`,
+    `      }`,
+    `      this.connecting = false;`,
+    `      this.timedOut = false;`,
+    `      this.retryAt = undefined;`,
+    `      this.setState();`,
+    `      return;`,
+    `    }`,
+    `    const managers = bindManagersToSession(this.managers);`
+  ].join('\\n');
+  return source.replace(marker, replacement);
+});
+
 patch('src/pages/bootstrapIm.ts', 'keep optional media assets from blocking the HOVIYAT first paint and allow retry after failed startup', (source) => {
   const guard = "  if(bootstrapped) return;\n  bootstrapped = true;\n\n  await rootScope.managers.appStateManager.pushToState('authState', {_: 'authStateSignedIn'});";
   if(!source.includes(guard)) throw new Error('bootstrapIm idempotency/auth marker changed upstream.');
@@ -552,7 +579,7 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
     '(function(){',
     "var cleanupKey='hoviyat:service-worker-cleanup:v1';",
     "var cleanupPromise=Promise.resolve(false);",
-    "try{var cleanupUrl=new URL(location.href);if('serviceWorker' in navigator&&!cleanupUrl.searchParams.has('hv-sw-reset')&&!sessionStorage.getItem(cleanupKey)){cleanupPromise=navigator.serviceWorker.getRegistrations().then(function(registrations){var appPath=new URL('./',document.baseURI);var owned=registrations.filter(function(registration){try{var scope=new URL(registration.scope);return scope.origin===appPath.origin&&scope.pathname===appPath.pathname;}catch(_){return false;}});if(!owned.length)return false;return Promise.all(owned.map(function(registration){return registration.unregister();})).then(function(){return 'caches' in window?caches.delete('cachedAssets'):false;}).then(function(){try{sessionStorage.setItem(cleanupKey,'1');}catch(_){}var refreshUrl=new URL(location.href);refreshUrl.searchParams.set('hv-sw-reset','1');location.replace(refreshUrl.toString());return true;});}).catch(function(error){console.warn('[HOVIYAT_SW_CLEANUP_SKIPPED]',error);return false;});}}catch(error){console.warn('[HOVIYAT_SW_CLEANUP_SKIPPED]',error);}",
+    "try{var cleanupUrl=new URL(location.href);if('serviceWorker' in navigator&&!cleanupUrl.searchParams.has('hv-sw-reset')&&!sessionStorage.getItem(cleanupKey)){cleanupPromise=navigator.serviceWorker.getRegistrations().then(function(registrations){var appPath=new URL('./',document.baseURI);var owned=registrations.filter(function(registration){try{var scope=new URL(registration.scope);return scope.origin===appPath.origin&&appPath.pathname.startsWith(scope.pathname);}catch(_){return false;}});if(!owned.length)return false;return Promise.all(owned.map(function(registration){return registration.unregister();})).then(function(){return 'caches' in window?caches.delete('cachedAssets'):false;}).then(function(){try{sessionStorage.setItem(cleanupKey,'1');}catch(_){}var refreshUrl=new URL(location.href);refreshUrl.searchParams.set('hv-sw-reset','1');location.replace(refreshUrl.toString());return true;});}).catch(function(error){console.warn('[HOVIYAT_SW_CLEANUP_SKIPPED]',error);return false;});}}catch(error){console.warn('[HOVIYAT_SW_CLEANUP_SKIPPED]',error);}",
     "window.__hoviyatCacheResetPromise=cleanupPromise;",
     "var stage='html-ready';",
     "function show(kind,detail){",
