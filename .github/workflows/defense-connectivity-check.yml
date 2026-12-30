@@ -3,10 +3,15 @@ name: Hoviyat Defense Connectivity Check
 on:
   workflow_dispatch:
     inputs:
-      target_host:
-        description: "HTTPS host you own or are authorized to test (for example https://staging.example.com)"
+      target_url:
+        description: "HTTPS health endpoint you own or are authorized to check"
         required: true
         type: string
+      confirm_authorized:
+        description: "I own this endpoint or have explicit permission to check it"
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -17,11 +22,14 @@ concurrency:
 
 jobs:
   connectivity-check:
+    if: inputs.confirm_authorized == true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -31,7 +39,28 @@ jobs:
       - name: Install dependency
         run: python -m pip install --disable-pip-version-check aiohttp
 
-      - name: Run bounded connectivity check
+      - name: Run one-request HTTPS connectivity check
         env:
-          TARGET_HOST: ${{ inputs.target_host }}
-        run: python tools/defense-testing/multi_port_check.py
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          python tools/defense-testing/multi_port_check.py \
+            --url "$TARGET_URL" \
+            --method GET \
+            --requests 1 \
+            --concurrency 1 \
+            --interval 1 \
+            --timeout 8 \
+            --confirm-authorized \
+            --json-report connectivity-report.json \
+            --csv-report connectivity-report.csv
+
+      - name: Upload connectivity report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-connectivity-${{ github.run_id }}
+          path: |
+            connectivity-report.json
+            connectivity-report.csv
+          if-no-files-found: ignore
+          retention-days: 5
