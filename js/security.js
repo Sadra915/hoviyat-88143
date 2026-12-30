@@ -23,7 +23,13 @@ async function getNativeSecurityPlugin() {
   if(typeof window==='undefined'||window.Capacitor?.getPlatform?.()!=='android') return null;
   if(!nativeSecurityPluginPromise) {
     nativeSecurityPluginPromise=import("https://esm.sh/@capacitor/core@6.1.2")
-      .then(({registerPlugin})=>registerPlugin("HoviyatSecurity"));
+      .then(({registerPlugin})=>registerPlugin("HoviyatSecurity"))
+      .catch(error=>{
+        // Do not permanently cache a transient CDN/network failure. A later
+        // attempt (for example after connectivity returns) must be able to retry.
+        nativeSecurityPluginPromise=null;
+        throw error;
+      });
   }
   return nativeSecurityPluginPromise;
 }
