@@ -136,7 +136,7 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
 
 export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors'] as const;
 
-export const HOVIYAT_APP_STORIES_METHODS=['getAllStories','getPinnedStories','getStealthMode'] as const;
+export const HOVIYAT_APP_STORIES_METHODS=['hasArchive','getAllStories','getPinnedStories','getStealthMode'] as const;
 export const HOVIYAT_APP_EMOJI_METHODS=['prepareAndSearchEmojis','getEmojiVariants','saveEmojiVariant','getRecentEmojis','modifyRecentEmoji','pushRecentEmoji','deleteRecentEmoji','getCustomEmojiDocuments','getCachedCustomEmojiDocuments','getCustomEmojiDocument','getCustomEmojis','getEmojiGroups','searchCustomEmoji'] as const;
 export const HOVIYAT_APP_SEAMLESS_LOGIN_METHODS=['getWebAuthorizations','resetWebAuthorization','resetWebAuthorizations','requestUrlAuth','acceptUrlAuth'] as const;
 export const HOVIYAT_TIME_MANAGER_METHODS=['getServerTime','getServerTimeOffset','toServerTime'] as const;
