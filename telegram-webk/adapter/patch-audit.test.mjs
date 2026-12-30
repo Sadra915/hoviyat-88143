@@ -507,11 +507,25 @@ const objectManagerCoverage=[
   ['dialogsStorage','dialogsManager'],
   ['appReactionsManager','messagesManager']
 ];
+const routedObjectMethods=[
+  {
+    sourceManager:'appMessagesManager',
+    method:'togglePeerMute',
+    targetManager:'notificationsManager',
+    targetMethod:'togglePeerMute',
+    bridgeRoute:"if(methodName==='togglePeerMute') return await notificationsManager.togglePeerMute(args[0] as any);"
+  }
+];
 for(const [manager,file] of objectManagerCoverage) {
   const methods=bridgeObjectMethods(manager);
   const implemented=classMethods(file);
-  const missing=methods.filter(method=>!implemented.has(method));
-  assert.deepEqual(missing,[],manager+' contains methods that are not implemented by '+file);
+  const missing=methods.filter(method=>{
+    if(implemented.has(method)) return false;
+    const route=routedObjectMethods.find(item=>item.sourceManager===manager&&item.method===method);
+    if(!route) return true;
+    return !classMethods(route.targetManager).has(route.targetMethod)||!bridge.includes(route.bridgeRoute);
+  });
+  assert.deepEqual(missing,[],manager+' contains methods without an adapter implementation or explicit routed destination');
 }
 
 
