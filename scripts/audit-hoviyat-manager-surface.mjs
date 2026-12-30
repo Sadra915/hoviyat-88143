@@ -50,12 +50,22 @@ const bridge=fs.readFileSync(path.resolve(process.cwd(),'telegram-webk/adapter/m
 const stateStore=fs.readFileSync(path.resolve(process.cwd(),'telegram-webk/adapter/stateStore.ts'),'utf8');
 
 const allowed=new Map();
-for(const name of [
-  'HOVIYAT_USER_MANAGER_METHODS','HOVIYAT_APP_PRIVACY_METHODS','HOVIYAT_APP_ACCOUNT_METHODS',
-  'HOVIYAT_APP_THEMES_METHODS','HOVIYAT_APP_PAYMENT_METHODS','HOVIYAT_APP_GIFT_METHODS',
-  'HOVIYAT_APP_BOOST_METHODS','HOVIYAT_APP_PROFILE_METHODS','HOVIYAT_APP_CHAT_INVITE_METHODS',
-  'HOVIYAT_APP_API_METHODS','HOVIYAT_APP_STORIES_METHODS'
-]) allowed.set(name, new Set(extractArray(bridge,name)));
+const managerMethodExports=[
+  ['appUsersManager','HOVIYAT_USER_MANAGER_METHODS'],
+  ['appPrivacyManager','HOVIYAT_APP_PRIVACY_METHODS'],
+  ['appAccountManager','HOVIYAT_APP_ACCOUNT_METHODS'],
+  ['appThemesManager','HOVIYAT_APP_THEMES_METHODS'],
+  ['appPaymentsManager','HOVIYAT_APP_PAYMENT_METHODS'],
+  ['appGiftsManager','HOVIYAT_APP_GIFT_METHODS'],
+  ['appBoostsManager','HOVIYAT_APP_BOOST_METHODS'],
+  ['appChatInvitesManager','HOVIYAT_APP_CHAT_INVITE_METHODS'],
+  ['appProfileManager','HOVIYAT_APP_PROFILE_METHODS'],
+  ['appStoriesManager','HOVIYAT_APP_STORIES_METHODS'],
+  ['apiManager','HOVIYAT_APP_API_METHODS']
+];
+for(const [managerName,exportName] of managerMethodExports) {
+  allowed.set(managerName,new Set(extractArray(bridge,exportName)));
+}
 
 function add(manager,methods) {
   if(!allowed.has(manager)) allowed.set(manager,new Set());
