@@ -4,7 +4,7 @@ name: HOVIYAT Original Web K Supabase Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, hoviyat-economy-notifications]
+    branches: [main, hoviyat-economy-notifications, recovery/zip-apk-runtime-audit]
     paths:
       - "telegram-webk/adapter/**"
       - "tests/manager-method-coverage.mjs"
