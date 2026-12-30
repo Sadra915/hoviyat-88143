@@ -1039,13 +1039,13 @@ patch('src/lib/rootScope.ts', 'keep HOVIYAT root-scope events local and never fo
 
 
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'never call unconfigured TON or Wallet backends while opening HOVIYAT Settings', (source) => {
-  const starsMarker = '  const stars = useStars();\\n  const starsTon = useStars(true);';
+  const starsMarker = '  const stars = useStars();\n  const starsTon = useStars(true);';
   if(!source.includes(starsMarker)) throw new Error('Settings Stars hook anchor changed upstream.');
   source=source.replace(starsMarker,[
     "  const isHoviyatMode = import.meta.env.VITE_HOVIYAT_MODE === 'true';",
     "  const stars = useStars();",
     "  const starsTon = isHoviyatMode ? undefined : useStars(true);"
-  ].join('\\n'));
+  ].join('\n'));
 
   const walletAvailableMarker='setWalletAvailable(isWalletAvailable(appConfig));';
   if(!source.includes(walletAvailableMarker)) throw new Error('Wallet availability anchor changed upstream.');
