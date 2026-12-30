@@ -212,12 +212,25 @@ export class HoviyatUsersManager {
   }
 
   async updateMyOnlineStatus(offline:boolean):Promise<void> {
-    if(typeof offline!=='boolean') throw new TypeError('HOVIYAT_INVALID_PRESENCE_STATE');
-    const self=await this.getSelf();
-    const {error}=await this.supabase.rpc('set_my_hoviyat_online_status',{
-      p_online:!offline
-    });
-    if(error) throw error;
+    if(typeof offline!=='boolean') return;
+    let self:MTUser.user|undefined;
+    try {
+      self=await this.getSelf();
+    } catch(error) {
+      console.warn('[HOVIYAT_PRESENCE_SELF_UNAVAILABLE]',error);
+      return;
+    }
+
+    try {
+      const {error}=await this.supabase.rpc('set_my_hoviyat_online_status',{
+        p_online:!offline
+      });
+      if(error) throw error;
+    } catch(error) {
+      // Presence is a non-critical side channel: never let it block messenger startup.
+      console.warn('[HOVIYAT_PRESENCE_UPDATE_FAILED]',error);
+      return;
+    }
 
     const now=Math.floor(Date.now()/1000);
     self.status=offline
