@@ -149,7 +149,7 @@ export async function openHoviyatSecretChatCenter():Promise<void> {
   const header=element('header','hoviyat-secret-head');
   const titleWrap=element('div');
   titleWrap.append(element('div','hoviyat-secret-title','گفتگوهای مخفی هویت'));
-  titleWrap.append(element('div','hoviyat-secret-sub','رمزنگاری نسخه ۳ · متن‌محور · بدون Double Ratchet'));
+  titleWrap.append(element('div','hoviyat-secret-sub','رمزنگاری سرتاسری آزمایشی · فقط متن · بدون Double Ratchet'));
   const close=button('بستن','hoviyat-secret-close');
   close.addEventListener('click',()=>void closeCenter());
   header.append(titleWrap,close);
@@ -161,12 +161,12 @@ export async function openHoviyatSecretChatCenter():Promise<void> {
   usernameInput.type='text';
   usernameInput.autocomplete='off';
   usernameInput.spellcheck=false;
-  usernameInput.placeholder='نام کاربری دقیق';
-  usernameInput.setAttribute('aria-label','نام کاربری مخاطب');
+  usernameInput.placeholder='نام کاربری هویت، مثل @sadra';
+  usernameInput.setAttribute('aria-label','نام کاربری هویت مخاطب؛ شماره تلفن لازم نیست');
   const findButton=button('شروع');
   findButton.type='submit';
   searchForm.append(usernameInput,findButton);
-  const listInfo=element('p','hoviyat-secret-muted','برای شروع، نام کاربری دقیق مخاطب را وارد کن. هر دو نفر باید یک‌بار این بخش را فعال کرده باشند.');
+  const listInfo=element('p','hoviyat-secret-muted','برای شروع، نام کاربری هویت مخاطب را وارد کن؛ شماره تلفن لازم نیست. هر دو نفر باید یک‌بار این بخش را فعال کرده باشند.');
   const list=element('div','hoviyat-secret-list');
   side.append(searchForm,listInfo,list);
 
