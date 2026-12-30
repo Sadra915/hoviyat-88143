@@ -63,6 +63,7 @@ const managerMethodExports=[
   ['appStoriesManager','HOVIYAT_APP_STORIES_METHODS'],
   ['appEmojiManager','HOVIYAT_APP_EMOJI_METHODS'],
   ['appSeamlessLoginManager','HOVIYAT_APP_SEAMLESS_LOGIN_METHODS'],
+  ['timeManager','HOVIYAT_TIME_MANAGER_METHODS'],
   ['apiManager','HOVIYAT_APP_API_METHODS']
 ];
 for(const [managerName,exportName] of managerMethodExports) {
