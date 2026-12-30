@@ -15,6 +15,9 @@ assert.ok(secretChat.includes('supabase.rpc("delete_secret_chat"')&&!secretChat.
 assert.ok(secretChat.includes('return false;')&&!secretChat.includes('catch { /* بی‌اهمیت، دفعه‌ی بعد امتحان می‌شه */ }'), 'client must not hide a denied server-side cleanup request');
 assert.ok(crypto.includes('name: "ECDH", namedCurve: "P-256"')&&crypto.includes('name: "AES-GCM"')&&crypto.includes('HKDF')&&crypto.includes('PROTOCOL_VERSION = 3'), 'legacy v3 crypto primitives must remain intact while the ratchet upgrade is pending');
 const adapterCrypto=read('telegram-webk/adapter/secretChatManager.ts');
+const secretUi=read('telegram-webk/adapter/secretChatUi.ts');
+assert.ok(adapterCrypto.includes('for(const secret of sharedSecretCache.values()) secret.fill(0);'), 'secret-chat shared-secret cache must zero key bytes before dropping references');
+assert.ok(secretUi.includes('activeChat?.sharedSecret.fill(0);')&&secretUi.includes('clearSecretChatKeyCache();'), 'closing the Secret Chat UI must zero the active key and clear cached shared-secret material');
 assert.ok(adapterCrypto.includes('function asArrayBuffer(bytes:Uint8Array):ArrayBuffer')&&adapterCrypto.includes('asArrayBuffer(secret)')&&adapterCrypto.includes('asArrayBuffer(aad)'), 'WebCrypto BufferSource inputs must be copied to ArrayBuffer for strict TypeScript typed-array compatibility');
 assert.ok(app.includes('اثر انگشت فعلی')&&app.includes('trustOtherSecretFingerprint')&&app.includes('بدون Double Ratchet'), 'Secret Chat UI must require manual identity verification and disclose the missing ratchet');
 assert.ok(app.includes('setSensitiveSurfaceProtection("secret-chat",true)')&&app.includes('HOVIYAT_SECRET_CHAT_REQUIRES_NATIVE_SCREEN_PROTECTION'), 'Android Secret Chat must require the native secure-window flag before decrypted messages render');
