@@ -141,7 +141,7 @@ export class HoviyatEmojiManager {
     return Promise.resolve((docIds||[]).map((_:string|number):undefined=>undefined));
   }
   getCachedCustomEmojiDocuments(docIds:Array<string|number>):undefined[] {
-    return (docIds||[]).map(()=>undefined);
+    return (docIds||[]).map((_:string|number):undefined=>undefined);
   }
   getCustomEmojiDocument(_id:string|number):Promise<undefined> {
     return Promise.resolve(undefined);
