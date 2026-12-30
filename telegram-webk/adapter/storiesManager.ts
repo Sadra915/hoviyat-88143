@@ -18,6 +18,15 @@ export class HoviyatStoriesManager {
 
   constructor(private readonly supabase:SupabaseClient) {}
 
+  /**
+   * The upstream sidebar asks this while constructing its burger menu.
+   * HOVIYAT story media playback is intentionally unavailable, so keep the
+   * archive navigation hidden rather than exposing an archive the UI cannot render.
+   */
+  hasArchive():boolean {
+    return false;
+  }
+
   async getAllStories(_next?:boolean,_state?:string,_hidden?:boolean):Promise<StoryFeed> {
     // Read the canonical HOVIYAT story feed state. Active story media is deliberately
     // not projected into the upstream TL StoryItem model until private-media playback
