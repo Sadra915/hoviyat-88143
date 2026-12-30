@@ -120,6 +120,10 @@ assert.ok(bridge.includes('HOVIYAT_UNSUPPORTED_MANAGER_METHOD'),'unsupported man
 assert.ok(users.includes('resolve_hoviyat_peer_ids')&&users.includes('get_hoviyat_peer_users'),'user identity reads must use Supabase RPCs');
 assert.ok(users.includes(".from('hoviyat_contacts')")&&users.includes(".from('blocked_users')"),'user-owned contacts and block lists must read only their own RLS-scoped rows');
 assert.ok(!users.includes(".from('hoviyat_peer_identity_map')")&&users.includes("rpc('get_hoviyat_peer_users'"),'internal peer identity mappings must be resolved only through the privacy-aware authenticated RPC');
+assert.ok(users.includes('async updateMyOnlineStatus(offline:boolean)')&&bridge.includes("'updateMyOnlineStatus'"),'Web K online-status calls must be ported to the authenticated HOVIYAT presence RPC instead of Telegram MTProto');
+const presenceMigration=repoRead('supabase/migrations/20261230234000_hoviyat_authenticated_presence_rpc.sql');
+assert.ok(presenceMigration.includes('auth.uid()')&&presenceMigration.includes('WHERE p.id = v_uid')&&presenceMigration.includes('GRANT EXECUTE ON FUNCTION public.set_my_hoviyat_online_status(boolean) TO authenticated'),'presence updates must be limited to the signed-in profile');
+
 const channelReadGrants=repoRead('supabase/migrations/20261230225500_hoviyat_channels_authenticated_select_grant.sql');
 const userOwnedReadGrants=repoRead('supabase/migrations/20261230230000_hoviyat_user_owned_contact_read_grants.sql');
 const userOwnedColumnGrants=repoRead('supabase/migrations/20261230232000_hoviyat_contacts_blocks_column_grants.sql');
