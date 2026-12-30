@@ -13,7 +13,7 @@ function sanitizeFilename(name) {
   return cleaned.slice(-60) || "file";
 }
 
-const GROUP_SAFE_COLUMNS = "id,name,description,photo_url,owner_id,member_info,unread_counts,last_message,last_message_at,last_sender_id,created_at,permissions,rules,max_members,is_public,pinned_message_id,is_blocked,blocked_reason,blocked_at,username,is_forum,slow_mode_seconds,join_approval,content_protection,welcome_message,member_tags_enabled,admin_log_enabled,last_read,participants_hidden,pre_history_hidden,join_to_send,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,sticker_set,emoji_set,linked_channel_id,boosts_to_unblock_restrictions";
+const GROUP_SAFE_COLUMNS = "id,name,description,photo_url,owner_id,last_message,last_message_at,last_sender_id,created_at,permissions,rules,max_members,is_public,pinned_message_id,is_blocked,username,is_forum,slow_mode_seconds,join_approval,content_protection,welcome_message,member_tags_enabled,admin_log_enabled,participants_hidden,pre_history_hidden,join_to_send,anti_spam_enabled,view_forum_as_messages,autotranslation_enabled,allowed_reactions,reactions_limit,paid_reactions_enabled,sticker_set,emoji_set,linked_channel_id,boosts_to_unblock_restrictions";
 
 async function attachGroupDirectory(rows) {
   const list = rows || [];
