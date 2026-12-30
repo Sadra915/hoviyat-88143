@@ -121,6 +121,14 @@ const channelReadGrants=repoRead('supabase/migrations/20261230225500_hoviyat_cha
 const userOwnedReadGrants=repoRead('supabase/migrations/20261230230000_hoviyat_user_owned_contact_read_grants.sql');
 assert.ok(channelReadGrants.includes('GRANT SELECT ON TABLE public.channels TO authenticated'),'authenticated channel reads must have an explicit table grant while channels_select RLS controls row visibility');
 assert.ok(userOwnedReadGrants.includes('GRANT SELECT ON TABLE public.hoviyat_contacts TO authenticated')&&userOwnedReadGrants.includes('GRANT SELECT ON TABLE public.blocked_users TO authenticated'),'direct reads of contacts and block lists must have explicit grants under their owner-only RLS policies');
+const safeChatMetadataMigration=repoRead('supabase/migrations/20261230231000_hoviyat_chat_metadata_column_grants.sql');
+assert.ok(safeChatMetadataMigration.includes('REVOKE SELECT ON TABLE public.groups FROM authenticated')&&safeChatMetadataMigration.includes('REVOKE SELECT ON TABLE public.channels FROM authenticated'),'group and channel metadata must not retain table-wide SELECT grants');
+assert.ok(safeChatMetadataMigration.includes('GRANT SELECT (')&&safeChatMetadataMigration.includes('private.hoviyat_can_view_chat_participants')&&safeChatMetadataMigration.includes('hoviyat_get_my_group_unread_counts'),'safe metadata columns, participant visibility and per-user unread counts must be served through least-privilege access paths');
+assert.ok(!safeChatMetadataMigration.includes('GRANT SELECT (\n  id, name') || !safeChatMetadataMigration.match(/GRANT SELECT \([\s\S]*?\b(?:members|admins|subscribers|invite_code|member_info|unread_counts|last_read)\b[\s\S]*?\) ON TABLE public\.(?:groups|channels)/),'column grants must not expose member/admin arrays, invite secrets or private unread maps');
+const legacyGroupColumns=legacyGroups.match(/const GROUP_SAFE_COLUMNS = "([^"]+)"/)?.[1]||'';
+assert.ok(!/\b(?:members|admins|invite_code|member_info|unread_counts|last_read)\b/.test(legacyGroupColumns),'legacy group metadata selection must not request member/admin arrays, invite secrets or private unread maps');
+assert.ok(dialogsAdapter.includes("rpc('hoviyat_get_my_group_unread_counts'")&&!dialogsAdapter.includes("select('id,name,description,photo_url,owner_id,member_info,unread_counts"),'native group dialogs must fetch per-user unread counts via RPC rather than select the private unread map');
+
 
 assert.ok(dialogsAdapter.includes(".from('chats')")&&dialogsAdapter.includes(".from('groups')")&&dialogsAdapter.includes(".from('channels')"),'dialog list must read all HOVIYAT conversation tables');
 
