@@ -229,6 +229,35 @@ try {
     throw new Error('HOVIYAT startup reported an error after mount. '+JSON.stringify(state));
   }
 
+  // ui-mounted only confirms that the shell rendered. The dialogs list can still
+  // be stuck on its canvas skeleton if the first Supabase dialog fetch never settles.
+  const dialogPlaceholderCleared=await page.waitForFunction(()=>
+    !document.querySelector('#page-chats .dialogs-placeholder-canvas'),
+    null,
+    {timeout:20000}
+  ).then(()=>true).catch(()=>false);
+  const dialogReadiness=await page.evaluate(()=>({
+    placeholderPresent:Boolean(document.querySelector('#page-chats .dialogs-placeholder-canvas')),
+    placeholderRect:(()=>{
+      const rect=document.querySelector('#page-chats .dialogs-placeholder-canvas')?.getBoundingClientRect();
+      return rect?{width:Math.round(rect.width),height:Math.round(rect.height)}:null;
+    })(),
+    chatPageText:(document.querySelector('#page-chats')?.innerText||'').slice(0,800),
+    chatPageChildren:document.querySelector('#page-chats')?.children.length||0,
+    bootStage:window.__hoviyatBootStage||'missing'
+  }));
+  if(!dialogPlaceholderCleared) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-dialogs-skeleton-stuck.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT dialog list remained on its loading skeleton after 20 seconds. '+JSON.stringify({
+      dialogReadiness,
+      managerErrors:window.__hoviyatManagerNetworkErrors||[],
+      browserErrors:pageErrors.slice(-40),
+      failedRequests:failedRequests.slice(-40),
+      failedResponses:failedResponses.slice(-40)
+    }));
+  }
+  console.log('[HOVIYAT] Dialog-list skeleton cleared:',JSON.stringify(dialogReadiness));
+
   const managerDiagnostics=await page.evaluate(()=>({
     managerNetworkErrors:window.__hoviyatManagerNetworkErrors||[],
     criticalConsoleErrors:(window.__hoviyatCriticalErrors||[])
