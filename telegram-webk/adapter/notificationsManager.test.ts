@@ -50,6 +50,20 @@ describe('HOVIYAT notifications preferences',()=>{
     expect(manager.isPeerLocalMuted({peerId:-7})).toBe(false);
   });
 
+  it('honors respectType=false for explicit peer mute and sound checks',async()=>{
+    await manager.editNotifySettings({_:'inputNotifyUsers'},{
+      mute_until:Math.floor(Date.now()/1000)+3600,
+      other_sound:{_:'notificationSoundNone'}
+    });
+    expect(manager.isPeerLocalMuted({peerId:42})).toBe(true);
+    expect(manager.isPeerLocalMuted({peerId:42,respectType:false})).toBe(false);
+    await expect(manager.isPeerSoundOff({peerId:42})).resolves.toBe(true);
+    await expect(manager.isPeerSoundOff({peerId:42,respectType:false})).resolves.toBe(false);
+
+    await manager.togglePeerMute({peerId:42});
+    expect(manager.isPeerLocalMuted({peerId:42,respectType:false})).toBe(true);
+  });
+
   it('toggles account-persisted mute for a private conversation and can unmute it',async()=>{
     await expect(manager.togglePeerMute({peerId:42,mute:true})).resolves.toMatchObject({
       mute_until:0x7FFFFFFF
