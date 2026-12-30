@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const migration=fs.readFileSync(
+  new URL('../supabase/migrations/20261230171500_hoviyat_story_table_privacy_rls.sql',import.meta.url),
+  'utf8'
+);
+const snapshot=fs.readFileSync(
+  new URL('../docs/BACKUP_2026-12-30_STORIES_SECURITY_BEFORE.md',import.meta.url),
+  'utf8'
+);
+
+assert.match(snapshot,/stories_total|stories total 5/i,'pre-change Stories metadata snapshot must be retained');
+assert.match(migration,/create or replace function private\.hoviyat_story_visible/i);
+assert.match(migration,/auth\.uid\(\) is distinct from p_viewer_id/i,'viewer identity must be bound to the JWT user');
+assert.match(migration,/b\.is_blocked or b\.block_my_stories_from/i,'blocked story visibility must be enforced');
+assert.match(migration,/v_visibility='everyone'/i);
+assert.match(migration,/v_visibility='contacts'/i);
+assert.match(migration,/return false;/i,'unsupported/nobody visibility must fail closed');
+assert.match(migration,/stories_select_visible[\s\S]*?for select[\s\S]*?private\.hoviyat_story_visible/i);
+assert.match(migration,/stories_insert_own[\s\S]*?user_id=\(select auth\.uid\(\)\)[\s\S]*?private\.user_action_allowed/i);
+assert.match(migration,/stories_delete_own[\s\S]*?for delete[\s\S]*?user_id=\(select auth\.uid\(\)\)/i);
+assert.match(migration,/revoke update on public\.stories from authenticated/i,'direct client story edits must stay disabled');
+for(const table of ['story_views','story_likes','story_reactions','story_replies']){
+  assert.ok(migration.includes(table+'_visibility_gate'),table+' must have a visibility gate');
+  assert.match(migration,new RegExp('private\\.hoviyat_story_visible\\(story_id,\\(select auth\\.uid\\(\\)\\)\\)', 'i'),table+' writes must check the viewer against story privacy');
+}
+console.log('HOVIYAT STORY RLS AUDIT PASS');
