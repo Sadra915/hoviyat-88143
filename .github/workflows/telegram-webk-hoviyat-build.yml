@@ -8,6 +8,8 @@ on:
     paths:
       - "telegram-webk/adapter/**"
       - "tests/manager-method-coverage.mjs"
+      - "tests/secret-chat-security-audit.mjs"
+      - "tests/story-rls-audit.mjs"
       - "index.html"
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
