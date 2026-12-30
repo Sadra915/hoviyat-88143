@@ -41,4 +41,15 @@ const deletePolicyMigration=fs.readFileSync(
   'utf8'
 );
 assert.match(deletePolicyMigration,/drop policy if exists stories_delete_own on public\.stories/i,'duplicate owner DELETE policy must be removed while the existing owner/admin rule remains');
+
+const mediaMigration=fs.readFileSync(
+  new URL('../supabase/migrations/20261230141000_hoviyat_story_media_storage_privacy_rls.sql',import.meta.url),
+  'utf8'
+);
+assert.match(mediaMigration,/create or replace function private\.hoviyat_story_media_read_allowed/i);
+assert.match(mediaMigration,/auth\.uid\(\) is distinct from p_viewer_id/i,'Storage visibility helper must bind authorization to the actual JWT viewer');
+assert.match(mediaMigration,/private\.hoviyat_story_visible\(v_story_id,p_viewer_id\)/i,'Storage reads by non-owners must use the Story table visibility predicate');
+assert.match(mediaMigration,/drop policy if exists story_media_select on storage\.objects[\s\S]*?private\.hoviyat_story_media_read_allowed\(name,\(select auth\.uid\(\)\)\)/i,'private story media Storage reads must use the visibility helper');
+assert.match(mediaMigration,/revoke all on function private\.hoviyat_story_media_read_allowed\(text,uuid\) from public,anon/i);
+assert.match(mediaMigration,/grant execute on function private\.hoviyat_story_media_read_allowed\(text,uuid\) to authenticated/i);
 console.log('HOVIYAT STORY RLS AUDIT PASS');
