@@ -52,4 +52,4 @@ describe('HOVIYAT Stories bootstrap adapter',()=>{
     expect(warn).toHaveBeenCalledWith('[HOVIYAT] story feed unavailable during startup:','temporary story feed outage');
     warn.mockRestore();
   });
-});
+  it('keeps archive navigation hidden until HOVIYAT can render archived story media',()=>{\n    const backend=makeBackend({data:[],error:null});\n    const manager=new HoviyatStoriesManager(backend.supabase);\n    expect(manager.hasArchive()).toBe(false);\n  });\n\n});
