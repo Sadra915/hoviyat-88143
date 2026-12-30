@@ -13,6 +13,8 @@ on:
       - "scripts/restore-webk-public-assets.mjs"
       - "scripts/smoke-test-hoviyat-pages.mjs"
       - ".github/workflows/telegram-webk-hoviyat-build.yml"
+      - ".github/workflows/jekyll-gh-pages.yml"
+      - ".github/workflows/static.yml"
       - "supabase/migrations/**"
       - "supabase/migrations/*hoviyat_silent_device_bootstrap*"
       - "supabase/functions/hoviyat-device-auth/index.ts"
