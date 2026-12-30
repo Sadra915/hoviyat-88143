@@ -9,6 +9,7 @@ const read = file => fs.readFileSync(path.join(sourceRoot,file),'utf8');
 const proxy=read('src/lib/getProxiedManagers.ts');
 const api=read('src/lib/apiManagerProxy.ts');
 const lottieLoader=read('src/lib/lottie/lottieLoader.ts');
+const connectionStatus=read('src/components/connectionStatus.ts');
 const index=read('src/index.ts');
 const bridge=read('src/hoviyat/managerBridge.ts');
 const users=read('src/hoviyat/usersManager.ts');
@@ -76,6 +77,9 @@ assert.ok(lottieHoviyatStart>=0&&lottieUpstreamStart>lottieHoviyatStart,'HOVIYAT
 const lottieHoviyatBranch=lottieLoader.slice(lottieHoviyatStart,lottieUpstreamStart);
 assert.ok(lottieHoviyatBranch.includes("new URL('./tlottie.worker.ts', import.meta.url)")&&lottieHoviyatBranch.includes('lottieMessagePort.attachPort(worker as unknown as MessageEventSource)'),'HOVIYAT Lottie must attach one dedicated renderer worker directly');
 assert.ok(!lottieHoviyatBranch.includes('apiManagerProxy.invoke')&&!lottieHoviyatBranch.includes('apiManagerProxy.registerThreadedWorker'),'HOVIYAT Lottie must not call the disabled Telegram worker proxy');
+const hoviyatConnectionGuard=connectionStatus.indexOf("if(import.meta.env.VITE_HOVIYAT_MODE === 'true')");
+const telegramDcLookup=connectionStatus.indexOf('rootScope.managers.apiManager.getBaseDcId()');
+assert.ok(hoviyatConnectionGuard>=0&&telegramDcLookup>hoviyatConnectionGuard,'HOVIYAT connection status must return before any Telegram MTProto DC lookup');
 assert.ok(index.includes('ensureHoviyatAuthenticated'),'the UI must use Supabase Auth');
 assert.ok(index.includes('markHoviyatStage')&&index.includes("'ui-mounted'"),'startup must emit durable milestones through the main UI mount');
 assert.ok(read('index.html').includes('navigator.serviceWorker.getRegistrations')&&read('index.html').includes("caches.delete('cachedAssets')")&&read('index.html').includes('hv-sw-reset'),'HOVIYAT must unregister its scoped legacy Telegram service worker and clear the stale asset cache');
