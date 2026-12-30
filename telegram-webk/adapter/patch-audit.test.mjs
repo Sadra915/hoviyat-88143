@@ -19,6 +19,9 @@ const repoRead = file => fs.readFileSync(path.resolve(process.cwd(),file),'utf8'
 const legacyGroups=repoRead('js/groups.js');
 const legacyChannels=repoRead('js/channels.js');
 const legacyApp=repoRead('js/app.js');
+const pagesWorkflow=repoRead('.github/workflows/telegram-webk-hoviyat-build.yml');
+assert.ok((pagesWorkflow.match(/if: github\.ref == 'refs\\/heads\\/main'/g)||[]).length>=2,'only main may publish to the production GitHub Pages site; development builds must never overwrite it');
+
 assert.ok(legacyGroups.includes('hoviyat_get_chat_member_directory')&&legacyGroups.includes('hoviyat_chat_memberships'),'legacy group UI must use the authorized membership directory and membership history');
 assert.ok(legacyChannels.includes('hoviyat_get_chat_member_directory')&&legacyChannels.includes('hoviyat_chat_memberships'),'legacy channel UI must use the authorized membership directory and membership history');
 assert.ok(!legacyGroups.includes('from("groups").select("*")')&&!legacyGroups.includes('contains("members"'),'legacy group UI must not read protected member/admin arrays directly');
@@ -359,6 +362,8 @@ assert.ok(storiesAdapter.includes("_:'stories.allStories'")&&storiesAdapter.incl
 const themeAdapter=read('src/hoviyat/economyManager.ts');
 assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemeParams(input:any)')&&themeAdapter.includes('HOVIYAT_THEME_PARAMS_INVALID'),'native app theme parameter updates must be handled by the HOVIYAT API manager and validated before use');
 const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
+assert.ok(startupPatch.includes("patch('src/lib/lottie/lottieLoader.ts'")&&startupPatch.includes("].join('\\n');")&&!startupPatch.includes("].join('\\\\n');"),'Lottie patch must emit real newlines and never inject literal backslash-n sequences into TypeScript');
+
 const bootstrapPatchStart=startupPatch.indexOf("patch('src/pages/bootstrapIm.ts'");
 const bootstrapPatchEnd=startupPatch.indexOf("patch('src/components/avatarNew.tsx'",bootstrapPatchStart);
 assert.ok(bootstrapPatchStart>=0&&bootstrapPatchEnd>bootstrapPatchStart,'HOVIYAT IM bootstrap patch boundaries must remain explicit');
