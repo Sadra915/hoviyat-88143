@@ -483,7 +483,7 @@ const managerCoverage=[
   ['HOVIYAT_APP_BOOST_METHODS','economyManager'],
   ['HOVIYAT_APP_PROFILE_METHODS','profileManager'],
   ['HOVIYAT_APP_CHAT_INVITE_METHODS','chatInvitesManager'],
-  ['HOVIYAT_APP_API_METHODS','economyManager'],
+  ['HOVIYAT_APP_API_METHODS','apiManager'],
   ['HOVIYAT_APP_STORIES_METHODS','storiesManager']
 ];
 for(const [allowlist,file] of managerCoverage) {
