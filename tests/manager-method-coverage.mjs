@@ -78,7 +78,7 @@ const mappings=[
   ['HOVIYAT_APP_SEAMLESS_LOGIN_METHODS','seamlessLoginManager.ts'],
   ['HOVIYAT_TIME_MANAGER_METHODS','timeManager.ts'],
   ['HOVIYAT_APP_CHAT_INVITE_METHODS','chatInvitesManager.ts'],
-  ['HOVIYAT_APP_API_METHODS','economyManager.ts']
+  ['HOVIYAT_APP_API_METHODS','apiManager.ts']
 ];
 
 const missing=[];
