@@ -8,6 +8,7 @@ const read = file => fs.readFileSync(path.join(sourceRoot,file),'utf8');
 
 const proxy=read('src/lib/getProxiedManagers.ts');
 const api=read('src/lib/apiManagerProxy.ts');
+const webPush=read('src/lib/webPushApiManager.ts');
 const lottieLoader=read('src/lib/lottie/lottieLoader.ts');
 const connectionStatus=read('src/components/connectionStatus.ts');
 const index=read('src/index.ts');
@@ -131,6 +132,7 @@ assert.ok(proxy.includes('dispatchHoviyatManager'),'proxied manager calls must r
 assert.ok(proxy.indexOf('dispatchHoviyatManager')<proxy.indexOf("apiManagerProxy.invoke('manager'"),'HOVIYAT branch must run before Telegram transport');
 assert.ok(api.includes("VITE_HOVIYAT_MODE !== 'true'"),'worker/Service Worker/crypto worker registration must be disabled');
 assert.ok(api.includes('buildHoviyatWorkerlessStates'),'Supabase state bootstrap must be used');
+assert.ok(webPush.includes("if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;")&&webPush.indexOf("if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;")<webPush.indexOf('this.setUpServiceWorkerChannel();'),'HOVIYAT must not start Telegram Push when its Service Worker channel is intentionally absent');
 assert.ok(api.includes('HOVIYAT_DIRECT_WORKER_CALL_DISABLED'),'direct Telegram worker invokes must fail closed');
 const lottieHoviyatStart=lottieLoader.indexOf("if(import.meta.env.VITE_HOVIYAT_MODE === 'true')");
 const lottieUpstreamStart=lottieLoader.indexOf('await apiManagerProxy.registerThreadedWorker({',lottieHoviyatStart);
