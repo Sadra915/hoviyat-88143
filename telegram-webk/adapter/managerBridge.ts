@@ -15,6 +15,7 @@ import {HoviyatProfileManager} from './profileManager';
 import {HoviyatStoriesManager} from './storiesManager';
 import {HoviyatEmojiManager} from './emojiManager';
 import {HoviyatTimeManager} from './timeManager';
+import {HoviyatApiManager} from './apiManager';
 import {HoviyatSeamlessLoginManager} from './seamlessLoginManager';
 import {hasHoviyatPeerFlag,isHoviyatSavedDialog,normalizeHoviyatPeerRestrictions,resolveHoviyatDialogKind} from './peerSemantics';
 
@@ -134,7 +135,7 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
   'getAdminsWithInvites','getChatInviteImporters','reloadPendingJoinRequests','saveChatInvite'
 ] as const;
 
-export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors'] as const;
+export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors','getTimezonesList'] as const;
 
 export const HOVIYAT_APP_STORIES_METHODS=['hasArchive','getAllStories','getPinnedStories','getStealthMode'] as const;
 export const HOVIYAT_APP_EMOJI_METHODS=['prepareAndSearchEmojis','getEmojiVariants','saveEmojiVariant','getRecentEmojis','modifyRecentEmoji','pushRecentEmoji','deleteRecentEmoji','getCustomEmojiDocuments','getCachedCustomEmojiDocuments','getCustomEmojiDocument','getCustomEmojis','getEmojiGroups','searchCustomEmoji'] as const;
@@ -157,6 +158,7 @@ const storiesManager=new HoviyatStoriesManager(hoviyatSupabase);
 const emojiManager=new HoviyatEmojiManager();
 const seamlessLoginManager=new HoviyatSeamlessLoginManager(accountManager);
 const timeManager=new HoviyatTimeManager();
+const apiManager=new HoviyatApiManager(economyManager);
 
 let selfPeerIdPromise:Promise<number>|null=null;
 async function getHoviyatSelfPeerId():Promise<number> {
@@ -207,9 +209,9 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     return await method.apply(themesManager,args);
   }
   if(managerName==='apiManager' && methodSets.get(managerName)?.has(methodName)) {
-    const method=(economyManager as any)[methodName];
+    const method=(apiManager as any)[methodName];
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
-    return await method.apply(economyManager,args);
+    return await method.apply(apiManager,args);
   }
   if(
     (managerName==='appPaymentsManager'||managerName==='appGiftsManager'||managerName==='appBoostsManager')
