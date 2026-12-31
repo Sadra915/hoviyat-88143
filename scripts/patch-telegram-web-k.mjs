@@ -95,7 +95,7 @@ patch('src/lib/webPushApiManager.ts', 'do not start Telegram Service Worker push
     `    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;`,
     '    this.setUpServiceWorkerChannel();',
     '  }'
-  ].join('\\n');
+  ].join('\n');
   return source.replace(marker,replacement);
 });
 
