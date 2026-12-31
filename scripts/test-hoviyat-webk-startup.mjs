@@ -415,14 +415,18 @@ try {
     activeMenu:Boolean(document.querySelector('.btn-menu.active')),
     securityText:(document.querySelector('.privacy-navigation-container')?.innerText||'').slice(0,1200)
   }));
+  const serviceWorkerChannelErrors=settingsDiagnostics.runtimeErrors.filter(error=>
+    /setUpServiceWorkerChannel|serviceMessagePort.*addEventListener|Cannot read properties of undefined.*addEventListener/i.test(String(error?.detail||error))
+  );
   const runtimeManagerErrors=settingsDiagnostics.runtimeErrors.filter(error=>
     /HoviyatUnsupportedManagerMethodError|HOVIYAT backend method is not ported|HOVIYAT_MANAGER_NETWORK_UNAVAILABLE/i.test(String(error?.detail||error))
   );
-  if(settingsManagerErrors.length||settingsDiagnostics.managerErrors.length||runtimeManagerErrors.length) {
+  if(settingsManagerErrors.length||settingsDiagnostics.managerErrors.length||runtimeManagerErrors.length||serviceWorkerChannelErrors.length) {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-settings-manager-failure.png'),fullPage:true}).catch(()=>undefined);
     throw new Error('HOVIYAT Settings/Privacy interaction reported an unported manager call. '+JSON.stringify({
       settingsManagerErrors,
-      settingsDiagnostics
+      settingsDiagnostics,
+      serviceWorkerChannelErrors
     }));
   }
   console.log('[HOVIYAT] Main menu -> Settings -> Privacy/Security interaction passed:',JSON.stringify(settingsDiagnostics));
