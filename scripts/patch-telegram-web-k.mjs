@@ -85,6 +85,20 @@ patch('src/lib/getProxiedManagers.ts', 'allowlisted HOVIYAT manager dispatch', (
   return source.replace(marker, replacement);
 });
 
+patch('src/lib/webPushApiManager.ts', 'do not start Telegram Service Worker push channel in workerless HOVIYAT mode', (source) => {
+  const marker = `  public start() {
+    this.setUpServiceWorkerChannel();
+  }`;
+  if(!source.includes(marker)) throw new Error('Web Push Service Worker channel startup anchor changed upstream.');
+  const replacement = [
+    '  public start() {',
+    `    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;`,
+    '    this.setUpServiceWorkerChannel();',
+    '  }'
+  ].join('\\n');
+  return source.replace(marker,replacement);
+});
+
 patch('src/lib/apiManagerProxy.ts', 'no Telegram worker/service-worker/crypto-worker bootstrap', (source) => {
   const workerBlock = [
     "if(!import.meta.env.VITE_MTPROTO_SW) {",
